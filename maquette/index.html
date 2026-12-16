@@ -1,0 +1,1306 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F4F3EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111311" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Guide de vie">
+<title>Guide de vie — maquette</title>
+<style>
+/* ===== Jetons de design (clair / sombre) — contrastes AA vérifiés ===== */
+:root{
+  --bg:#F4F3EE; --surface:#FFFFFF; --surface2:#ECEAE3; --texte:#1B1D1A; --doux:#5A5E56; --ligne:#DDDAD0;
+  --vert:#1D7444; --vert-fond:#E3F1E8; --vert-fil:#9CCBAE;           /* fil vert : 5,8:1 sur blanc */
+  --accent:#2A4A7A; --accent-fond:#E6ECF5; --sur-accent:#FFFFFF;     /* actions : 8,9:1 sur blanc */
+  --alerte:#8A4300; --alerte-fond:#FDF0DE; --danger:#A8261C;
+  --cadre:#CFCDC4; --ombre:0 20px 60px rgba(0,0,0,.18);
+  --rayon:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#111311; --surface:#1B1E1B; --surface2:#252925; --texte:#ECEDE7; --doux:#A9ADA4; --ligne:#323732;
+    --vert:#6BD196; --vert-fond:#163022; --vert-fil:#2F6B47;
+    --accent:#A9C2EE; --accent-fond:#1F2A3D; --sur-accent:#0D1726;
+    --alerte:#F2B872; --alerte-fond:#33250F; --danger:#FF9086;
+    --cadre:#050605; --ombre:0 20px 60px rgba(0,0,0,.6);
+  }
+}
+/* Taille de texte système iOS (Dynamic Type) */
+@supports (font: -apple-system-body){ html{ font: -apple-system-body; } }
+*{ box-sizing:border-box; }
+html,body{ margin:0; height:100%; background:var(--bg); color:var(--texte); }
+body{ font-family:-apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; line-height:1.4; -webkit-text-size-adjust:100%; }
+button,input,textarea,select{ font:inherit; color:inherit; }
+button{ touch-action:manipulation; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; border-radius:8px; }
+.sr{ position:absolute!important; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+h1,h2,h3,p{ margin:0; }
+ul,ol{ margin:0; padding:0; list-style:none; }
+
+/* ===== Cadre : plein écran sur téléphone, 390 px centré sur grand écran ===== */
+#app{ position:relative; display:flex; flex-direction:column; height:100vh; height:100dvh; width:100%; overflow:hidden; background:var(--bg); }
+@media (min-width:520px){
+  body{ display:flex; align-items:center; justify-content:center; min-height:100vh; background:var(--cadre); }
+  #app{ width:390px; height:min(844px, calc(100vh - 32px)); border-radius:32px; box-shadow:var(--ombre); border:1px solid var(--ligne); }
+}
+#vue{ flex:1; display:flex; flex-direction:column; min-height:0; }
+
+/* Bandeau maquette, discret */
+.bandeau-maquette{ display:flex; align-items:center; gap:2px; padding:env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); background:var(--surface2); border-bottom:1px solid var(--ligne); font-size:.8125rem; color:var(--doux); }
+.bandeau-maquette span{ flex:1; }
+.bandeau-maquette button{ min-height:44px; padding:0 10px; background:none; border:0; color:var(--accent); font-weight:600; font-size:.8125rem; }
+
+/* En-tête d'écran */
+.entete{ display:flex; align-items:center; gap:4px; min-height:52px; padding:4px max(8px, env(safe-area-inset-right)) 4px max(4px, env(safe-area-inset-left)); background:var(--bg); border-bottom:1px solid var(--ligne); }
+.entete-titre{ flex:1; min-width:0; padding:0 8px; }
+.entete h1{ font-size:1.35rem; font-weight:700; letter-spacing:-.01em; }
+.entete-label{ font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+.btn-retour{ display:flex; align-items:center; gap:2px; min-height:44px; min-width:44px; max-width:55%; padding:0 8px 0 2px; background:none; border:0; color:var(--accent); font-weight:500; }
+.btn-retour span{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.btn-icone{ display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; background:none; border:0; color:var(--accent); border-radius:12px; }
+.etape{ color:var(--doux); font-weight:600; font-variant-numeric:tabular-nums; padding-right:8px; }
+
+/* Zone défilante */
+.defile{ flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:16px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); }
+.defile > * + *{ margin-top:16px; }
+
+/* Barre d'onglets */
+.onglets{ display:grid; grid-template-columns:repeat(4,1fr); background:var(--surface); border-top:1px solid var(--ligne); padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.onglet{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:56px; background:none; border:0; color:var(--doux); font-size:.75rem; font-weight:500; }
+.onglet[aria-current="page"]{ color:var(--accent); font-weight:700; }
+.onglet[data-o="filvert"][aria-current="page"]{ color:var(--vert); }
+.ico{ width:24px; height:24px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.ico-s{ width:18px; height:18px; }
+
+/* Typo */
+.titre-page{ font-size:1.5rem; line-height:1.2; font-weight:700; letter-spacing:-.015em; }
+.section-titre{ font-size:.8125rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--doux); }
+.petit{ font-size:.875rem; }
+.doux{ color:var(--doux); }
+.n1{ color:var(--vert); font-weight:600; }
+.jsnp{ color:var(--doux); font-style:italic; }
+mark{ background:var(--vert-fond); color:inherit; border-radius:3px; padding:0 1px; font-weight:700; }
+
+/* Pastilles */
+.point{ display:inline-block; width:.62em; height:.62em; border-radius:50%; background:var(--vert); margin-right:.35em; vertical-align:.08em; flex:none; }
+.pt-jsnp{ display:inline-flex; align-items:center; justify-content:center; width:1.15em; height:1.15em; border:1.5px dashed var(--doux); border-radius:50%; font-size:.75em; font-style:normal; font-weight:700; margin-right:.35em; color:var(--doux); vertical-align:.05em; }
+.rang{ display:inline-flex; align-items:center; justify-content:center; flex:none; width:28px; height:28px; border-radius:50%; border:1.5px solid var(--ligne); font-weight:700; font-size:.9rem; color:var(--doux); font-variant-numeric:tabular-nums; }
+.rang-n1{ background:var(--vert); border-color:var(--vert); color:var(--surface); }
+.rang-jsnp{ border-style:dashed; border-color:var(--doux); }
+.attention{ color:var(--alerte); font-weight:600; white-space:nowrap; }
+.attention .ico{ width:1em; height:1em; vertical-align:-.12em; }
+
+/* Boutons */
+.btn{ display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:10px 16px; border-radius:12px; border:1px solid var(--ligne); background:var(--surface); color:var(--accent); font-weight:600; text-align:center; }
+.btn-principal{ background:var(--accent); border-color:var(--accent); color:var(--sur-accent); }
+.btn-plein{ display:flex; width:100%; }
+.btn-danger{ color:var(--danger); }
+.btn-texte{ display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 4px; background:none; border:0; color:var(--accent); font-weight:600; text-align:left; }
+.btn-simu{ border-style:dashed; }
+.btn:disabled,.btn-fleche:disabled{ opacity:.35; cursor:default; }
+.rangee-btn{ display:flex; gap:8px; flex-wrap:wrap; }
+.rangee-btn > .btn{ flex:1; }
+
+/* Cartes et listes */
+.carte{ background:var(--surface); border:1px solid var(--ligne); border-radius:var(--rayon); }
+.carte-pad{ padding:16px; }
+.liste > li + li{ border-top:1px solid var(--ligne); }
+.ligne-lien{ display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:12px 12px 12px 16px; background:none; border:0; text-align:left; color:var(--texte); }
+.ligne-lien > .corps{ flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.ligne-lien > .ico{ color:var(--doux); width:18px; height:18px; }
+.lq{ font-weight:600; }
+
+/* Alertes */
+.alerte{ display:flex; align-items:center; gap:10px; padding:10px 8px 10px 14px; border-radius:var(--rayon); background:var(--alerte-fond); color:var(--alerte); }
+.alerte p{ flex:1; font-weight:600; font-size:.9375rem; }
+.alerte .btn{ background:transparent; border-color:currentColor; color:var(--alerte); padding:8px 12px; }
+
+/* Accueil */
+.saisie textarea,.champ{ width:100%; font-size:max(16px,1rem); padding:12px 14px; border-radius:12px; border:1px solid var(--ligne); background:var(--surface); resize:vertical; }
+.saisie textarea:focus,.champ:focus{ outline:3px solid var(--accent); outline-offset:0; border-color:transparent; }
+.saisie .rangee{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; }
+.carte-q{ display:flex; align-items:center; gap:10px; width:100%; min-height:56px; padding:14px 12px 14px 16px; background:none; border:0; text-align:left; color:var(--texte); }
+.carte-q .corps{ flex:1; display:flex; flex-direction:column; gap:4px; min-width:0; }
+.carte-q .lq{ font-size:1.0625rem; }
+.idees-apercu{ font-style:italic; }
+
+/* Vue question */
+.ariane{ font-size:.875rem; color:var(--doux); }
+.ariane ol{ display:flex; flex-wrap:wrap; gap:2px 6px; }
+.ariane li + li::before{ content:"›"; margin-right:6px; }
+.aussi{ display:flex; gap:10px; align-items:center; width:100%; min-height:48px; padding:10px 12px; border-radius:12px; border:1px dashed var(--accent); background:var(--accent-fond); color:var(--texte); text-align:left; }
+.aussi .corps{ flex:1; font-size:.9375rem; }
+.aussi .ico{ color:var(--accent); }
+.titre-section{ display:flex; align-items:flex-end; justify-content:space-between; gap:8px; }
+.rep{ padding:14px 12px 10px 12px; }
+.rep.est-n1{ background:var(--vert-fond); border-radius:var(--rayon) var(--rayon) 0 0; box-shadow:inset 4px 0 0 var(--vert); }
+.rep-ligne{ display:flex; gap:10px; align-items:flex-start; }
+.rep-corps{ flex:1; min-width:0; }
+.rep-texte-btn{ display:block; width:100%; min-height:44px; padding:2px 0; background:none; border:0; text-align:left; font-weight:600; font-size:1.0625rem; color:var(--texte); }
+.est-n1 .rep-texte-btn{ color:var(--vert); }
+.rep-meta{ font-size:.875rem; color:var(--doux); }
+.btn-deplier{ display:flex; align-items:center; gap:4px; min-height:44px; padding:0; background:none; border:0; color:var(--accent); font-weight:600; font-size:.9375rem; }
+.sousq{ margin:2px 0 4px; border-left:2px solid var(--ligne); }
+.est-n1 .sousq{ border-left-color:var(--vert-fil); }
+.sousq .ligne-lien{ padding-left:12px; }
+.ecart-li{ display:flex; align-items:center; gap:8px; padding:6px 0 6px 12px; }
+.ecart-li .rep-texte-btn{ font-weight:400; color:var(--doux); text-decoration:line-through; text-decoration-color:var(--ligne); }
+
+/* Vue réponse */
+.etiquette{ display:inline-flex; align-items:center; gap:4px; font-size:.8125rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--doux); }
+.etiquette.vert{ color:var(--vert); }
+.grand-texte{ font-size:1.375rem; line-height:1.25; font-weight:700; }
+.grand-texte.n1{ color:var(--vert); }
+.bloc-contredit{ border-color:var(--alerte); }
+.bloc-contredit .section-titre{ color:var(--alerte); }
+.histo li{ padding:12px 0; }
+.histo li + li{ border-top:1px solid var(--ligne); }
+.avant-apres{ display:grid; grid-template-columns:1fr auto 1fr; gap:6px; margin-top:8px; font-size:.875rem; }
+.avant-apres ol{ list-style:decimal; padding-left:1.2em; }
+.avant-apres .fl{ align-self:center; color:var(--doux); }
+.citation{ margin-top:8px; padding-left:10px; border-left:3px solid var(--ligne); font-style:italic; color:var(--doux); }
+details summary{ min-height:44px; display:flex; align-items:center; color:var(--accent); font-weight:600; cursor:pointer; }
+
+/* Fil vert */
+.fv-arbre > li{ padding:6px 0 10px; }
+.fv-arbre > li + li{ border-top:1px solid var(--ligne); }
+.fv-q{ display:flex; align-items:flex-start; gap:6px; width:100%; min-height:44px; padding:10px 4px 4px 0; background:none; border:0; text-align:left; font-weight:600; color:var(--texte); }
+.fv-q .ico{ width:20px; height:20px; margin-top:1px; color:var(--doux); }
+.fv-q .espace{ width:20px; flex:none; }
+.fv-r{ display:flex; align-items:flex-start; gap:2px; width:100%; min-height:44px; padding:4px 4px 8px 26px; background:none; border:0; text-align:left; color:var(--vert); font-weight:600; }
+.fv-r.jsnp{ color:var(--doux); font-weight:400; }
+.fv-r .attention{ margin-left:auto; padding-left:8px; }
+.fv-enfants{ margin-left:9px; padding-left:8px; border-left:2px solid var(--vert-fil); }
+.fv-loin{ display:flex; align-items:center; gap:6px; width:100%; min-height:44px; padding:4px 4px 4px 26px; background:none; border:0; color:var(--accent); font-weight:600; text-align:left; }
+.fv-vu{ padding:8px 4px 8px 26px; color:var(--doux); font-size:.9375rem; }
+.fv-bilan{ text-align:center; color:var(--doux); font-size:.875rem; }
+
+/* Astuces */
+.tags{ display:flex; flex-wrap:wrap; gap:6px; }
+.tag{ display:inline-block; padding:4px 10px; border-radius:999px; background:var(--surface2); font-size:.875rem; }
+.ast-fleche{ color:var(--doux); }
+
+/* Recherche */
+.champ-recherche{ flex:1; display:flex; align-items:center; gap:6px; min-height:44px; padding:0 4px 0 12px; border-radius:12px; background:var(--surface); border:1px solid var(--ligne); }
+.champ-recherche input{ flex:1; min-width:0; border:0; background:none; font-size:max(16px,1rem); padding:10px 0; outline:none; }
+input[type=search]{ -webkit-appearance:none; appearance:none; }
+input[type=search]::-webkit-search-cancel-button{ display:none; }
+#resultats > * + *{ margin-top:16px; }
+.champ-recherche:focus-within{ outline:3px solid var(--accent); }
+
+/* Approfondir */
+.case{ display:flex; align-items:flex-start; gap:12px; min-height:44px; padding:10px 0; }
+.case input[type=checkbox]{ width:22px; height:22px; margin:1px 0 0; accent-color:var(--accent); flex:none; }
+fieldset{ border:0; padding:0; margin:0; }
+legend{ font-weight:700; padding:0; margin-bottom:4px; }
+.interrupteur{ justify-content:space-between; padding:14px 16px!important; }
+.interrupteur input{ appearance:none; -webkit-appearance:none; width:51px!important; height:31px!important; border-radius:999px; background:var(--ligne); position:relative; transition:background .15s; }
+.interrupteur input::after{ content:""; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:transform .15s; }
+.interrupteur input:checked{ background:var(--vert); }
+.interrupteur input:checked::after{ transform:translateX(20px); }
+pre.prompt{ white-space:pre-wrap; word-break:break-word; font-size:.8125rem; background:var(--surface2); padding:12px; border-radius:12px; max-height:260px; overflow:auto; margin:8px 0 0; }
+.note{ font-size:.875rem; color:var(--doux); padding:12px; border-radius:12px; background:var(--surface2); }
+.prop{ padding:14px; }
+.prop + .prop{ margin-top:10px; }
+.prop-entete{ display:flex; justify-content:space-between; gap:8px; font-size:.8125rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--doux); }
+.prop-texte{ font-size:1.0625rem; font-weight:600; margin:6px 0; }
+.prop-faite{ display:flex; align-items:center; gap:8px; padding:6px 6px 6px 14px; }
+.prop-faite p{ flex:1; font-size:.9375rem; }
+.prop-faite .ok{ color:var(--vert); font-weight:700; }
+.pied{ padding:12px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background:var(--bg); border-top:1px solid var(--ligne); }
+
+/* Feuilles (fenêtres par-dessus l'écran) */
+.voile{ position:absolute; inset:0; z-index:20; display:flex; align-items:flex-end; background:rgba(0,0,0,.45); animation:fondu .15s ease-out; }
+.voile.centre{ align-items:center; padding:16px; }
+.feuille{ width:100%; max-height:92%; overflow-y:auto; background:var(--surface); border-radius:20px 20px 0 0; padding:16px max(16px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); animation:monte .2s ease-out; }
+.centre .feuille{ border-radius:20px; padding-bottom:20px; }
+.feuille.grande{ height:92%; }
+.feuille > * + *{ margin-top:14px; }
+.feuille h2{ font-size:1.25rem; }
+.feuille-entete{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.feuille label.lab{ display:block; font-weight:600; margin-bottom:6px; }
+.erreur-champ{ color:var(--danger); font-size:.875rem; margin-top:4px; }
+.ro-liste > li{ display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--ligne); }
+.ro-liste > li.est-n1{ background:var(--vert-fond); margin:0 -8px; padding:8px; border-radius:12px; }
+.ro-texte{ flex:1; min-width:0; display:flex; flex-direction:column; }
+.ro-texte .btn-texte{ min-height:44px; padding:0; font-size:.875rem; color:var(--danger); font-weight:500; }
+.btn-fleche{ display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; flex:none; border-radius:12px; border:1px solid var(--ligne); background:var(--surface); color:var(--accent); }
+.ro-ecart{ display:flex; align-items:center; gap:8px; padding:6px 0; color:var(--doux); }
+.ro-ecart span{ flex:1; text-decoration:line-through; }
+.alerte-titre{ display:flex; gap:8px; align-items:center; color:var(--alerte); }
+.citation-rep{ padding:10px 12px; border-radius:12px; background:var(--surface2); }
+.citation-rep strong{ display:block; }
+.etapes-guide{ list-style:decimal; padding-left:1.3em; }
+.etapes-guide li + li{ margin-top:8px; }
+
+/* Toast */
+.toast{ position:absolute; left:16px; right:16px; top:calc(52px + env(safe-area-inset-top)); z-index:30; padding:12px 16px; border-radius:14px; background:var(--texte); color:var(--bg); font-weight:600; text-align:center; box-shadow:0 6px 24px rgba(0,0,0,.25); opacity:0; transform:translateY(-8px); transition:opacity .2s, transform .2s; pointer-events:none; }
+.toast.visible{ opacity:1; transform:none; }
+
+@keyframes fondu{ from{ opacity:0 } }
+@keyframes monte{ from{ transform:translateY(30px); opacity:.6 } }
+@media (prefers-reduced-motion: reduce){ *{ animation:none!important; transition:none!important; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bandeau-maquette">
+    <span>Maquette — données fictives</span>
+    <button type="button" data-a="guide">À essayer</button>
+    <button type="button" data-a="reinitialiser">Réinitialiser</button>
+  </div>
+  <div id="vue"></div>
+  <div id="feuilles"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="annonce" class="sr" aria-live="assertive"></div>
+</div>
+
+<script>
+'use strict';
+/* ====================================================================
+   Maquette cliquable « Guide de vie » — tout en mémoire, rien n'est
+   enregistré, aucun appel réseau. Rendu par innerHTML + délégation
+   d'événements (attributs data-a = action).
+   ==================================================================== */
+
+const JSNP = '?';                       // jeton « Je ne sais pas encore » dans un classement
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let compteur = 0;
+const nid = p => p + '_n' + (++compteur);
+const maintenant = () => new Date().toISOString();
+
+/* ---------- Icônes (SVG inline, décoratives) ---------- */
+const ICONES = {
+  retour:'<path d="M15 5l-7 7 7 7"/>',
+  droite:'<path d="M9 5l7 7-7 7"/>',
+  bas:'<path d="M5 9l7 7 7-7"/>',
+  haut:'<path d="M12 19V5M5 12l7-7 7 7"/>',
+  descendre:'<path d="M12 5v14M5 12l7 7 7-7"/>',
+  alerte:'<path d="M12 3L2 21h20L12 3z"/><path d="M12 10v5M12 18v.01"/>',
+  accueil:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  filvert:'<circle cx="6" cy="5" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10M6 12h10"/>',
+  astuces:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  chercher:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  sauvegarde:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>',
+  partage:'<path d="M7 8l-4 4 4 4M17 8l4 4-4 4M3 12h18"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  croix:'<path d="M6 6l12 12M18 6L6 18"/>'
+};
+const ico = (n, cls='') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONES[n]}</svg>`;
+
+/* ---------- Données d'exemple ---------- */
+function creerDonnees(){
+  const t0 = Date.now();
+  const J = (n, h=10, m=0) => { const d = new Date(t0 + n*864e5); d.setHours(h, m, 0, 0); return d.toISOString(); };
+  const D = { questions:{}, reponses:{}, astuces:{}, racine:[], contredit:[], idees:[], derniereSauvegarde:J(-9,0,5), changements:14 };
+  const Q = (id, texte, court, classement, cree) => { D.questions[id] = { id, texte, court, classement, ecartees:[], historique:[{ date:J(cree), type:'creee' }] }; };
+  const R = (id, qid, texte, pourquoi='', sous=[]) => { D.reponses[id] = { id, questionId:qid, texte, pourquoi, sousQuestions:sous }; };
+
+  Q('q_vie', "Qu'est-ce que la vie ?", 'La vie', ['r_vie1','r_vie2','r_vie3',JSNP], -110);
+  R('r_vie1','q_vie', "Un processus chimique qui se copie et s'entretient", "Tout ce qu'on appelle vivant partage ça : se reproduire, se réparer, échanger avec l'extérieur. Pas besoin d'ingrédient en plus.", ['q_apparue']);
+  R('r_vie2','q_vie', "Une information qui cherche à durer", "L'ADN est un message qui traverse les générations ; le corps n'en serait que le support.");
+  R('r_vie3','q_vie', "Un mystère que la science n'épuisera pas");
+  Q('q_apparue', "Pourquoi la vie est-elle apparue ?", 'Apparition', ['r_app1','r_app2',JSNP], -80);
+  R('r_app1','q_apparue', "Par hasard, puis tri par la sélection naturelle", "Des milliards d'essais chimiques pendant des millions d'années : les molécules qui se copient le mieux finissent par dominer.", ['q_hasard']);
+  R('r_app2','q_apparue', "C'était inévitable vu les lois de la chimie");
+  Q('q_hasard', "Le hasard n'est-il que mon ignorance des causes ?", 'Le hasard', [JSNP,'r_h1','r_h2'], -20);
+  R('r_h1','q_hasard', "Oui : rien n'arrive sans cause");
+  R('r_h2','q_hasard', "Non : la physique quantique a du vrai hasard");
+
+  Q('q_machine', "L'être humain n'est-il qu'une machine biologique ?", "L'humain : machine ?", ['r_m1','r_m2','r_m3',JSNP], -105);
+  R('r_m1','q_machine', "Non : la conscience dépasse la chimie du cerveau", "Personne n'explique comment des neurones produisent le ressenti. Décrire le cerveau ne décrit pas ce que ça fait d'être moi.", ['q_conscience','q_moral']);
+  R('r_m2','q_machine', "Oui : tout se réduit à la biologie, même la pensée", "Chaque pensée correspond à une activité du cerveau ; une lésion peut changer la personnalité.", ['q_impression']);
+  R('r_m3','q_machine', "C'est une machine, mais pas « seulement » une machine");
+  R('r_m0','q_machine', "C'est une question mal posée");
+  D.questions.q_machine.ecartees = ['r_m0'];
+  Q('q_conscience', "Qu'est-ce que la conscience ?", 'Conscience', ['r_c1','r_c2',JSNP], -90);
+  R('r_c1','q_conscience', "Un phénomène émergent", "Comme l'eau mouille alors qu'aucune molécule d'eau n'est mouillée : le tout a des propriétés que les parties n'ont pas.", ['q_animal','q_ia']);
+  R('r_c2','q_conscience', "Une illusion fabriquée par le cerveau");
+  Q('q_animal', "La conscience existe-t-elle chez l'animal ?", 'Animaux', ['r_an1','r_an2',JSNP], -60);
+  R('r_an1','q_animal', "Oui, par degrés", '', ['q_pieuvre']);
+  R('r_an2','q_animal', "Seulement chez les mammifères");
+  Q('q_pieuvre', "Une pieuvre ressent-elle la douleur ?", 'Pieuvre', ['r_p1','r_p2',JSNP], -40);
+  R('r_p1','q_pieuvre', "Probablement : elle protège ses blessures");
+  R('r_p2','q_pieuvre', "On ne peut pas le savoir de l'extérieur");
+  Q('q_ia', "Une IA peut-elle être consciente ?", 'IA consciente ?', ['r_ia1','r_ia2',JSNP], -30);
+  R('r_ia1','q_ia', "Pas avec l'architecture actuelle");
+  R('r_ia2','q_ia', "Personne ne peut le vérifier de l'extérieur");
+  Q('q_moral', "D'où vient le sens moral ?", 'Sens moral', [JSNP,'r_mo1','r_mo2'], -70);
+  R('r_mo1','q_moral', "De l'évolution : coopérer rapporte");
+  R('r_mo2','q_moral', "De l'éducation et de la culture");
+  Q('q_impression', "Alors, d'où vient l'impression d'être libre ?", 'Impression de liberté', ['r_imp1',JSNP], -50);
+  R('r_imp1','q_impression', "Le cerveau se raconte une histoire après coup");
+
+  Q('q_libre', "Avons-nous un libre arbitre ?", 'Libre arbitre', ['r_l1','r_l2',JSNP], -100);
+  // r_l1 contient q_machine : la même question à deux endroits (pont entre branches)
+  R('r_l1','q_libre', "Non, tout est déterminé", "Chaque décision a des causes : gènes, histoire, humeur du moment. Je ne choisis pas ce que je veux vouloir.", ['q_machine']);
+  R('r_l2','q_libre', "Oui, au moins en partie : je peux résister à une envie");
+
+  Q('q_vivre', "Comment bien vivre ?", 'Bien vivre', [JSNP,'r_v1','r_v2','r_v3'], -115);
+  R('r_v1','q_vivre', "Choisir mes valeurs et m'y tenir", "Quand je sais ce qui compte, les décisions difficiles deviennent plus simples.");
+  R('r_v2','q_vivre', "Suivre ce qui me rend curieux");
+  R('r_v3','q_vivre', "Prendre soin de quelques personnes proches");
+
+  Q('q_vrai', "Comment sait-on qu'une chose est vraie ?", 'Le vrai', ['r_vr1','r_vr2',JSNP], -95);
+  R('r_vr1','q_vrai', "Quand elle résiste aux tests", "Une idée qui a survécu à des tentatives sérieuses pour la démolir mérite ma confiance, jusqu'à preuve du contraire.", ['q_trancher']);
+  R('r_vr2','q_vrai', "Quand des gens sérieux sont d'accord");
+  Q('q_trancher', "Comment trancher entre raison et émotion ?", 'Raison ou émotion', ['r_t1','r_t2',JSNP], -45);
+  R('r_t1','q_trancher', "Les émotions savent souvent avant la raison", "Mes meilleures décisions avaient un « oui » du ventre avant d'avoir des arguments.");
+  R('r_t2','q_trancher', "La raison doit toujours avoir le dernier mot");
+
+  D.racine = ['q_vie','q_machine','q_libre','q_vivre','q_vrai'];
+  // Liens « contredit » : le 1er est actif dans le fil vert ; le 2e s'active si « Choisir mes valeurs » passe n°1
+  D.contredit = [['r_m1','r_l1'], ['r_v1','r_l1']];
+
+  // Historique (ajout seul)
+  const m = id => D.reponses[id].texte;
+  D.questions.q_machine.historique.unshift(
+    { date:J(-57), type:'ajoutee', reponseId:'r_m3', texte:m('r_m3'), via:'Approfondir' },
+    { date:J(-30), type:'ecartee', reponseId:'r_m0', texte:m('r_m0') },
+    { date:J(-13), type:'modifiee', reponseId:'r_m1', texte:m('r_m1'), ancien:"Non : il y a en moi quelque chose de plus que le corps" },
+    { date:J(-1,8,30), type:'classement', avant:[m('r_m2'), m('r_m1'), m('r_m3'), 'Je ne sais pas encore'], apres:[m('r_m1'), m('r_m2'), m('r_m3'), 'Je ne sais pas encore'], raison:"Lu un article sur la conscience des pieuvres" }
+  );
+  D.questions.q_libre.historique.unshift(
+    { date:J(-25), type:'classement', avant:[m('r_l2'), m('r_l1'), 'Je ne sais pas encore'], apres:[m('r_l1'), m('r_l2'), 'Je ne sais pas encore'], raison:"Relu mes notes sur les biais : je décide moins que je ne crois" }
+  );
+  D.questions.q_vivre.historique.unshift(
+    { date:J(-60), type:'ajoutee', reponseId:'r_v3', texte:m('r_v3') }
+  );
+
+  const A = (id, situation, astuce, pourquoi, declencheurs, soutient=[]) => { D.astuces[id] = { id, situation, astuce, pourquoi, declencheurs, soutient }; };
+  A('a_respirer', "Quand je panique avant une réunion", "Respirer 4 s, bloquer 4 s, expirer 4 s, bloquer 4 s. Trois fois de suite.", "Ralentir le souffle calme le cœur, et compter occupe l'esprit qui s'emballe.", ['stress','réunion','panique']);
+  A('a_pile', "Quand je n'arrive pas à trancher entre deux choix", "Jouer à pile ou face, et observer ce que j'espère pendant que la pièce tourne.", "Le tirage force une décision ; la réaction immédiate révèle la préférence que je n'osais pas voir.", ['décider','trancher','hésiter'], ['r_t1']);
+  A('a_nommer', "Quand une envie me « commande »", "Nommer l'émotion à voix basse : « là, c'est de la colère ».", "Mettre un mot dessus crée une petite distance : je regarde l'émotion au lieu d'être elle.", ['impulsion','colère','envie'], ['r_m1','r_l2']);
+  A('a_marcher', "Quand je tourne en rond sur un problème", "Sortir marcher dix minutes, sans téléphone.", "Changer de décor relâche l'attention ; la solution arrive souvent quand on arrête de la chercher.", ['bloqué','ruminer','problème']);
+
+  D.idees = [
+    { id:'i1', texte:"La peur vient-elle toujours avant la colère ?", date:J(-1,22,14) },
+    { id:'i2', texte:"Écrire trois lignes le soir quand je n'arrive pas à dormir", date:J(-4,23,2) },
+    { id:'i3', texte:"Peut-on être heureux sans projet ?", date:J(-6,18,40) },
+    { id:'i4', texte:"Relire mes vieilles réponses chaque dimanche", date:J(-8,9,15) }
+  ];
+  return D;
+}
+
+/* ---------- État ---------- */
+let D, N, UI;
+function reinitialiser(){
+  D = creerDonnees();
+  N = { onglet:'accueil', piles:{ accueil:[{type:'accueil'}], filvert:[{type:'filvert'}], astuces:[{type:'astuces'}], chercher:[{type:'chercher'}] } };
+  UI = { deplies:{}, ecartOuvert:{}, fvReplies:{}, recherche:'', filtreAstuces:'', appro:null, reord:null, form:null, choix:null };
+}
+
+/* ---------- Logique (équivalent de domain/ dans l'appli) ---------- */
+const Qd = id => D.questions[id];
+const Rd = id => D.reponses[id];
+const texteR = id => Rd(id) ? Rd(id).texte : '';
+const n1 = qid => { const c = Qd(qid).classement[0]; return c === JSNP ? null : c; };
+const reponsesDe = qid => Qd(qid).classement.filter(x => x !== JSNP);
+const rangDe = rid => { const r = Rd(rid); const i = reponsesDe(r.questionId).indexOf(rid); return i < 0 ? null : i + 1; };
+const estEcartee = rid => Qd(Rd(rid).questionId).ecartees.includes(rid);
+const astucesDe = rid => Object.values(D.astuces).filter(a => a.soutient.includes(rid));
+const contraDe = rid => D.contredit.filter(p => p.includes(rid)).map(p => p[0] === rid ? p[1] : p[0]);
+const cle = p => [...p].sort().join('|');
+const coupe = (s, n) => s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s;
+function modif(){ D.changements++; }
+function histo(qid, e){ Qd(qid).historique.unshift(Object.assign({ date:maintenant() }, e)); }
+
+// Fil vert = parcours des réponses n°1 depuis les grandes questions
+function filVertSet(){
+  const fv = new Set(), vues = new Set();
+  const visite = qid => { if (vues.has(qid)) return; vues.add(qid); const r = n1(qid); if (r){ fv.add(r); Rd(r).sousQuestions.forEach(visite); } };
+  D.racine.forEach(visite);
+  return fv;
+}
+function contradictionsActives(fv = filVertSet()){ return D.contredit.filter(([a,b]) => fv.has(a) && fv.has(b)); }
+
+// Parents d'une question : 'racine' et/ou les réponses qui la contiennent
+function parentsDe(qid){
+  const p = D.racine.includes(qid) ? ['racine'] : [];
+  Object.values(D.reponses).forEach(r => { if (r.sousQuestions.includes(qid)) p.push(r.id); });
+  return p;
+}
+// Un chemin depuis l'Accueil (pour le fil d'Ariane quand on arrive par la recherche)
+function cheminVers(qid){
+  const file = D.racine.map(q => ({ q, chemin:[q], parentR:'racine' }));
+  const vues = new Set();
+  while (file.length){
+    const n = file.shift();
+    if (n.q === qid) return n;
+    if (vues.has(n.q)) continue; vues.add(n.q);
+    const qq = Qd(n.q);
+    [...reponsesDe(n.q), ...qq.ecartees].forEach(r => Rd(r).sousQuestions.forEach(s => file.push({ q:s, chemin:[...n.chemin, s], parentR:r })));
+  }
+  return { q:qid, chemin:[qid], parentR:null };
+}
+function creerQuestion(texte, parent, via){
+  const id = nid('q');
+  D.questions[id] = { id, texte, court:coupe(texte.replace(/\s*\?$/, ' ?'), 26), classement:[JSNP], ecartees:[], historique:[{ date:maintenant(), type:'creee', via }] };
+  if (parent === 'racine') D.racine.push(id);
+  else { Rd(parent).sousQuestions.push(id); histo(Rd(parent).questionId, { type:'sousq', reponseId:parent, texte, via }); }
+  modif(); return id;
+}
+function ajouterReponse(qid, texte, pourquoi, via){
+  const id = nid('r');
+  D.reponses[id] = { id, questionId:qid, texte, pourquoi:pourquoi || '', sousQuestions:[] };
+  Qd(qid).classement.push(id);
+  histo(qid, { type:'ajoutee', reponseId:id, texte, via });
+  modif(); return id;
+}
+
+/* ---------- Recherche tolérante (distance d'édition avec transpositions) ---------- */
+function normaliser(s){ return String(s).toLowerCase().replace(/œ/g,'oe').replace(/æ/g,'ae').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim(); }
+function distance(a, b){
+  const m = a.length, n = b.length, d = [];
+  for (let i = 0; i <= m; i++){ d[i] = [i]; }
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++){
+    const c = a[i-1] === b[j-1] ? 0 : 1;
+    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + c);
+    if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) d[i][j] = Math.min(d[i][j], d[i-2][j-2] + 1);
+  }
+  return d[m][n];
+}
+function motCorrespond(tok, mot){
+  if (mot.startsWith(tok)) return true;
+  const tol = tok.length <= 3 ? 0 : tok.length <= 6 ? 1 : 2;
+  if (!tol) return false;
+  if (Math.abs(mot.length - tok.length) <= tol && distance(tok, mot) <= tol) return true;
+  return mot.length > tok.length && distance(tok, mot.slice(0, tok.length)) <= tol;   // début de mot mal tapé
+}
+const jetons = q => normaliser(q).split(' ').filter(Boolean);
+function correspond(texte, toks){ const mots = normaliser(texte).split(' '); return toks.every(t => mots.some(m => motCorrespond(t, m))); }
+function surligner(texte, toks){
+  if (!toks.length) return esc(texte);
+  return String(texte).split(/([\p{L}\p{N}]+)/u).map((p, i) => {
+    if (i % 2 && toks.some(t => normaliser(p).split(' ').some(m => motCorrespond(t, m)))) return `<mark>${esc(p)}</mark>`;
+    return esc(p);
+  }).join('');
+}
+
+/* ---------- Dates ---------- */
+const fmtJour = iso => { const d = new Date(iso), auj = new Date(); return d.toLocaleDateString('fr-FR', d.getFullYear() === auj.getFullYear() ? { day:'numeric', month:'short' } : { day:'numeric', month:'short', year:'numeric' }); };
+const fmtLong = iso => new Date(iso).toLocaleDateString('fr-FR', { day:'numeric', month:'short', year:'numeric' });
+const joursDepuis = iso => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
+function fmtIdee(iso){
+  const j = joursDepuis(new Date(new Date(iso).setHours(0,0,0,0)).toISOString());
+  const h = new Date(iso).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
+  return j <= 0 ? `aujourd'hui ${h}` : j === 1 ? `hier ${h}` : fmtJour(iso);
+}
+
+/* ---------- Petits morceaux d'interface ---------- */
+const point = () => `<span class="point" aria-hidden="true"></span><span class="sr">Fil vert : </span>`;
+const pastilleJsnp = () => `<span class="pt-jsnp" aria-hidden="true">?</span>`;
+function ligneN1(qid){
+  const r = n1(qid);
+  return r ? `<span class="n1">${point()}${esc(texteR(r))}</span>` : `<span class="jsnp">${pastilleJsnp()}Je ne sais pas encore</span>`;
+}
+const attention = (txt) => `<span class="attention">${ico('alerte')} ${txt}</span>`;
+function entete({ retour, titre = '', h1 = false, droite = '' }){
+  return `<header class="entete">
+    ${retour ? `<button type="button" class="btn-retour" data-a="retour" aria-label="Retour : ${esc(retour)}">${ico('retour')}<span>${esc(coupe(retour, 20))}</span></button>` : ''}
+    <div class="entete-titre">${h1 ? `<h1 id="titre-ecran" tabindex="-1">${esc(titre)}</h1>` : `<span class="entete-label">${esc(titre)}</span>`}</div>
+    ${droite}</header>`;
+}
+const introuvable = () => ({ entete:entete({ retour:labelRetour() || 'Retour' }), corps:`<p id="titre-ecran" tabindex="-1">Cet élément n'existe plus (changement annulé ?).</p>` });
+const lienQ = (qid, parent) => `<button type="button" class="ligne-lien" data-a="ouvrirQ" data-q="${qid}" data-parent="${parent}"><span class="corps"><span class="lq">${esc(Qd(qid).texte)}</span><span class="petit">${ligneN1(qid)}</span></span>${ico('droite')}</button>`;
+function lienR(rid){
+  const r = Rd(rid), q = Qd(r.questionId), rang = rangDe(rid), fv = filVertSet().has(rid);
+  return `<button type="button" class="ligne-lien" data-a="ouvrirR" data-r="${rid}"><span class="corps"><span class="lq ${fv ? 'n1' : ''}">${fv ? point() : ''}« ${esc(r.texte)} »</span><span class="petit doux">${esc(q.court)} · ${rang ? 'n°' + rang : 'écartée'}</span></span>${ico('droite')}</button>`;
+}
+function banniereContra(){
+  const n = contradictionsActives().length;
+  if (!n) return '';
+  return `<div class="alerte">${ico('alerte')}<p>${n === 1 ? '2 réponses de ton fil vert se contredisent' : n + ' contradictions dans ton fil vert'}</p><button type="button" class="btn" data-a="ouvrir" data-type="contradictions">Voir</button></div>`;
+}
+
+/* ====================================================================
+   ÉCRANS : chaque fonction renvoie { entete, corps, sansOnglets? }
+   ==================================================================== */
+const ECRANS = {};
+
+ECRANS.accueil = () => {
+  const jours = joursDepuis(D.derniereSauvegarde);
+  const qs = D.racine.map(q => `<li><button type="button" class="carte-q" data-a="ouvrirQ" data-q="${q}" data-parent="racine"><span class="corps"><span class="lq">${esc(Qd(q).texte)}</span><span>${ligneN1(q)}</span></span>${ico('droite')}</button></li>`).join('');
+  const derniere = D.idees[0];
+  return {
+    entete: entete({ titre:'Guide de vie', h1:true, droite:`<button type="button" class="btn-icone" data-a="ouvrir" data-type="sauvegarde" aria-label="Sauvegarde et réglages">${ico('sauvegarde')}</button>` }),
+    corps: `
+      ${banniereContra()}
+      ${jours > 7 && D.changements > 0 ? `<div class="alerte">${ico('alerte')}<p>Dernière sauvegarde : il y a ${jours} jours</p><button type="button" class="btn" data-a="exporter">Sauvegarder</button></div>` : ''}
+      <form class="saisie" data-form="saisie">
+        <label for="saisie" class="sr">Noter une idée ou une question</label>
+        <textarea id="saisie" rows="2" placeholder="Une idée, une question…" enterkeyhint="done"></textarea>
+        <div class="rangee"><span class="petit doux">Le micro du clavier marche aussi.</span><button type="submit" class="btn btn-principal">Ajouter</button></div>
+      </form>
+      <div class="carte"><button type="button" class="ligne-lien" data-a="ouvrir" data-type="idees"><span class="corps"><span class="lq">Idées à trier (${D.idees.length})</span>${derniere ? `<span class="petit doux idees-apercu">« ${esc(coupe(derniere.texte, 60))} » · ${fmtIdee(derniere.date)}</span>` : '<span class="petit doux">Rien à trier</span>'}</span>${ico('droite')}</button></div>
+      <section aria-labelledby="t-gq">
+        <h2 id="t-gq" class="section-titre">Mes grandes questions</h2>
+        <ul class="carte liste" style="margin-top:8px">${qs}</ul>
+        <button type="button" class="btn-texte" data-a="nouvelleGQ" style="margin-top:4px">${ico('plus','ico-s')} Nouvelle grande question</button>
+      </section>`
+  };
+};
+
+ECRANS.idees = () => ({
+  entete: entete({ retour:labelRetour(), titre:`Idées à trier (${D.idees.length})`, h1:true }),
+  corps: D.idees.length ? `<p class="petit doux">Range chaque idée là où elle va. Rien ne presse.</p><ul class="liste carte">${D.idees.map(i => `
+    <li class="carte-pad">
+      <p class="lq">« ${esc(i.texte)} »</p>
+      <p class="petit doux">${fmtIdee(i.date)}</p>
+      <p class="petit" style="margin-top:10px">Ranger en :</p>
+      <div class="rangee-btn" style="margin-top:6px">
+        <button type="button" class="btn" data-a="rangerQ" data-id="${i.id}">Question</button>
+        <button type="button" class="btn" data-a="rangerR" data-id="${i.id}">Réponse</button>
+        <button type="button" class="btn" data-a="rangerA" data-id="${i.id}">Astuce</button>
+        <button type="button" class="btn" style="flex:0 0 52px" data-a="ideeMenu" data-id="${i.id}" aria-label="Autres actions pour cette idée">⋯</button>
+      </div>
+    </li>`).join('')}</ul>`
+    : `<div class="note">Rien à trier. Les idées notées sur l'Accueil arrivent ici.</div>`
+});
+
+ECRANS.question = e => {
+  const q = Qd(e.qid); if (!q) return introuvable();
+  const fv = filVertSet(), actives = contradictionsActives(fv);
+  const chemin = e.chemin || [e.qid];
+  const noms = chemin.map(id => Qd(id) ? Qd(id).court : '…');
+  const ariane = ['Accueil', ...(noms.length > 3 ? ['…', ...noms.slice(-2)] : noms)];
+  const autres = parentsDe(e.qid).filter(p => p !== e.parentR);
+  let rang = 0;
+  const items = q.classement.map((x, i) => {
+    const estN1 = i === 0;
+    if (x === JSNP) return `<li class="rep ${estN1 ? 'est-n1' : ''}"><div class="rep-ligne"><span class="rang rang-jsnp" aria-hidden="true">?</span><div class="rep-corps"><p class="rep-texte-btn jsnp" style="font-weight:600">Je ne sais pas encore</p>${estN1 ? `<p class="petit doux">Aucune réponse ne te convainc encore : ton fil vert affiche « ? » ici.</p>` : ''}</div></div></li>`;
+    rang++;
+    const r = Rd(x), nbA = astucesDe(x).length, contras = contraDe(x), act = actives.some(p => p.includes(x));
+    const ouvert = UI.deplies[x] != null ? UI.deplies[x] : estN1;
+    const meta = [nbA ? `${nbA} astuce${nbA > 1 ? 's' : ''}` : '', contras.length ? (act ? attention(`${contras.length} contradiction${contras.length > 1 ? 's' : ''}`) : `${contras.length} contradiction${contras.length > 1 ? 's' : ''} (hors fil vert)`) : ''].filter(Boolean).join(' · ');
+    return `<li class="rep ${estN1 ? 'est-n1' : ''}"><div class="rep-ligne">
+      <span class="rang ${estN1 ? 'rang-n1' : ''}" aria-hidden="true">${rang}</span>
+      <div class="rep-corps">
+        <button type="button" class="rep-texte-btn" data-a="ouvrirR" data-r="${x}"><span class="sr">Réponse n°${rang}${estN1 ? ', dans ton fil vert' : ''} : </span>${esc(r.texte)}</button>
+        ${meta ? `<p class="rep-meta">${meta}</p>` : ''}
+        <button type="button" class="btn-deplier" data-a="deplier" data-r="${x}" aria-expanded="${ouvert}">${ico(ouvert ? 'bas' : 'droite', 'ico-s')} Sous-questions (${r.sousQuestions.length})</button>
+        ${ouvert ? `<ul class="sousq">${r.sousQuestions.map(s => `<li>${lienQ(s, x)}</li>`).join('')}<li><button type="button" class="btn-texte" style="padding-left:12px" data-a="ajouterSousQ" data-r="${x}">${ico('plus','ico-s')} Sous-question</button></li></ul>` : ''}
+      </div></div></li>`;
+  }).join('');
+  const ecOuvert = !!UI.ecartOuvert[e.qid];
+  return {
+    entete: entete({ retour:labelRetour(), droite:`<button type="button" class="btn" data-a="approfondir" data-type="q" data-id="${e.qid}">Approfondir</button>` }),
+    corps: `
+      <nav class="ariane" aria-label="Fil d'Ariane"><ol>${ariane.map(a => `<li>${esc(a)}</li>`).join('')}</ol></nav>
+      <h1 class="titre-page" id="titre-ecran" tabindex="-1">${esc(q.texte)}</h1>
+      ${autres.map(p => p === 'racine'
+        ? `<button type="button" class="aussi" data-a="ouvrirQ" data-q="${e.qid}" data-parent="racine">${ico('partage')}<span class="corps">Aussi dans <strong>tes grandes questions</strong></span>${ico('droite','ico-s')}</button>`
+        : `<button type="button" class="aussi" data-a="ouvrirR" data-r="${p}">${ico('partage')}<span class="corps">Aussi sous : « ${esc(Qd(Rd(p).questionId).texte)} › <strong>${esc(Rd(p).texte)}</strong> »</span>${ico('droite','ico-s')}</button>`).join('')}
+      <section aria-labelledby="t-rep">
+        <div class="titre-section"><div><h2 id="t-rep" class="section-titre">Mes réponses</h2><p class="petit doux">de la plus à la moins convaincante</p></div><button type="button" class="btn" data-a="reordonner" data-q="${e.qid}">Réordonner</button></div>
+        <ol class="carte liste" style="margin-top:10px">${items}</ol>
+        <button type="button" class="btn-texte" data-a="ajouterRep" data-q="${e.qid}" style="margin-top:4px">${ico('plus','ico-s')} Ajouter une réponse</button>
+      </section>
+      ${q.ecartees.length ? `<section>
+        <button type="button" class="btn-deplier" data-a="voirEcartees" data-q="${e.qid}" aria-expanded="${ecOuvert}">${ico(ecOuvert ? 'bas' : 'droite','ico-s')} Écartées (${q.ecartees.length})</button>
+        ${ecOuvert ? `<p class="petit doux">Gardées pour l'historique, hors du classement.</p><ul>${q.ecartees.map(r => `<li class="ecart-li"><button type="button" class="rep-texte-btn" data-a="ouvrirR" data-r="${r}">${esc(texteR(r))}</button><button type="button" class="btn" data-a="retablir" data-r="${r}">Rétablir</button></li>`).join('')}</ul>` : ''}
+      </section>` : ''}
+      <div class="carte"><button type="button" class="ligne-lien" data-a="ouvrir" data-type="historique" data-q="${e.qid}"><span class="corps"><span class="lq">Historique</span><span class="petit doux">${q.historique.length - 1} changement${q.historique.length > 2 ? 's' : ''} · ce que je pensais avant</span></span>${ico('droite')}</button></div>`
+  };
+};
+
+const LIB_HISTO = { classement:'classement changé', modifiee:'réponse modifiée', ajoutee:'réponse ajoutée', sousq:'sous-question ajoutée', creee:'question créée', ecartee:'réponse écartée', retablie:'réponse rétablie', contredit:'contradiction marquée', decontredit:'contradiction retirée' };
+function entreeHisto(h){
+  let det = '';
+  if (h.type === 'classement') det = `<div class="avant-apres"><div><p class="doux">Avant</p><ol>${h.avant.map(t => `<li>${esc(coupe(t, 40))}</li>`).join('')}</ol></div><span class="fl" aria-label="devient">→</span><div><p class="doux">Après</p><ol>${h.apres.map((t, i) => `<li class="${i === 0 && t !== 'Je ne sais pas encore' ? 'n1' : ''}">${esc(coupe(t, 40))}</li>`).join('')}</ol></div></div>`;
+  else if (h.type === 'modifiee') det = `<p class="petit">« ${esc(h.texte)} »</p><details><summary class="petit">Avant : « ${esc(coupe(h.ancien, 30))} »</summary><p class="citation">« ${esc(h.ancien)} »</p></details>`;
+  else if (h.texte) det = `<p class="petit">« ${esc(h.texte)} »${h.via ? ` <span class="doux">(via ${esc(h.via)})</span>` : ''}</p>`;
+  else if (h.via) det = `<p class="petit doux">via ${esc(h.via)}</p>`;
+  return `<li><p class="petit"><strong>${fmtLong(h.date)}</strong> · ${LIB_HISTO[h.type] || h.type}</p>${det}${h.raison ? `<p class="citation">« ${esc(h.raison)} »</p>` : ''}</li>`;
+}
+ECRANS.historique = e => {
+  const q = Qd(e.qid); if (!q) return introuvable();
+  const hs = [...q.historique].sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    entete: entete({ retour:labelRetour() }),
+    corps: `<div><h1 class="titre-page" id="titre-ecran" tabindex="-1">Historique</h1><p class="doux">${esc(q.texte)}</p></div>
+      <p class="petit doux">Du plus récent au plus ancien. Rien n'est jamais effacé.</p>
+      <ul class="histo carte carte-pad" style="padding-top:4px;padding-bottom:4px">${hs.map(entreeHisto).join('')}</ul>`
+  };
+};
+
+ECRANS.reponse = e => {
+  const r = Rd(e.rid); if (!r) return introuvable();
+  const q = Qd(r.questionId), fv = filVertSet(), dansFv = fv.has(e.rid), rang = rangDe(e.rid), ec = estEcartee(e.rid);
+  const contras = contraDe(e.rid), ast = astucesDe(e.rid);
+  const hs = q.historique.filter(h => h.reponseId === e.rid).sort((a, b) => b.date.localeCompare(a.date));
+  const etiquette = ec ? 'Écartée' : `Réponse n°${rang}` + (dansFv ? ' · dans ton fil vert' : rang === 1 ? ' · hors fil vert (branche non retenue)' : '');
+  return {
+    entete: entete({ retour:labelRetour(), droite:`<button type="button" class="btn" data-a="approfondir" data-type="r" data-id="${e.rid}">Approfondir</button>` }),
+    corps: `
+      <p class="etiquette ${dansFv ? 'vert' : ''}">${dansFv ? point() : ''}${esc(etiquette)}</p>
+      <h1 class="grand-texte ${dansFv ? 'n1' : ''}" id="titre-ecran" tabindex="-1">${esc(r.texte)}</h1>
+      <button type="button" class="btn-texte petit" data-a="ouvrirQ" data-q="${r.questionId}" data-parent="">Répond à : ${esc(q.texte)}</button>
+      <section class="carte carte-pad">
+        <h2 class="section-titre">Pourquoi j'y crois</h2>
+        <p style="margin-top:6px">${r.pourquoi ? esc(r.pourquoi) : '<span class="doux">Pas encore écrit.</span>'}</p>
+        <div style="text-align:right;margin-top:6px"><button type="button" class="btn" data-a="modifierR" data-r="${e.rid}">Modifier</button></div>
+      </section>
+      <section class="carte carte-pad ${contras.length ? 'bloc-contredit' : ''}">
+        <h2 class="section-titre">${contras.length ? attention('') : ''}Contredit (${contras.length})</h2>
+        ${contras.length ? `<ul class="liste" style="margin:6px -12px 0 -16px">${contras.map(c => `<li>${lienR(c)}</li>`).join('')}</ul>` : '<p class="petit doux" style="margin-top:6px">Aucune contradiction marquée.</p>'}
+        <button type="button" class="btn-texte" data-a="marquerContra" data-r="${e.rid}">${ico('plus','ico-s')} Marquer une contradiction</button>
+      </section>
+      <section class="carte carte-pad">
+        <h2 class="section-titre">Soutenue par (${ast.length} astuce${ast.length > 1 ? 's' : ''})</h2>
+        ${ast.length ? `<ul class="liste" style="margin:6px -12px 0 -16px">${ast.map(a => `<li><button type="button" class="ligne-lien" data-a="ouvrirA" data-id="${a.id}"><span class="corps"><span class="lq">${esc(a.situation)}</span><span class="petit doux">→ ${esc(a.astuce)}</span></span>${ico('droite')}</button></li>`).join('')}</ul>` : ''}
+        <button type="button" class="btn-texte" data-a="accrocherA" data-r="${e.rid}">${ico('plus','ico-s')} Accrocher une astuce</button>
+      </section>
+      <section class="carte carte-pad">
+        <h2 class="section-titre">Sous-questions (${r.sousQuestions.length})</h2>
+        ${r.sousQuestions.length ? `<ul class="liste" style="margin:6px -12px 0 -16px">${r.sousQuestions.map(s => `<li>${lienQ(s, e.rid)}</li>`).join('')}</ul>` : ''}
+        <button type="button" class="btn-texte" data-a="ajouterSousQ" data-r="${e.rid}">${ico('plus','ico-s')} Sous-question</button>
+      </section>
+      <section class="carte carte-pad">
+        <h2 class="section-titre">Historique</h2>
+        <ul class="histo">${hs.length ? hs.map(entreeHisto).join('') : '<li class="petit doux">Créée avant le début de l\'historique.</li>'}</ul>
+      </section>`
+  };
+};
+
+// Fil vert : plan indenté des n°1, 2 niveaux de sous-questions, puis « plus loin »
+function compterPlusLoin(qid, vues = new Set()){
+  const r = n1(qid); if (!r) return 0;
+  let n = 0;
+  Rd(r).sousQuestions.forEach(s => { if (!vues.has(s)){ vues.add(s); n += 1 + compterPlusLoin(s, vues); } });
+  return n;
+}
+function noeudFV(qid, prof, vues, actives){
+  const q = Qd(qid);
+  if (vues.has(qid)) return `<li><p class="fv-q"><span class="espace"></span>${esc(q.texte)}</p><p class="fv-vu">${ico('partage','ico-s')} voir plus haut</p></li>`;
+  vues.add(qid);
+  const r = n1(qid), subs = r ? Rd(r).sousQuestions : [], replie = !!UI.fvReplies[qid];
+  const partagee = parentsDe(qid).length > 1;
+  const enContra = r && actives.some(p => p.includes(r));
+  const titre = subs.length
+    ? `<button type="button" class="fv-q" data-a="fvBascule" data-q="${qid}" aria-expanded="${!replie}">${ico(replie ? 'droite' : 'bas')}<span>${esc(q.texte)}${partagee ? ` <span class="doux" title="Question présente à plusieurs endroits">↔</span>` : ''}</span></button>`
+    : `<button type="button" class="fv-q" data-a="ouvrirQ" data-q="${qid}" data-parent=""><span class="espace"></span><span>${esc(q.texte)}${partagee ? ' <span class="doux">↔</span>' : ''}</span></button>`;
+  const rep = r
+    ? `<button type="button" class="fv-r" data-a="ouvrirR" data-r="${r}"><span>${point()}${esc(texteR(r))}</span>${enContra ? attention('<span class="sr">en contradiction</span>') : ''}</button>`
+    : `<button type="button" class="fv-r jsnp" data-a="ouvrirQ" data-q="${qid}" data-parent=""><span>${pastilleJsnp()}Je ne sais pas encore</span></button>`;
+  let enfants = '';
+  if (subs.length && !replie){
+    if (prof >= 1){
+      const n = compterPlusLoin(qid);
+      enfants = `<button type="button" class="fv-loin" data-a="fvEntrer" data-q="${qid}">${ico('droite','ico-s')} ${n} question${n > 1 ? 's' : ''} plus loin</button>`;
+    } else enfants = `<ul class="fv-enfants">${subs.map(s => noeudFV(s, prof + 1, vues, actives)).join('')}</ul>`;
+  }
+  return `<li>${titre}${rep}${enfants}</li>`;
+}
+function bilanFV(racines){
+  let nR = 0, nJ = 0; const vues = new Set();
+  const v = q => { if (vues.has(q)) return; vues.add(q); const r = n1(q); if (r){ nR++; Rd(r).sousQuestions.forEach(v); } else nJ++; };
+  racines.forEach(v);
+  return `${nR} réponse${nR > 1 ? 's' : ''} · ${nJ} « je ne sais pas »`;
+}
+ECRANS.filvert = () => {
+  const actives = contradictionsActives(), vues = new Set();
+  const nC = actives.length;
+  return {
+    entete: entete({ titre:'Fil vert', h1:true, droite:`<span class="petit doux" style="padding-right:8px">au ${fmtLong(maintenant())}</span>` }),
+    corps: `<p class="doux">Ce que je pense aujourd'hui : mes réponses n°1, de question en question.</p>
+      ${nC ? `<div class="alerte">${ico('alerte')}<p>${nC} contradiction${nC > 1 ? 's' : ''} à trancher</p><button type="button" class="btn" data-a="ouvrir" data-type="contradictions">Voir</button></div>` : ''}
+      <div class="rangee-btn"><button type="button" class="btn" data-a="fvTout" data-v="0">Tout déplier</button><button type="button" class="btn" data-a="fvTout" data-v="1">Tout replier</button></div>
+      <ul class="fv-arbre">${D.racine.map(q => noeudFV(q, 0, vues, actives)).join('')}</ul>
+      <p class="fv-bilan">${bilanFV(D.racine)}</p>`
+  };
+};
+ECRANS.filvertBranche = e => {
+  const q = Qd(e.qid); if (!q) return introuvable();
+  const ch = cheminVers(e.qid).chemin.map(id => Qd(id).court);
+  return {
+    entete: entete({ retour:labelRetour(), titre:'' }),
+    corps: `<nav class="ariane" aria-label="Fil d'Ariane"><ol>${(ch.length > 2 ? ['…', ...ch.slice(-2)] : ch).map(a => `<li>${esc(a)}</li>`).join('')}</ol></nav>
+      <h1 class="sr" id="titre-ecran" tabindex="-1">Fil vert : ${esc(q.texte)}</h1>
+      <ul class="fv-arbre">${noeudFV(e.qid, -1, new Set(), contradictionsActives())}</ul>`
+  };
+};
+
+ECRANS.contradictions = () => {
+  const act = contradictionsActives();
+  return {
+    entete: entete({ retour:labelRetour(), titre:`Contradictions (${act.length})`, h1:true }),
+    corps: act.length ? `<p class="doux">Deux réponses de ton fil vert ne peuvent pas être vraies en même temps. Pour trancher : change le classement d'une des deux questions, ou retire le lien.</p>
+      ${act.map(p => `<div class="carte">
+        <ul class="liste"><li>${lienR(p[0])}</li></ul>
+        <p class="attention" style="padding:2px 16px">${ico('alerte')} contredit</p>
+        <ul class="liste"><li>${lienR(p[1])}</li></ul>
+        <div class="carte-pad" style="padding-top:4px"><button type="button" class="btn btn-plein" data-a="retirerContra" data-cle="${cle(p)}">Ce n'est plus une contradiction</button></div>
+      </div>`).join('')}`
+      : `<div class="note">Aucune contradiction dans ton fil vert.</div>`
+  };
+};
+
+function listeAstuces(filtre){
+  const toks = jetons(filtre);
+  const as = Object.values(D.astuces).filter(a => !toks.length || correspond([a.situation, a.astuce, a.declencheurs.join(' ')].join(' '), toks));
+  if (!as.length) return `<p class="note">Aucune astuce pour « ${esc(filtre)} ».</p>`;
+  return `<ul class="carte liste">${as.map(a => `<li><button type="button" class="ligne-lien" data-a="ouvrirA" data-id="${a.id}"><span class="corps">
+    <span class="lq">${surligner(a.situation, toks)}</span>
+    <span class="ast-fleche">→ ${surligner(a.astuce, toks)}</span>
+    <span class="petit doux">${a.declencheurs.map(d => '#' + surligner(d, toks)).join(' ')}${a.soutient.length ? ` · soutient ${a.soutient.length}` : ''}</span>
+  </span>${ico('droite')}</button></li>`).join('')}</ul>`;
+}
+ECRANS.astuces = () => ({
+  entete: entete({ titre:`Astuces (${Object.keys(D.astuces).length})`, h1:true, droite:`<button type="button" class="btn" data-a="nouvelleA">${ico('plus','ico-s')} Astuce</button>` }),
+  corps: `<div class="champ-recherche">${ico('chercher','ico-s')}<label for="filtre-a" class="sr">Filtrer les astuces</label><input id="filtre-a" type="search" data-i="filtreA" placeholder="Filtrer les astuces…" value="${esc(UI.filtreAstuces)}" autocomplete="off"></div>
+    <div id="liste-astuces">${listeAstuces(UI.filtreAstuces)}</div>`
+});
+ECRANS.astuce = e => {
+  const a = D.astuces[e.id]; if (!a) return introuvable();
+  return {
+    entete: entete({ retour:labelRetour(), droite:`<button type="button" class="btn" data-a="modifierA" data-id="${a.id}">Modifier</button>` }),
+    corps: `
+      <section><h2 class="section-titre">Situation</h2><h1 class="titre-page" id="titre-ecran" tabindex="-1" style="margin-top:4px">${esc(a.situation)}</h1></section>
+      <section class="carte carte-pad"><h2 class="section-titre">Astuce</h2><p style="margin-top:6px;font-size:1.0625rem">${esc(a.astuce)}</p></section>
+      <section><h2 class="section-titre">Pourquoi ça marche</h2><p style="margin-top:6px">${a.pourquoi ? esc(a.pourquoi) : '<span class="doux">Pas encore écrit.</span>'}</p></section>
+      <section><h2 class="section-titre">Mots-déclencheurs</h2><div class="tags" style="margin-top:8px">${a.declencheurs.map(d => `<span class="tag">${esc(d)}</span>`).join('')}</div></section>
+      <section class="carte carte-pad"><h2 class="section-titre">Soutient (${a.soutient.length} réponse${a.soutient.length > 1 ? 's' : ''})</h2>
+        ${a.soutient.length ? `<ul class="liste" style="margin:6px -12px 0 -16px">${a.soutient.map(r => `<li>${lienR(r)}</li>`).join('')}</ul>` : ''}
+        <button type="button" class="btn-texte" data-a="soutenirR" data-id="${a.id}">${ico('plus','ico-s')} Soutenir une réponse</button></section>`
+  };
+};
+
+function resultatsRecherche(qry){
+  const toks = jetons(qry);
+  if (!toks.length) return `<p class="note">Cherche dans tes questions, réponses, astuces et idées. Les fautes de frappe et les accents sont tolérés : essaie « tranhcer ».</p>`;
+  const as = Object.values(D.astuces).filter(a => correspond([a.situation, a.astuce, a.pourquoi, a.declencheurs.join(' ')].join(' '), toks));
+  const qs = Object.values(D.questions).filter(q => correspond(q.texte, toks));
+  const rs = Object.values(D.reponses).filter(r => correspond(r.texte + ' ' + r.pourquoi, toks));
+  const is = D.idees.filter(i => correspond(i.texte, toks));
+  if (!as.length && !qs.length && !rs.length && !is.length)
+    return `<div class="note"><p>Rien trouvé pour « ${esc(qry)} ».</p><button type="button" class="btn" style="margin-top:10px" data-a="rechercheEnIdee">L'ajouter en idée</button></div>`;
+  const fv = filVertSet();
+  const groupe = (titre, n, html) => `<section><h2 class="section-titre">${titre} (${n})</h2>${n ? `<ul class="carte liste" style="margin-top:6px">${html}</ul>` : ''}</section>`;
+  return [
+    groupe('Astuces', as.length, as.map(a => `<li><button type="button" class="ligne-lien" data-a="ouvrirA" data-id="${a.id}"><span class="corps"><span class="lq">${surligner(a.situation, toks)}</span><span class="petit doux">${surligner(a.astuce, toks)}</span>${a.declencheurs.some(d => correspond(d, toks)) ? `<span class="tags">${a.declencheurs.filter(d => correspond(d, toks)).map(d => `<span class="tag">${surligner(d, toks)}</span>`).join('')}</span>` : ''}</span>${ico('droite')}</button></li>`).join('')),
+    groupe('Questions', qs.length, qs.map(q => `<li><button type="button" class="ligne-lien" data-a="ouvrirQ" data-q="${q.id}" data-parent=""><span class="corps"><span class="lq">${surligner(q.texte, toks)}</span><span class="petit">${ligneN1(q.id)}</span></span>${ico('droite')}</button></li>`).join('')),
+    groupe('Réponses', rs.length, rs.map(r => `<li><button type="button" class="ligne-lien" data-a="ouvrirR" data-r="${r.id}"><span class="corps"><span class="lq ${fv.has(r.id) ? 'n1' : ''}">${fv.has(r.id) ? point() : ''}« ${surligner(r.texte, toks)} »</span><span class="petit doux">${esc(Qd(r.questionId).court)} · ${rangDe(r.id) ? 'n°' + rangDe(r.id) : 'écartée'}</span></span>${ico('droite')}</button></li>`).join('')),
+    groupe('Idées à trier', is.length, is.map(i => `<li><button type="button" class="ligne-lien" data-a="ouvrir" data-type="idees"><span class="corps"><span>« ${surligner(i.texte, toks)} »</span></span>${ico('droite')}</button></li>`).join(''))
+  ].join('');
+}
+ECRANS.chercher = () => ({
+  entete: `<header class="entete" style="padding-left:max(12px, env(safe-area-inset-left))"><h1 class="sr" id="titre-ecran" tabindex="-1">Chercher</h1>
+    <div class="champ-recherche">${ico('chercher','ico-s')}<label for="recherche" class="sr">Chercher</label><input id="recherche" type="search" data-i="recherche" placeholder="Chercher…" value="${esc(UI.recherche)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    <button type="button" class="btn-icone" data-a="effacerRecherche" aria-label="Effacer la recherche" ${UI.recherche ? '' : 'hidden'}>${ico('croix','ico-s')}</button></div></header>`,
+  corps: `<div id="resultats" aria-live="polite">${resultatsRecherche(UI.recherche)}</div>`
+});
+
+ECRANS.sauvegarde = () => {
+  const j = joursDepuis(D.derniereSauvegarde);
+  const nomFichier = `guide-de-vie-${new Date().toISOString().slice(0,10)}.json`;
+  return {
+    entete: entete({ retour:labelRetour(), titre:'Sauvegarde', h1:true }),
+    corps: `
+      <section class="carte carte-pad">
+        <p class="doux">Dernière sauvegarde :</p>
+        <p class="lq" style="font-size:1.125rem">${fmtLong(D.derniereSauvegarde)} (${j <= 0 ? "aujourd'hui" : j === 1 ? 'hier' : `il y a ${j} jours`})</p>
+        <p class="doux">${D.changements} changement${D.changements > 1 ? 's' : ''} depuis</p>
+        <button type="button" class="btn btn-principal btn-plein" style="margin-top:14px" data-a="exporter">Exporter maintenant</button>
+        <p class="petit doux" style="margin-top:8px">Crée ${nomFichier} → à enregistrer dans Fichiers, iCloud, ou à s'envoyer par mail.</p>
+      </section>
+      <section class="carte carte-pad">
+        <h2 class="section-titre">Importer un fichier</h2>
+        <button type="button" class="btn btn-plein" style="margin-top:10px" data-a="factice" data-msg="Dans l'appli : choix d'un fichier, puis fusion sans rien perdre.">Fusionner avec mes données</button>
+        <p class="petit doux" style="margin-top:4px">Ajoute ce qui manque, ne perd rien.</p>
+        <button type="button" class="btn btn-plein btn-danger" style="margin-top:12px" data-a="factice" data-msg="Dans l'appli : confirmation, sauvegarde de l'état actuel, puis remplacement.">Tout remplacer</button>
+        <p class="petit doux" style="margin-top:4px">Une sauvegarde de l'état actuel est faite d'abord.</p>
+      </section>
+      <section class="carte carte-pad petit">
+        <p>Stockage protégé par iOS : <strong class="n1">oui ✓</strong></p>
+        <p style="margin-top:4px">Appli installée sur l'écran d'accueil : <strong class="n1">oui ✓</strong></p>
+        <p class="doux" style="margin-top:8px">(Valeurs factices dans la maquette.)</p>
+      </section>`
+  };
+};
+
+/* ---------- Approfondir (copier → coller → trier) ---------- */
+function cibleAppro(){
+  const c = UI.appro.cible;
+  if (c.type === 'q') return { q:c.id, r:n1(c.id) || reponsesDe(c.id)[0] || null, sujet:Qd(c.id).texte };
+  return { q:Rd(c.id).questionId, r:c.id, sujet:Rd(c.id).texte };
+}
+function textePrompt(){
+  const a = UI.appro, c = cibleAppro(), q = Qd(c.q), o = a.opts;
+  const L = ["Tu m'aides à approfondir ma réflexion personnelle.", ''];
+  L.push(a.cible.type === 'q' ? `Question : « ${q.texte} »` : `Question : « ${q.texte} »\nRéponse à approfondir : « ${c.sujet} »`);
+  L.push('', 'Mes réponses, de la plus à la moins convaincante :');
+  let k = 0; q.classement.forEach(x => L.push(x === JSNP ? '- (je ne sais pas encore)' : `${++k}. ${texteR(x)}`));
+  if (a.inclureFil){
+    L.push('', "Mon fil vert (ce que je pense aujourd'hui) :");
+    const fv = filVertSet(); fv.forEach(r => L.push(`- ${Qd(Rd(r).questionId).texte} → ${texteR(r)}`));
+  }
+  L.push('', 'Propose-moi :');
+  if (o.questions) L.push("- des questions que je ne me suis pas posées");
+  if (o.reponses) L.push("- d'autres réponses possibles, avec une source si tu en as une");
+  if (o.objections) L.push("- des objections à ma réponse n°1");
+  if (o.contradictions) L.push("- les contradictions avec mon fil vert");
+  L.push('', 'Réponds UNIQUEMENT dans ce format :');
+  if (o.questions) L.push('### QUESTIONS', '- une question par ligne');
+  if (o.reponses) L.push('### RÉPONSES', '- une réponse | Source : auteur, année');
+  if (o.objections) L.push('### OBJECTIONS', '- une objection par ligne');
+  if (o.contradictions) L.push('### CONTRADICTIONS', '- « texte exact d\'une réponse de mon fil vert » : pourquoi elle contredit ma n°1');
+  return L.join('\n');
+}
+function texteSimule(){
+  const c = cibleAppro(), o = UI.appro.opts, S = [];
+  if (c.q === 'q_machine'){
+    if (o.questions) S.push('### QUESTIONS', '- Une machine pourrait-elle avoir une vie intérieure ?', '- Si on copiait mon cerveau neurone par neurone, la copie serait-elle moi ?', '- Le ressenti sert-il à quelque chose pour survivre ?');
+    if (o.reponses) S.push('### RÉPONSES', '- Le panpsychisme : la conscience est une propriété de toute matière | Source : Philip Goff, 2019', "- Le fonctionnalisme : l'esprit est ce que fait le cerveau, pas ce qu'il est | Source : Hilary Putnam, 1967");
+    if (o.objections) S.push('### OBJECTIONS', '- Ne pas savoir expliquer le ressenti ne prouve pas qu\'il dépasse la chimie.');
+    if (o.contradictions) S.push('### CONTRADICTIONS', "- « Quand elle résiste aux tests » : ta n°1 ici ne peut pas être testée, or c'est ton critère de vérité.");
+  } else {
+    const s = coupe(Qd(c.q).texte, 60);
+    if (o.questions) S.push('### QUESTIONS', `- Qu'est-ce qui te ferait changer d'avis sur « ${s} » ?`, "- Quelle expérience de ta vie a le plus façonné ta réponse ?");
+    if (o.reponses) S.push('### RÉPONSES', "- Il n'y a peut-être pas une seule réponse : elle change selon les âges de la vie | Source : Montaigne, Essais, 1580");
+    if (o.objections && c.r) S.push('### OBJECTIONS', "- Ta réponse n°1 repose sur une intuition : quel fait précis pourrait la contredire ?");
+  }
+  return 'Voici mes propositions.\n\n' + S.join('\n');
+}
+// Analyse tolérante du format fixe ; renvoie la liste des propositions
+function analyser(txt){
+  const sec = {}; let cur = null;
+  txt.split(/\r?\n/).forEach(l => {
+    const t = l.trim(), m = t.match(/^#{1,4}\s*(.+)$/);
+    if (m){ const k = normaliser(m[1]); cur = k.startsWith('question') ? 'question' : k.startsWith('reponse') ? 'reponse' : k.startsWith('objection') ? 'objection' : k.startsWith('contradiction') ? 'contradiction' : null; if (cur) sec[cur] = sec[cur] || []; return; }
+    if (cur && /^[-*•]\s+/.test(t)) sec[cur].push(t.replace(/^[-*•]\s+/, ''));
+  });
+  const c = cibleAppro(), props = [];
+  (sec.question || []).forEach(t => props.push({ type:'question', texte:t }));
+  (sec.reponse || []).forEach(t => { const [texte, source] = t.split(/\s*\|\s*source\s*:\s*/i); props.push({ type:'reponse', texte, source }); });
+  if (c.r) (sec.objection || []).forEach(t => props.push({ type:'objection', texte:t }));
+  (sec.contradiction || []).forEach(t => {
+    const m = t.match(/^[«"]\s*(.+?)\s*[»"]\s*:?\s*(.*)$/); if (!m || !c.r) return;
+    const autre = Object.values(D.reponses).find(r => normaliser(r.texte) === normaliser(m[1]));
+    if (autre && autre.id !== c.r) props.push({ type:'contradiction', texte:autre.texte, autre:autre.id, expl:m[2] });
+  });
+  props.forEach((p, i) => { p.id = 'p' + i; p.decision = null; });
+  return props;
+}
+const TYPES_PROP = { question:'Question ouverte', reponse:'Autre réponse', objection:'Objection', contradiction:'Contradiction' };
+function carteProp(p, k, n, c){
+  if (p.decision) return `<li class="carte prop-faite"><p>${p.decision === 'acceptee' ? '<span class="ok">Acceptée ✓</span>' : '<span class="doux">Rejetée</span>'} — ${esc(coupe(p.texte, 48))}</p><button type="button" class="btn-texte" data-a="propAnnuler" data-p="${p.id}">Annuler</button></li>`;
+  const r = c.r ? Rd(c.r) : null, rang = r ? rangDe(c.r) : null;
+  const visee = r ? (rang === 1 ? `ta réponse n°1 « ${esc(coupe(r.texte, 40))} »` : `« ${esc(coupe(r.texte, 40))} »`) : 'tes grandes questions';
+  let dest = '';
+  if (p.type === 'question') dest = `Se rangera sous : ${visee} <button type="button" class="btn-texte petit" data-a="factice" data-msg="Dans l'appli : choisir une autre réponse où ranger la question.">Changer</button>`;
+  if (p.type === 'reponse') dest = `Se rangera en dernier (n°${reponsesDe(c.q).length + 1 + UI.appro.props.filter(x => x.type === 'reponse' && x.decision === 'acceptee').length}). Tu réordonneras toi-même.`;
+  if (p.type === 'objection') dest = `Deviendra la sous-question « Que répondre à : … ? » sous ${visee}.`;
+  const corps = p.type === 'contradiction'
+    ? `<p class="prop-texte">Ta réponse « ${esc(coupe(r.texte, 40))} » ⟷ « ${esc(p.texte)} »</p><p class="petit doux">${esc(Qd(Rd(p.autre).questionId).court)}${p.expl ? ' — ' + esc(p.expl) : ''}</p>`
+    : `<p class="prop-texte">« ${esc(p.texte)} »</p>${p.source ? `<p class="petit doux">Source citée : ${esc(p.source)}</p>` : ''}<p class="petit doux">${dest}</p><button type="button" class="btn-texte petit" data-a="propModifier" data-p="${p.id}">Modifier le texte</button>`;
+  return `<li class="carte prop"><p class="prop-entete"><span>${TYPES_PROP[p.type]}${p.type === 'objection' && rang ? ` à ta n°${rang}` : ''}</span><span>${k} sur ${n}</span></p>${corps}
+    <div class="rangee-btn" style="margin-top:8px"><button type="button" class="btn" data-a="propDecider" data-p="${p.id}" data-v="rejetee">Rejeter</button><button type="button" class="btn btn-principal" data-a="propDecider" data-p="${p.id}" data-v="acceptee">${p.type === 'contradiction' ? 'Marquer contredit' : 'Accepter'}</button></div></li>`;
+}
+ECRANS.approfondir = () => {
+  const a = UI.appro; if (!a) return introuvable();
+  const c = cibleAppro();
+  let corps = '';
+  if (a.etape === 1){
+    const opt = (k, lib) => `<label class="case"><input type="checkbox" data-c="opt" data-k="${k}" ${a.opts[k] ? 'checked' : ''}><span>${lib}</span></label>`;
+    corps = `
+      <p class="doux">Sur :</p><h1 class="titre-page" id="titre-ecran" tabindex="-1" style="margin-top:2px">« ${esc(c.sujet)} »</h1>
+      <fieldset><legend>Je veux :</legend>
+        ${opt('questions', "des questions que je n'ai pas posées")}${opt('reponses', "d'autres réponses possibles")}${opt('objections', 'des objections à mes réponses')}${opt('contradictions', 'les contradictions avec mon fil vert')}
+      </fieldset>
+      <label class="case interrupteur carte carte-pad"><span><strong>Inclure mon fil vert</strong> (titres seulement)<br><span class="petit doux">Utile pour repérer les contradictions. Désactivé par défaut : moins d'informations partent chez le service d'IA.</span></span><input type="checkbox" role="switch" data-c="fil" ${a.inclureFil ? 'checked' : ''}></label>
+      ${a.opts.contradictions && !a.inclureFil ? '<p class="petit doux">Sans ton fil vert, l\'IA aura du mal à repérer les contradictions.</p>' : ''}
+      <div><button type="button" class="btn-deplier" data-a="voirPrompt" aria-expanded="${!!a.voirTexte}">${ico(a.voirTexte ? 'bas' : 'droite','ico-s')} Voir le texte qui sera copié</button>${a.voirTexte ? `<pre class="prompt">${esc(textePrompt())}</pre>` : ''}</div>
+      <button type="button" class="btn btn-principal btn-plein" data-a="copierPrompt">${a.copie ? 'Copié ✓ — copier à nouveau' : 'Copier le texte'}</button>
+      <div><p>Puis colle-le dans :</p><div class="rangee-btn" style="margin-top:6px"><button type="button" class="btn" data-a="factice" data-msg="Maquette : dans l'appli, claude.ai s'ouvre dans Safari.">Ouvrir claude.ai</button><button type="button" class="btn" data-a="factice" data-msg="Maquette : dans l'appli, ChatGPT s'ouvre dans Safari.">Ouvrir ChatGPT</button></div></div>
+      <p class="note">Ce texte part chez le service que tu choisis. Vérifie dans ses réglages qu'il n'utilise pas tes conversations pour s'entraîner.</p>
+      <div><button type="button" class="btn btn-plein" data-a="approEtape" data-v="2">J'ai la réponse de l'IA → étape 2</button><p class="petit doux" style="margin-top:6px">Dans l'appli, en revenant de Safari, tu retombes directement à l'étape 2.</p></div>`;
+  } else if (a.etape === 2){
+    corps = `
+      <h1 class="titre-page" id="titre-ecran" tabindex="-1">Colle la réponse de l'IA</h1>
+      <p class="doux">Copie toute sa réponse, depuis « ### QUESTIONS », et colle-la ici.</p>
+      <button type="button" class="btn btn-plein" data-a="collerPP">Coller depuis le presse-papiers</button>
+      <button type="button" class="btn btn-plein btn-simu" data-a="simuler">Simuler la réponse de l'IA <span class="petit doux">(maquette)</span></button>
+      <div><label for="colle" class="sr">Réponse de l'IA</label><textarea id="colle" class="champ" rows="9" data-i="colle" placeholder="### QUESTIONS&#10;- …">${esc(a.texte)}</textarea></div>
+      ${a.erreur ? `<div class="alerte" role="alert" style="flex-wrap:wrap">${ico('alerte')}<p>Je n'ai pas reconnu le format. Vérifie que tu as copié toute la réponse, depuis « ### QUESTIONS ».</p><button type="button" class="btn" data-a="approEtape" data-v="1">Recopier le texte (1/3)</button></div>` : ''}
+      <button type="button" class="btn btn-principal btn-plein" data-a="analyser">Analyser</button>
+      <p class="petit doux">L'analyse se fait sur le téléphone, rien n'est envoyé.</p>
+      <button type="button" class="btn-texte" data-a="approEtape" data-v="1">Recommencer à l'étape 1</button>`;
+  } else {
+    const ps = a.props, nAcc = ps.filter(p => p.decision === 'acceptee').length;
+    const groupes = ['question','reponse','objection','contradiction'].map(t => {
+      const g = ps.filter(p => p.type === t);
+      return g.map((p, i) => carteProp(p, i + 1, g.length, c)).join('');
+    }).join('');
+    corps = `
+      <div><h1 class="titre-page" id="titre-ecran" tabindex="-1">Trier les propositions</h1><p class="doux">${ps.length} proposition${ps.length > 1 ? 's' : ''} · ${nAcc} acceptée${nAcc > 1 ? 's' : ''}</p></div>
+      <p class="petit doux">L'IA ne change jamais ton fil vert : c'est toi qui réordonnes.</p>
+      <ul>${groupes}</ul>`;
+  }
+  const pied = a.etape === 3 ? `<div class="pied"><button type="button" class="btn btn-principal btn-plein" data-a="approTerminer">Terminer (${a.props.filter(p => p.decision === 'acceptee').length} acceptée${a.props.filter(p => p.decision === 'acceptee').length > 1 ? 's' : ''})</button></div>` : '';
+  return { sansOnglets:true, pied, entete: entete({ retour:'Retour', titre:'Approfondir', droite:`<span class="etape" aria-label="Étape ${a.etape} sur 3">${a.etape}/3</span>` }), corps };
+};
+
+/* ====================================================================
+   NAVIGATION ET RENDU
+   ==================================================================== */
+const pile = () => N.piles[N.onglet];
+const ecranCourant = () => pile()[pile().length - 1];
+const defileur = () => document.getElementById('defile');
+function nomEcran(e){
+  return ({ accueil:'Accueil', idees:'Idées à trier', question:Qd(e.qid) && Qd(e.qid).court, reponse:'Réponse', historique:'Historique', filvert:'Fil vert', filvertBranche:'Fil vert', contradictions:'Contradictions', astuces:'Astuces', astuce:'Astuce', chercher:'Chercher', sauvegarde:'Sauvegarde', approfondir:'Approfondir' })[e.type] || 'Retour';
+}
+function labelRetour(){ const p = pile(); return p.length > 1 ? nomEcran(p[p.length - 2]) : null; }
+function memoriserDefil(){ const d = defileur(); if (d) ecranCourant().defil = d.scrollTop; }
+
+const ONGLETS = [['accueil','Accueil'],['filvert','Fil vert'],['astuces','Astuces'],['chercher','Chercher']];
+function rendre(opts = {}){
+  const e = ecranCourant();
+  const ancien = defileur() ? defileur().scrollTop : 0;
+  const v = ECRANS[e.type](e);
+  $('#vue').innerHTML = v.entete + `<main class="defile" id="defile">${v.corps}</main>` + (v.pied || '') +
+    (v.sansOnglets ? '' : `<nav class="onglets" aria-label="Navigation principale">${ONGLETS.map(([o, lib]) => `<button type="button" class="onglet" data-a="onglet" data-o="${o}" ${N.onglet === o ? 'aria-current="page"' : ''}>${ico(o)}<span>${lib}</span></button>`).join('')}</nav>`);
+  const d = defileur();
+  d.scrollTop = opts.haut ? 0 : opts.restaurer ? (e.defil || 0) : ancien;
+  if (opts.focus){ const t = document.getElementById('titre-ecran'); if (t) t.focus({ preventScroll:true }); }
+}
+function aller(ecran){ memoriserDefil(); pile().push(ecran); rendre({ focus:true, haut:true }); }
+function retour(){
+  if (ecranCourant().type === 'approfondir' && UI.appro && UI.appro.etape > 1){ UI.appro.etape = UI.appro.etape === 3 ? 2 : 1; rendre({ focus:true, haut:true }); return; }
+  if (pile().length > 1){ if (ecranCourant().type === 'approfondir') UI.appro = null; pile().pop(); rendre({ focus:true, restaurer:true }); }
+}
+function changerOnglet(o){
+  memoriserDefil();
+  if (N.onglet === o) N.piles[o].length = 1; else N.onglet = o;
+  rendre({ focus:o !== 'chercher', restaurer:true });
+  if (o === 'chercher'){ const i = $('#recherche'); if (i) i.focus(); }
+}
+// Chemins pour le fil d'Ariane
+function cheminPour(qid, parent){
+  if (parent === 'racine') return { chemin:[qid], parentR:'racine' };
+  if (parent){
+    const pq = Rd(parent).questionId, cur = ecranCourant().chemin || [];
+    const base = cur[cur.length - 1] === pq ? cur : cheminVers(pq).chemin;
+    return { chemin:[...base, qid], parentR:parent };
+  }
+  const c = cheminVers(qid); return { chemin:c.chemin, parentR:c.parentR };
+}
+function ouvrirQuestion(qid, parent){ const c = cheminPour(qid, parent); aller({ type:'question', qid, chemin:c.chemin, parentR:c.parentR }); }
+function ouvrirReponse(rid){
+  const qid = Rd(rid).questionId, cur = ecranCourant().chemin || [];
+  aller({ type:'reponse', rid, chemin:cur[cur.length - 1] === qid ? cur : cheminVers(qid).chemin });
+}
+
+/* ---------- Feuilles, toast, annonces ---------- */
+let focusAvantFeuille = null, minuterieToast = null;
+function ouvrirFeuille(html, { centre = false, grande = false, bloquante = false, focus = true } = {}){
+  const existante = $('#feuilles .feuille');
+  if (existante && existante.classList.contains('grande') === grande && !centre && !$('#feuilles .voile.centre')){
+    existante.innerHTML = html; $('#feuilles .voile').dataset.voile = bloquante ? '' : '1';
+  } else {
+  if (!existante) focusAvantFeuille = document.activeElement;
+  $('#feuilles').innerHTML = `<div class="voile ${centre ? 'centre' : ''}" data-voile="${bloquante ? '' : '1'}"><div class="feuille ${grande ? 'grande' : ''}" role="${centre ? 'alertdialog' : 'dialog'}" aria-modal="true" aria-labelledby="titre-feuille">${html}</div></div>`;
+  }
+  $('#vue').inert = true; $('.bandeau-maquette').inert = true;
+  if (focus){ const f = $('#feuilles [data-focus]') || $('#titre-feuille'); if (f){ if (f.id === 'titre-feuille') f.tabIndex = -1; f.focus(); } }
+}
+function fermerFeuille(){
+  $('#feuilles').innerHTML = ''; $('#vue').inert = false; $('.bandeau-maquette').inert = false;
+  UI.form = null; UI.choix = null;
+  if (focusAvantFeuille && document.contains(focusAvantFeuille)) focusAvantFeuille.focus({ preventScroll:true });
+  else { const t = document.getElementById('titre-ecran'); if (t) t.focus({ preventScroll:true }); }
+}
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('visible'); clearTimeout(minuterieToast); minuterieToast = setTimeout(() => t.classList.remove('visible'), 2800); }
+function annoncer(msg){ $('#annonce').textContent = ''; setTimeout(() => { $('#annonce').textContent = msg; }, 30); }
+
+// Formulaire générique (création / modification)
+function formulaire({ titre, intro = '', champs, bouton = 'Enregistrer', valider }){
+  UI.form = { champs, valider };
+  const html = champs.map((c, i) => {
+    const id = 'f-' + c.nom, attrs = `id="${id}" name="${c.nom}" class="champ" ${i === 0 ? 'data-focus' : ''}`;
+    let input;
+    if (c.type === 'textarea') input = `<textarea ${attrs} rows="${c.lignes || 3}">${esc(c.valeur || '')}</textarea>`;
+    else if (c.type === 'select') input = `<select ${attrs}>${c.options.map(([v, l]) => `<option value="${esc(v)}" ${v === c.valeur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    else input = `<input ${attrs} type="text" value="${esc(c.valeur || '')}" autocomplete="off">`;
+    return `<div><label class="lab" for="${id}">${esc(c.label)}${c.requis ? '' : ' <span class="doux">(facultatif)</span>'}</label>${input}${c.aide ? `<p class="petit doux" style="margin-top:4px">${esc(c.aide)}</p>` : ''}<p class="erreur-champ" id="err-${c.nom}" hidden>À remplir.</p></div>`;
+  }).join('');
+  ouvrirFeuille(`<h2 id="titre-feuille">${esc(titre)}</h2>${intro ? `<p class="petit doux">${intro}</p>` : ''}<form data-form="generique" novalidate style="display:flex;flex-direction:column;gap:14px">${html}<div class="rangee-btn"><button type="button" class="btn" data-a="fermerFeuille">Annuler</button><button type="submit" class="btn btn-principal">${esc(bouton)}</button></div></form>`);
+}
+function confirmer({ titre, texte, oui, non = 'Annuler', danger = false, action }){
+  UI.confirmer = action;
+  ouvrirFeuille(`<h2 id="titre-feuille">${esc(titre)}</h2><p>${esc(texte)}</p><div class="rangee-btn"><button type="button" class="btn" data-a="fermerFeuille" data-focus>${esc(non)}</button><button type="button" class="btn btn-principal ${danger ? 'btn-danger' : ''}" data-a="confirmerOui">${esc(oui)}</button></div>`, { centre:true });
+}
+// Choisir une réponse n'importe où dans l'arbre (contradiction, soutien)
+function listeChoix(qry){
+  const toks = jetons(qry), ex = UI.choix.exclure, fv = filVertSet();
+  let rs = Object.values(D.reponses).filter(r => !ex.includes(r.id) && (!toks.length || correspond(r.texte, toks)));
+  rs.sort((a, b) => (fv.has(b.id) ? 1 : 0) - (fv.has(a.id) ? 1 : 0));
+  rs = rs.slice(0, 25);
+  return rs.length ? rs.map(r => `<li><button type="button" class="ligne-lien" data-a="choixR" data-r="${r.id}"><span class="corps"><span class="${fv.has(r.id) ? 'n1' : ''}">${fv.has(r.id) ? point() : ''}« ${surligner(r.texte, toks)} »</span><span class="petit doux">${esc(Qd(r.questionId).court)} · ${rangDe(r.id) ? 'n°' + rangDe(r.id) : 'écartée'}</span></span></button></li>`).join('') : '<li class="petit doux" style="padding:12px 0">Aucune réponse trouvée.</li>';
+}
+function choisirReponse(titre, exclure, choisir){
+  UI.choix = { exclure, choisir };
+  ouvrirFeuille(`<div class="feuille-entete"><h2 id="titre-feuille">${esc(titre)}</h2><button type="button" class="btn" data-a="fermerFeuille">Annuler</button></div>
+    <div class="champ-recherche">${ico('chercher','ico-s')}<label for="choix-q" class="sr">Chercher une réponse</label><input id="choix-q" type="search" data-i="choix" placeholder="Chercher une réponse…" autocomplete="off" data-focus></div>
+    <ul id="choix-liste" class="liste">${listeChoix('')}</ul>`, { grande:true });
+}
+
+/* ---------- Réordonner + « Pourquoi ? » + alerte de contradiction ---------- */
+function rendreReord(focusSel){
+  const { ordre, ecarter } = UI.reord;
+  let rang = 0;
+  const lignes = ordre.map((x, i) => {
+    const j = x === JSNP, lib = j ? 'Je ne sais pas encore' : texteR(x), num = j ? '?' : ++rang;
+    return `<li class="${i === 0 ? 'est-n1' : ''}"><span class="rang ${i === 0 && !j ? 'rang-n1' : ''} ${j ? 'rang-jsnp' : ''}" aria-hidden="true">${num}</span>
+      <div class="ro-texte"><span class="${i === 0 && !j ? 'n1' : j ? 'jsnp' : ''}">${esc(lib)}</span>${j ? '' : `<button type="button" class="btn-texte" data-a="roEcarter" data-x="${x}">Écarter</button>`}</div>
+      <button type="button" class="btn-fleche" data-a="roBouger" data-x="${x}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="Monter « ${esc(coupe(lib, 40))} »">${ico('haut')}</button>
+      <button type="button" class="btn-fleche" data-a="roBouger" data-x="${x}" data-d="1" ${i === ordre.length - 1 ? 'disabled' : ''} aria-label="Descendre « ${esc(coupe(lib, 40))} »">${ico('descendre')}</button></li>`;
+  }).join('');
+  ouvrirFeuille(`<div class="feuille-entete"><button type="button" class="btn-texte" data-a="fermerFeuille">Annuler</button><h2 id="titre-feuille">Réordonner</h2><button type="button" class="btn btn-principal" data-a="roTerminer">Terminé</button></div>
+    <p class="petit doux">De la plus à la moins convaincante. La n°1 entre dans ton fil vert. Monte « Je ne sais pas encore » en haut si aucune ne te convainc.</p>
+    <ol class="ro-liste">${lignes}</ol>
+    ${ecarter.length ? `<div><h3 class="section-titre">Seront écartées</h3><ul>${ecarter.map(x => `<li class="ro-ecart"><span>${esc(texteR(x))}</span><button type="button" class="btn" data-a="roGarder" data-x="${x}">Garder</button></li>`).join('')}</ul></div>` : ''}`,
+    { grande:true, bloquante:true, focus:!focusSel });
+  if (focusSel){ const b = $(focusSel); if (b) b.focus(); }
+}
+function libelles(cl){ return cl.map(x => x === JSNP ? 'Je ne sais pas encore' : texteR(x)); }
+function appliquerClassement(raison){
+  const { qid, ordre, ecarter } = UI.reord, q = Qd(qid);
+  const snap = JSON.stringify(D), avant = new Set(contradictionsActives().map(cle));
+  const avantLib = libelles(q.classement);
+  q.classement = [...ordre];
+  ecarter.forEach(x => { q.ecartees.push(x); histo(qid, { type:'ecartee', reponseId:x, texte:texteR(x) }); });
+  histo(qid, { type:'classement', avant:avantLib, apres:libelles(q.classement), raison:raison || '' });
+  modif(); UI.reord = null;
+  fermerFeuille(); rendre();
+  toast('Classement enregistré');
+  const nouvelles = contradictionsActives().filter(p => !avant.has(cle(p)));
+  if (nouvelles.length){
+    const p = nouvelles[0], a = Rd(p[0]).questionId === qid ? p[0] : p[1];
+    alerteContradiction({ intro:'Tu viens de mettre en n°1 :', a, b:a === p[0] ? p[1] : p[0], snap, annuler:'Annuler mon changement' });
+  }
+}
+function alerteContradiction({ intro, a, b, snap, annuler }){
+  UI.snap = snap; UI.revoir = Rd(b).questionId;
+  ouvrirFeuille(`<h2 id="titre-feuille" class="alerte-titre">${ico('alerte')} Contradiction dans ton fil vert</h2>
+    <div class="citation-rep"><p class="petit doux">${esc(intro)}</p><strong class="n1">« ${esc(texteR(a))} »</strong><span class="petit doux">${esc(Qd(Rd(a).questionId).texte)}</span></div>
+    <div class="citation-rep"><p class="petit doux">Elle contredit ta n°1 :</p><strong class="n1">« ${esc(texteR(b))} »</strong><span class="petit doux">${esc(Qd(Rd(b).questionId).texte)}</span></div>
+    <button type="button" class="btn btn-principal btn-plein" data-a="garderDeux" data-focus>Garder les deux, je tranche plus tard</button>
+    <button type="button" class="btn btn-plein" data-a="revoirContra">Revoir « ${esc(Qd(Rd(b).questionId).court)} »</button>
+    <button type="button" class="btn btn-plein btn-danger" data-a="annulerChangement">${esc(annuler)}</button>`, { centre:true, bloquante:true });
+}
+
+/* ====================================================================
+   ACTIONS (data-a)
+   ==================================================================== */
+const ACTIONS = {
+  onglet: d => changerOnglet(d.o),
+  retour: () => retour(),
+  ouvrir: d => aller({ type:d.type, qid:d.q }),
+  ouvrirQ: d => ouvrirQuestion(d.q, d.parent),
+  ouvrirR: d => ouvrirReponse(d.r),
+  ouvrirA: d => aller({ type:'astuce', id:d.id }),
+  fermerFeuille: () => fermerFeuille(),
+  factice: d => toast(d.msg || 'Maquette : action factice'),
+  guide: () => ouvrirFeuille(`<h2 id="titre-feuille">Maquette : à essayer</h2>
+    <p class="petit doux">Tout se passe en mémoire : rien n'est enregistré, rien n'est envoyé. « Réinitialiser » remet tout à zéro.</p>
+    <ol class="etapes-guide">
+      <li>Note une idée sur l'Accueil : elle arrive dans <strong>Idées à trier</strong>, où tu peux la ranger.</li>
+      <li>Ouvre <strong>Comment bien vivre ?</strong> → Réordonner → monte « Choisir mes valeurs… » en n°1 → Terminé. Regarde le « Pourquoi ? » puis l'alerte de contradiction.</li>
+      <li>Ouvre <strong>L'être humain n'est-il qu'une machine… ?</strong> : déplie les sous-questions, essaie « Aussi sous », la zone « Écartées », l'historique.</li>
+      <li>Toujours là : <strong>Approfondir</strong> → Copier → étape 2 → « Simuler la réponse de l'IA » → Analyser → accepte des cartes → Terminer.</li>
+      <li>Onglet <strong>Fil vert</strong> : déplier, replier, « questions plus loin ».</li>
+      <li>Onglet <strong>Chercher</strong> : tape « tranhcer ».</li>
+    </ol>
+    <button type="button" class="btn btn-principal btn-plein" data-a="fermerFeuille" data-focus>Commencer</button>`),
+  reinitialiser: () => confirmer({ titre:'Réinitialiser la maquette ?', texte:'Tout revient aux données d\'exemple du départ.', oui:'Réinitialiser', danger:true, action:() => { reinitialiser(); rendre({ focus:true, haut:true }); toast('Maquette réinitialisée'); } }),
+  confirmerOui: () => { const f = UI.confirmer; UI.confirmer = null; fermerFeuille(); if (f) f(); },
+
+  // Accueil, idées
+  exporter: () => { D.derniereSauvegarde = maintenant(); D.changements = 0; rendre(); toast("Maquette : rien n'est exporté. Dans l'appli, la feuille de partage iOS s'ouvre ici."); },
+  nouvelleGQ: () => formulaire({ titre:'Nouvelle grande question', champs:[{ nom:'texte', label:'Question', type:'textarea', lignes:2, requis:true }], bouton:'Créer', valider:v => { creerQuestion(v.texte, 'racine'); rendre(); toast('Grande question ajoutée'); } }),
+  rangerQ: d => {
+    const i = D.idees.find(x => x.id === d.id);
+    const opts = [['racine', 'Dans mes grandes questions'], ...Object.values(D.reponses).filter(r => rangDe(r.id)).map(r => [r.id, `Sous « ${coupe(r.texte, 34)} » (${Qd(r.questionId).court})`])];
+    formulaire({ titre:'Ranger en question', champs:[{ nom:'texte', label:'Question', type:'textarea', lignes:2, valeur:i.texte, requis:true }, { nom:'parent', label:'Où la ranger ?', type:'select', options:opts, valeur:'racine', requis:true }], bouton:'Ranger',
+      valider:v => { creerQuestion(v.texte, v.parent); D.idees = D.idees.filter(x => x !== i); rendre(); toast('Idée rangée en question'); } });
+  },
+  rangerR: d => {
+    const i = D.idees.find(x => x.id === d.id);
+    formulaire({ titre:'Ranger en réponse', champs:[{ nom:'texte', label:'Réponse', type:'textarea', lignes:2, valeur:i.texte, requis:true }, { nom:'q', label:'Elle répond à :', type:'select', options:Object.values(D.questions).map(q => [q.id, coupe(q.texte, 50)]), valeur:'q_vivre', requis:true, aide:'Elle arrive en dernier du classement.' }], bouton:'Ranger',
+      valider:v => { ajouterReponse(v.q, v.texte); D.idees = D.idees.filter(x => x !== i); rendre(); toast('Rangée en dernier : à toi de la classer'); } });
+  },
+  rangerA: d => {
+    const i = D.idees.find(x => x.id === d.id);
+    formulaire({ titre:'Ranger en astuce', champs:[{ nom:'situation', label:'Situation', valeur:'Quand ', requis:true }, { nom:'astuce', label:'Astuce', type:'textarea', valeur:i.texte, requis:true }, { nom:'pourquoi', label:'Pourquoi ça marche', type:'textarea', lignes:2 }, { nom:'declencheurs', label:'Mots-déclencheurs', aide:'Séparés par des virgules' }], bouton:'Ranger',
+      valider:v => { const id = nid('a'); D.astuces[id] = { id, situation:v.situation, astuce:v.astuce, pourquoi:v.pourquoi, declencheurs:v.declencheurs.split(',').map(s => s.trim()).filter(Boolean), soutient:[] }; D.idees = D.idees.filter(x => x !== i); modif(); rendre(); toast('Idée rangée en astuce'); } });
+  },
+  ideeMenu: d => { UI.ideeId = d.id; ouvrirFeuille(`<h2 id="titre-feuille">Cette idée</h2><button type="button" class="btn btn-plein" data-a="ideeModifier" data-focus>Modifier</button><button type="button" class="btn btn-plein btn-danger" data-a="ideeSupprimer">Supprimer</button><button type="button" class="btn-texte" data-a="fermerFeuille">Annuler</button>`); },
+  ideeModifier: () => { const i = D.idees.find(x => x.id === UI.ideeId); fermerFeuille(); formulaire({ titre:"Modifier l'idée", champs:[{ nom:'texte', label:'Idée', type:'textarea', valeur:i.texte, requis:true }], valider:v => { i.texte = v.texte; rendre(); } }); },
+  ideeSupprimer: () => { D.idees = D.idees.filter(x => x.id !== UI.ideeId); fermerFeuille(); rendre(); toast('Idée supprimée'); },
+
+  // Question
+  deplier: d => { const q = Qd(Rd(d.r).questionId); const def = q.classement[0] === d.r; UI.deplies[d.r] = !(UI.deplies[d.r] != null ? UI.deplies[d.r] : def); rendre(); const b = $(`[data-a=deplier][data-r="${d.r}"]`); if (b) b.focus({ preventScroll:true }); },
+  voirEcartees: d => { UI.ecartOuvert[d.q] = !UI.ecartOuvert[d.q]; rendre(); const b = $(`[data-a=voirEcartees]`); if (b) b.focus({ preventScroll:true }); },
+  retablir: d => { const q = Qd(Rd(d.r).questionId); q.ecartees = q.ecartees.filter(x => x !== d.r); q.classement.push(d.r); histo(q.id, { type:'retablie', reponseId:d.r, texte:texteR(d.r) }); modif(); rendre(); toast('Rétablie en dernier du classement'); },
+  ajouterRep: d => formulaire({ titre:'Nouvelle réponse', intro:esc(Qd(d.q).texte), champs:[{ nom:'texte', label:'Réponse', type:'textarea', lignes:2, requis:true }, { nom:'pourquoi', label:"Pourquoi j'y crois", type:'textarea' }], bouton:'Ajouter',
+    valider:v => { ajouterReponse(d.q, v.texte, v.pourquoi); rendre(); toast('Ajoutée en dernier du classement'); } }),
+  ajouterSousQ: d => formulaire({ titre:'Nouvelle sous-question', intro:`Sous « ${esc(texteR(d.r))} »`, champs:[{ nom:'texte', label:'Question', type:'textarea', lignes:2, requis:true }], bouton:'Ajouter',
+    valider:v => { creerQuestion(v.texte, d.r); UI.deplies[d.r] = true; rendre(); toast('Sous-question ajoutée'); } }),
+  reordonner: d => { UI.reord = { qid:d.q, ordre:[...Qd(d.q).classement], ecarter:[] }; rendreReord(); },
+  roBouger: d => {
+    const o = UI.reord.ordre, i = o.indexOf(d.x), j = i + Number(d.d);
+    if (j < 0 || j >= o.length) return;
+    [o[i], o[j]] = [o[j], o[i]];
+    const dir = (j === 0 || j === o.length - 1) ? -Number(d.d) : Number(d.d);   // si on atteint un bord, le focus passe sur l'autre flèche
+    rendreReord(`[data-a=roBouger][data-x="${d.x}"][data-d="${dir}"]`);
+    const pos = o.slice(0, j + 1).filter(x => x !== JSNP).length;
+    annoncer(`« ${d.x === JSNP ? 'Je ne sais pas encore' : coupe(texteR(d.x), 40)} » est maintenant en position ${j + 1}${d.x !== JSNP ? `, n°${pos}` : ''}.`);
+  },
+  roEcarter: d => { UI.reord.ordre = UI.reord.ordre.filter(x => x !== d.x); UI.reord.ecarter.push(d.x); rendreReord('[data-a=roTerminer]'); },
+  roGarder: d => { UI.reord.ecarter = UI.reord.ecarter.filter(x => x !== d.x); UI.reord.ordre.push(d.x); rendreReord('[data-a=roTerminer]'); },
+  roTerminer: () => {
+    const { qid, ordre, ecarter } = UI.reord;
+    if (!ecarter.length && ordre.join() === Qd(qid).classement.join()){ UI.reord = null; fermerFeuille(); return; }
+    ouvrirFeuille(`<h2 id="titre-feuille">Tu as changé ton classement</h2>
+      <form data-form="pourquoi" style="display:flex;flex-direction:column;gap:12px"><div><label class="lab" for="raison">Pourquoi ? <span class="doux">(facultatif)</span></label><textarea id="raison" class="champ" rows="3" placeholder="Ex. : lu un article sur…"></textarea></div>
+      <p class="petit doux">L'ancien classement est gardé, daté, dans l'historique.</p>
+      <div class="rangee-btn"><button type="button" class="btn" data-a="pourquoiPasser">Passer</button><button type="submit" class="btn btn-principal">Enregistrer</button></div></form>`, { bloquante:true });
+  },
+  pourquoiPasser: () => appliquerClassement(''),
+  garderDeux: () => { fermerFeuille(); rendre(); toast('Contradiction gardée : elle reste signalée'); },
+  revoirContra: () => { const q = UI.revoir; fermerFeuille(); ouvrirQuestion(q, ''); },
+  annulerChangement: () => { D = JSON.parse(UI.snap); fermerFeuille(); rendre(); toast('Changement annulé'); },
+
+  // Réponse
+  modifierR: d => { const r = Rd(d.r); formulaire({ titre:'Modifier la réponse', champs:[{ nom:'texte', label:'Réponse', type:'textarea', lignes:2, valeur:r.texte, requis:true }, { nom:'pourquoi', label:"Pourquoi j'y crois", type:'textarea', valeur:r.pourquoi }, { nom:'raison', label:'Pourquoi ce changement ?', type:'textarea', lignes:2, aide:"L'ancien texte est gardé dans l'historique." }],
+    valider:v => { if (v.texte !== r.texte){ histo(r.questionId, { type:'modifiee', reponseId:r.id, texte:v.texte, ancien:r.texte, raison:v.raison }); r.texte = v.texte; } r.pourquoi = v.pourquoi; modif(); rendre(); toast('Réponse modifiée'); } }); },
+  marquerContra: d => choisirReponse('Contredit quelle réponse ?', [d.r, ...contraDe(d.r)], autre => {
+    const snap = JSON.stringify(D), avant = new Set(contradictionsActives().map(cle));
+    D.contredit.push([d.r, autre]); histo(Rd(d.r).questionId, { type:'contredit', reponseId:d.r, texte:`contredit « ${texteR(autre)} »` }); modif();
+    rendre(); toast('Contradiction marquée des deux côtés');
+    if (contradictionsActives().some(p => !avant.has(cle(p)))) alerteContradiction({ intro:'Tu viens de marquer « contredit » sur ta n°1 :', a:d.r, b:autre, snap, annuler:'Annuler ce lien' });
+  }),
+  choixR: d => { const f = UI.choix.choisir; fermerFeuille(); f(d.r); },
+  accrocherA: d => { UI.cibleA = d.r; const as = Object.values(D.astuces).filter(a => !a.soutient.includes(d.r)); ouvrirFeuille(`<div class="feuille-entete"><h2 id="titre-feuille">Accrocher une astuce</h2><button type="button" class="btn" data-a="fermerFeuille">Annuler</button></div><ul class="liste">${as.map(a => `<li><button type="button" class="ligne-lien" data-a="choixA" data-id="${a.id}"><span class="corps"><span class="lq">${esc(a.situation)}</span><span class="petit doux">→ ${esc(a.astuce)}</span></span></button></li>`).join('') || '<li class="doux">Toutes tes astuces sont déjà accrochées.</li>'}</ul>`); },
+  choixA: d => { D.astuces[d.id].soutient.push(UI.cibleA); modif(); fermerFeuille(); rendre(); toast("L'astuce soutient maintenant cette réponse"); },
+  retirerContra: d => { D.contredit = D.contredit.filter(p => cle(p) !== d.cle); modif(); rendre({ focus:true }); toast('Lien « contredit » retiré'); },
+
+  // Fil vert
+  fvBascule: d => { UI.fvReplies[d.q] = !UI.fvReplies[d.q]; rendre(); const b = $(`[data-a=fvBascule][data-q="${d.q}"]`); if (b) b.focus({ preventScroll:true }); },
+  fvTout: d => { UI.fvReplies = {}; if (d.v === '1') Object.keys(D.questions).forEach(q => { UI.fvReplies[q] = true; }); rendre(); },
+  fvEntrer: d => aller({ type:'filvertBranche', qid:d.q }),
+
+  // Astuces
+  nouvelleA: () => formulaire({ titre:'Nouvelle astuce', champs:[{ nom:'situation', label:'Situation', valeur:'Quand ', requis:true }, { nom:'astuce', label:'Astuce', type:'textarea', requis:true }, { nom:'pourquoi', label:'Pourquoi ça marche', type:'textarea', lignes:2 }, { nom:'declencheurs', label:'Mots-déclencheurs', aide:'Séparés par des virgules' }], bouton:'Créer',
+    valider:v => { const id = nid('a'); D.astuces[id] = { id, situation:v.situation, astuce:v.astuce, pourquoi:v.pourquoi, declencheurs:v.declencheurs.split(',').map(s => s.trim()).filter(Boolean), soutient:[] }; modif(); rendre(); toast('Astuce créée'); } }),
+  modifierA: d => { const a = D.astuces[d.id]; formulaire({ titre:"Modifier l'astuce", champs:[{ nom:'situation', label:'Situation', valeur:a.situation, requis:true }, { nom:'astuce', label:'Astuce', type:'textarea', valeur:a.astuce, requis:true }, { nom:'pourquoi', label:'Pourquoi ça marche', type:'textarea', lignes:2, valeur:a.pourquoi }, { nom:'declencheurs', label:'Mots-déclencheurs', valeur:a.declencheurs.join(', '), aide:'Séparés par des virgules' }],
+    valider:v => { Object.assign(a, { situation:v.situation, astuce:v.astuce, pourquoi:v.pourquoi, declencheurs:v.declencheurs.split(',').map(s => s.trim()).filter(Boolean) }); modif(); rendre(); toast('Astuce modifiée'); } }); },
+  soutenirR: d => choisirReponse('Soutenir quelle réponse ?', D.astuces[d.id].soutient, rid => { D.astuces[d.id].soutient.push(rid); modif(); rendre(); toast('Lien ajouté'); }),
+
+  // Recherche
+  effacerRecherche: () => { UI.recherche = ''; rendre(); $('#recherche').focus(); },
+  rechercheEnIdee: () => { D.idees.unshift({ id:nid('i'), texte:UI.recherche, date:maintenant() }); toast('Ajoutée dans « Idées à trier »'); UI.recherche = ''; rendre(); },
+
+  // Approfondir
+  approfondir: d => { UI.appro = { cible:{ type:d.type, id:d.id }, etape:1, opts:{ questions:true, reponses:true, objections:true, contradictions:true }, inclureFil:false, copie:false, voirTexte:false, texte:'', erreur:false, props:[] }; aller({ type:'approfondir' }); },
+  voirPrompt: () => { UI.appro.voirTexte = !UI.appro.voirTexte; rendre(); },
+  copierPrompt: () => { const t = textePrompt(); try { if (navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} UI.appro.copie = true; rendre(); toast('Copié ✓'); },
+  approEtape: d => { UI.appro.etape = Number(d.v); UI.appro.erreur = false; rendre({ focus:true, haut:true }); },
+  collerPP: async () => {
+    try { const t = await navigator.clipboard.readText(); if (!t) throw 0; UI.appro.texte = t; UI.appro.erreur = false; rendre(); }
+    catch (e) { toast('Presse-papiers inaccessible ici : utilise « Simuler la réponse de l\'IA », ou appui long dans le champ → Coller.'); }
+  },
+  simuler: () => { UI.appro.texte = texteSimule(); UI.appro.erreur = false; rendre(); toast("Réponse d'IA simulée collée"); },
+  analyser: () => {
+    const t = $('#colle').value; UI.appro.texte = t;
+    const props = analyser(t);
+    if (!props.length){ UI.appro.erreur = true; rendre(); const al = $('[role=alert]'); if (al) al.scrollIntoView({ block:'center' }); return; }
+    UI.appro.props = props; UI.appro.etape = 3; UI.appro.erreur = false; rendre({ focus:true, haut:true });
+  },
+  propDecider: d => { UI.appro.props.find(p => p.id === d.p).decision = d.v; rendre(); const b = $(`[data-a=propAnnuler][data-p="${d.p}"]`); if (b) b.focus({ preventScroll:true }); },
+  propAnnuler: d => { UI.appro.props.find(p => p.id === d.p).decision = null; rendre(); },
+  propModifier: d => { const p = UI.appro.props.find(x => x.id === d.p); formulaire({ titre:'Modifier la proposition', champs:[{ nom:'texte', label:'Texte', type:'textarea', valeur:p.texte, requis:true }], valider:v => { p.texte = v.texte; rendre(); } }); },
+  approTerminer: () => {
+    const reste = UI.appro.props.filter(p => !p.decision).length;
+    if (reste) confirmer({ titre:'Terminer ?', texte:`${reste} proposition${reste > 1 ? 's' : ''} non traitée${reste > 1 ? 's' : ''} ser${reste > 1 ? 'ont' : 'a'} abandonnée${reste > 1 ? 's' : ''}.`, oui:'Terminer quand même', non:'Revenir', action:terminerAppro });
+    else terminerAppro();
+  }
+};
+// Applique les propositions acceptées à l'arbre (l'IA n'ajoute qu'en dernier / en sous-question)
+function terminerAppro(){
+  const c = cibleAppro(), acc = UI.appro.props.filter(p => p.decision === 'acceptee');
+  const snap = JSON.stringify(D), avant = new Set(contradictionsActives().map(cle));
+  acc.forEach(p => {
+    if (p.type === 'question') creerQuestion(p.texte, c.r || 'racine', 'Approfondir');
+    if (p.type === 'reponse') ajouterReponse(c.q, p.texte, p.source ? `Source citée : ${p.source}` : '', 'Approfondir');
+    if (p.type === 'objection') creerQuestion(`Que répondre à : « ${p.texte.replace(/[.\s]+$/, '')} » ?`, c.r, 'Approfondir (objection)');
+    if (p.type === 'contradiction' && !D.contredit.some(x => x.includes(c.r) && x.includes(p.autre))){ D.contredit.push([c.r, p.autre]); histo(c.q, { type:'contredit', reponseId:c.r, texte:`contredit « ${texteR(p.autre)} »`, via:'Approfondir' }); modif(); }
+  });
+  if (c.r) UI.deplies[c.r] = true;
+  UI.appro = null; pile().pop(); rendre({ focus:true, restaurer:true });
+  toast(acc.length ? `${acc.length} ajout${acc.length > 1 ? 's' : ''} dans ton arbre` : 'Rien ajouté');
+  const nouv = contradictionsActives().filter(p => !avant.has(cle(p)));
+  if (nouv.length){ const p = nouv[0], a = p.includes(c.r) ? c.r : p[0]; alerteContradiction({ intro:'Tu viens de marquer « contredit » sur ta n°1 :', a, b:p[0] === a ? p[1] : p[0], snap, annuler:'Annuler ces ajouts' }); }
+}
+
+// Formulaires soumis
+const FORMS = {
+  saisie: () => {
+    const t = $('#saisie').value.trim();
+    if (!t){ toast("Écris d'abord une idée"); $('#saisie').focus(); return; }
+    D.idees.unshift({ id:nid('i'), texte:t, date:maintenant() }); modif(); rendre(); toast('Ajoutée dans « Idées à trier »');
+  },
+  pourquoi: () => appliquerClassement($('#raison').value.trim()),
+  generique: f => {
+    const v = {}; let premierVide = null;
+    UI.form.champs.forEach(c => { const el = f.elements[c.nom]; v[c.nom] = el.value.trim(); const vide = c.requis && !v[c.nom]; $('#err-' + c.nom).hidden = !vide; el.setAttribute('aria-invalid', vide); if (vide && !premierVide) premierVide = el; });
+    if (premierVide){ premierVide.focus(); return; }
+    const val = UI.form.valider; fermerFeuille(); val(v);
+  }
+};
+
+/* ---------- Écouteurs (délégation) ---------- */
+document.addEventListener('click', e => {
+  const voile = e.target.classList && e.target.classList.contains('voile');
+  if (voile){ if (e.target.dataset.voile) fermerFeuille(); return; }
+  const el = e.target.closest('[data-a]');
+  if (!el || el.disabled) return;
+  const f = ACTIONS[el.dataset.a];
+  if (f){ e.preventDefault(); f(el.dataset, el); }
+});
+document.addEventListener('submit', e => { e.preventDefault(); const f = FORMS[e.target.dataset.form]; if (f) f(e.target); });
+document.addEventListener('input', e => {
+  const k = e.target.dataset.i; if (!k) return;
+  if (k === 'recherche'){
+    UI.recherche = e.target.value; $('#resultats').innerHTML = resultatsRecherche(UI.recherche);
+    const bx = document.querySelector('[data-a=effacerRecherche]'); if (bx) bx.hidden = !UI.recherche;
+  }
+  if (k === 'filtreA'){ UI.filtreAstuces = e.target.value; $('#liste-astuces').innerHTML = listeAstuces(UI.filtreAstuces); }
+  if (k === 'choix') $('#choix-liste').innerHTML = listeChoix(e.target.value);
+  if (k === 'colle') UI.appro.texte = e.target.value;
+});
+document.addEventListener('change', e => {
+  const c = e.target.dataset.c; if (!c || !UI.appro) return;
+  if (c === 'opt') UI.appro.opts[e.target.dataset.k] = e.target.checked;
+  if (c === 'fil') UI.appro.inclureFil = e.target.checked;
+  const sel = `[data-c="${c}"]${c === 'opt' ? `[data-k="${e.target.dataset.k}"]` : ''}`;
+  rendre(); const el = $(sel); if (el) el.focus({ preventScroll:true });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#feuilles').innerHTML){ const v = $('.voile'); if (v && v.dataset.voile) fermerFeuille(); }
+  if (e.key === 'Enter' && e.target.id === 'saisie' && !e.shiftKey){ e.preventDefault(); FORMS.saisie(); }
+});
+
+/* ---------- Démarrage ---------- */
+reinitialiser();
+rendre();
+ACTIONS.guide();
+</script>
+</body>
+</html>

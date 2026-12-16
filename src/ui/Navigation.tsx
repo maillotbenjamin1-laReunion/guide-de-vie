@@ -1,0 +1,78 @@
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { useLocation } from 'wouter'
+import {
+  basculer,
+  navInitiale,
+  precedent,
+  racineDe,
+  sommet,
+  suivre,
+  type Mouvement,
+  type Nav,
+  type Onglet,
+} from '../navigation'
+
+interface ContexteNav {
+  chemin: string
+  onglet: Onglet
+  mouvement: Mouvement
+  /** Écran précédent dans la pile de l'onglet (pour le bouton retour). */
+  precedent: string | undefined
+  aller: (chemin: string) => void
+  retour: () => void
+  allerOnglet: (o: Onglet) => void
+  /** Positions de défilement mémorisées par onglet + écran. */
+  positions: Map<string, number>
+}
+
+const Contexte = createContext<ContexteNav | null>(null)
+
+export function FournisseurNavigation({ children }: { children: ReactNode }) {
+  const [chemin, naviguer] = useLocation()
+  const [nav, setNav] = useState<Nav>(() => navInitiale(chemin))
+  const [cheminSuivi, setCheminSuivi] = useState(chemin)
+  const [positions] = useState(() => new Map<string, number>())
+
+  // Synchronise la pile avec l'URL (y compris bouton « précédent » du navigateur).
+  let navCourante = nav
+  if (cheminSuivi !== chemin) {
+    navCourante = suivre(nav, chemin)
+    setCheminSuivi(chemin)
+    setNav(navCourante)
+  }
+
+  const aller = useCallback((c: string) => naviguer(c), [naviguer])
+  const retour = useCallback(() => {
+    naviguer(precedent(navCourante) ?? racineDe(navCourante.onglet), { replace: true })
+  }, [naviguer, navCourante])
+  const allerOnglet = useCallback(
+    (o: Onglet) => {
+      const n = basculer(navCourante, o)
+      setNav(n)
+      // L'URL suit ; `suivre` ne changera rien puisqu'elle vaudra le sommet de la pile.
+      naviguer(sommet(n))
+    },
+    [naviguer, navCourante],
+  )
+
+  const valeur = useMemo<ContexteNav>(
+    () => ({
+      chemin,
+      onglet: navCourante.onglet,
+      mouvement: navCourante.mouvement,
+      precedent: precedent(navCourante),
+      aller,
+      retour,
+      allerOnglet,
+      positions,
+    }),
+    [chemin, navCourante, aller, retour, allerOnglet, positions],
+  )
+  return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>
+}
+
+export function useNavigation(): ContexteNav {
+  const c = useContext(Contexte)
+  if (!c) throw new Error('useNavigation doit être utilisé dans <FournisseurNavigation>')
+  return c
+}

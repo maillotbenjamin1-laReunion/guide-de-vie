@@ -1,0 +1,421 @@
+/**
+ * Sauvegarde (SPEC §4 « Format d'export » et « Fusion », CA-6 à CA-11). Pur : ni React ni Dexie.
+ *
+ * - Format v1 : `{ app, schemaVersion, exporteLe, donnees: { <10 tables> } }` (`sessions` et `meta` ne sont pas exportées).
+ * - Lecture d'un fichier : JSON → en-tête (app, version) → validation zod complète → dédoublonnage.
+ *   Aucune écriture n'a lieu tant que tout n'est pas valide (CA-9).
+ * - Fusion : tables AJOUT SEUL → union par id (une fiche existante n'est jamais touchée) ;
+ *   tables modifiables → union par id, le plus grand `modifieLe` l'emporte, à égalité le local reste
+ *   (les suppressions logiques se propagent puisqu'elles mettent `modifieLe` à jour).
+ *   La fusion ne renvoie que les écritures nécessaires : réimporter le même fichier ne produit rien (idempotent).
+ */
+import { z } from './zod'
+import type {
+  Astuce,
+  ClassementVersion,
+  Contradiction,
+  EvaluationScience,
+  Idee,
+  Meta,
+  Question,
+  Rattachement,
+  Reponse,
+  ReponseVersion,
+  Soutien,
+} from '../db/types'
+import { fmtJourAnnee, joursCalendaires } from './dates'
+import { TABLES, TABLES_AJOUT_SEUL, type Donnees, type Ecritures, type Etat, type NomTable } from './etat'
+import { idContradiction, idRattachement, idSoutien } from './ids'
+
+export const APP = 'guide-de-vie'
+/** Version du format d'export. À augmenter (avec une migration) à chaque changement de schéma. */
+export const SCHEMA_VERSION = 1
+/** Au-delà, on refuse de lire le fichier (protège la mémoire du téléphone). */
+export const TAILLE_MAX_OCTETS = 50 * 1024 * 1024
+
+export interface FichierExport {
+  app: typeof APP
+  schemaVersion: number
+  exporteLe: string
+  donnees: Donnees
+}
+
+/* ---------- Export ---------- */
+
+/** Données de l'état en mémoire, table par table (pour l'export, sans passer par la base). */
+export function donneesDepuisEtat(etat: Etat): Donnees {
+  return Object.fromEntries(TABLES.map((t) => [t, [...etat[t].values()]])) as unknown as Donnees
+}
+
+export function construireExport(donnees: Donnees, exporteLe: string): FichierExport {
+  return { app: APP, schemaVersion: SCHEMA_VERSION, exporteLe, donnees }
+}
+
+/** JSON compact (le fichier est fait pour être relu par l'appli, pas à la main). */
+export const serialiser = (f: FichierExport): string => JSON.stringify(f)
+
+/** `guide-de-vie-AAAA-MM-JJ.json`, date locale de l'appareil. */
+export function nomFichierExport(d: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `guide-de-vie-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`
+}
+
+/* ---------- Validation (zod) ---------- */
+
+const id = z.string().min(1).max(500)
+const date = z.iso.datetime({ offset: true })
+const via = z.enum(['saisie', 'idee', 'approfondir'])
+const modifiable = { creeLe: date, modifieLe: date, supprimeLe: date.optional() }
+
+/** Longueur maximale d'une URL de source (SPEC §6). */
+export const URL_MAX = 2000
+
+/** Vrai pour une URL `http:` ou `https:` lisible d'au plus 2 000 caractères (SPEC §6 : aucun autre schéma). */
+export function estUrlWeb(u: string): boolean {
+  if (u.length > URL_MAX) return false
+  try {
+    const { protocol } = new URL(u)
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+const urlWeb = z.string().refine(estUrlWeb, 'Lien non accepté (seulement http ou https).')
+
+/** Id déterministe attendu (SPEC §4) : sinon la fusion créerait des doublons. */
+const idAttendu = <T extends { id: string }>(calcul: (f: T) => string) =>
+  [(f: T) => f.id === calcul(f), { message: 'Identifiant incohérent.', path: ['id'] }] as [
+    (f: T) => boolean,
+    { message: string; path: string[] },
+  ]
+
+const schemaQuestion: z.ZodType<Question> = z.object({ id, texte: z.string(), ...modifiable })
+const schemaRattachement: z.ZodType<Rattachement> = z
+  .object({
+    id,
+    questionId: id,
+    parentId: id,
+    ordre: z.number().finite(),
+    ...modifiable,
+  })
+  .refine(...idAttendu<Rattachement>((f) => idRattachement(f.parentId, f.questionId)))
+const schemaReponse: z.ZodType<Reponse> = z.object({ id, questionId: id, ...modifiable })
+const schemaReponseVersion: z.ZodType<ReponseVersion> = z.object({
+  id,
+  reponseId: id,
+  texte: z.string(),
+  pourquoi: z.string(),
+  raison: z.string().optional(),
+  via: via.optional(),
+  creeLe: date,
+})
+const schemaClassementVersion: z.ZodType<ClassementVersion> = z.object({
+  id,
+  questionId: id,
+  ordre: z.array(id),
+  ecartees: z.array(id),
+  raison: z.string().optional(),
+  creeLe: date,
+})
+const schemaContradiction: z.ZodType<Contradiction> = z
+  .object({
+    id,
+    a: id,
+    b: id,
+    note: z.string().optional(),
+    via: via.optional(),
+    ...modifiable,
+  })
+  .refine(...idAttendu<Contradiction>((f) => idContradiction(f.a, f.b)))
+const schemaAstuce: z.ZodType<Astuce> = z.object({
+  id,
+  situation: z.string(),
+  astuce: z.string(),
+  pourquoi: z.string(),
+  declencheurs: z.array(z.string()),
+  ...modifiable,
+})
+const schemaSoutien: z.ZodType<Soutien> = z
+  .object({ id, astuceId: id, reponseId: id, ...modifiable })
+  .refine(...idAttendu<Soutien>((f) => idSoutien(f.astuceId, f.reponseId)))
+const schemaEvaluationScience: z.ZodType<EvaluationScience> = z.object({
+  id,
+  cible: z.enum(['reponse', 'astuce']),
+  cibleId: id,
+  niveau: z.enum(['etabli', 'soutenu', 'debattu', 'hypothese', 'contraire', 'hors_science', 'non_evalue']),
+  justification: z.string(),
+  sources: z.array(z.object({ texte: z.string(), url: urlWeb.optional(), verifiee: z.boolean() })),
+  origine: z.enum(['manuel', 'ia', 'ia_modifiee']),
+  creeLe: date,
+})
+const schemaIdee: z.ZodType<Idee> = z.object({
+  id,
+  texte: z.string(),
+  rangeeLe: date.optional(),
+  rangeeEn: z.object({ type: z.enum(['question', 'reponse', 'astuce']), id }).optional(),
+  ...modifiable,
+})
+
+const schemaDonnees = z.object({
+  questions: z.array(schemaQuestion),
+  rattachements: z.array(schemaRattachement),
+  reponses: z.array(schemaReponse),
+  reponseVersions: z.array(schemaReponseVersion),
+  classementVersions: z.array(schemaClassementVersion),
+  contradictions: z.array(schemaContradiction),
+  astuces: z.array(schemaAstuce),
+  soutiens: z.array(schemaSoutien),
+  evaluationsScience: z.array(schemaEvaluationScience),
+  idees: z.array(schemaIdee),
+}) satisfies z.ZodType<Donnees>
+
+const schemaEntete = z.object({
+  app: z.literal(APP),
+  schemaVersion: z.number().int().min(1),
+  exporteLe: date,
+})
+
+/**
+ * Migrations des anciens formats : `MIGRATIONS[n]` transforme les `donnees` du format n en format n + 1.
+ * Aucune pour l'instant (v1 est le premier format).
+ */
+const MIGRATIONS: Record<number, (donnees: unknown) => unknown> = {}
+
+/* ---------- Lecture d'un fichier ---------- */
+
+export type MotifRefus =
+  | 'vide'
+  | 'trop-gros'
+  | 'illisible'
+  | 'pas-une-sauvegarde'
+  | 'version-recente'
+  | 'invalide'
+  | 'date-future'
+
+export type Lecture =
+  | { ok: true; fichier: FichierExport }
+  | { ok: false; motif: MotifRefus; message: string }
+
+const refus = (motif: MotifRefus, message: string): Lecture => ({ ok: false, motif, message })
+
+const NOMS_TABLES: Record<NomTable, string> = {
+  questions: 'questions',
+  rattachements: 'rangements de questions',
+  reponses: 'réponses',
+  reponseVersions: 'versions de réponses',
+  classementVersions: 'classements',
+  contradictions: 'contradictions',
+  astuces: 'astuces',
+  soutiens: 'soutiens',
+  evaluationsScience: 'évaluations science',
+  idees: 'idées',
+}
+
+/** Où se trouve la première erreur, en français (« idées n°3, champ « texte » »). */
+function lieuErreur(erreur: z.ZodError): string {
+  const chemin = erreur.issues[0]?.path ?? []
+  const [table, index, champ] = chemin
+  if (typeof table !== 'string' || !(table in NOMS_TABLES)) return ''
+  let lieu = NOMS_TABLES[table as NomTable]
+  if (typeof index === 'number') lieu += ` n°${index + 1}`
+  if (typeof champ === 'string') lieu += `, champ « ${champ} »`
+  return ` (${lieu})`
+}
+
+const instant = (iso: string): number => Date.parse(iso)
+
+/** Tolérance d'horloge : au-delà, une date du fichier est jugée impossible (horloge déréglée). */
+export const AVANCE_MAX_MS = 24 * 60 * 60 * 1000
+
+const CHAMPS_DATE = ['creeLe', 'modifieLe', 'supprimeLe', 'rangeeLe'] as const
+
+/**
+ * Première date située plus de 24 h après `maintenant`. Une telle fiche gagnerait toutes
+ * les fusions futures (le plus grand `modifieLe` l'emporte) : on la refuse à l'import.
+ */
+function premiereDateFuture(
+  exporteLe: string,
+  donnees: Donnees,
+  maintenant: Date,
+): null | { lieu: string; date: string } {
+  const limite = maintenant.getTime() + AVANCE_MAX_MS
+  if (instant(exporteLe) > limite) return { lieu: 'date de l’export', date: exporteLe }
+  for (const t of TABLES) {
+    const fiches = donnees[t] as Partial<Record<(typeof CHAMPS_DATE)[number], string>>[]
+    for (let i = 0; i < fiches.length; i++) {
+      for (const champ of CHAMPS_DATE) {
+        const v = fiches[i][champ]
+        if (v !== undefined && instant(v) > limite)
+          return { lieu: `${NOMS_TABLES[t]} n°${i + 1}, champ « ${champ} »`, date: v }
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * Lit et valide le texte d'un fichier d'export. Ne modifie rien : en cas de refus,
+ * le message est affichable tel quel (CA-9).
+ */
+export function lireFichier(texte: string, maintenant: Date = new Date()): Lecture {
+  if (texte.length > TAILLE_MAX_OCTETS) return refus('trop-gros', 'Ce fichier est trop gros pour être une sauvegarde du Guide de vie.')
+  if (!texte.replace(/^﻿/, '').trim()) return refus('vide', 'Ce fichier est vide.')
+
+  let brut: unknown
+  try {
+    brut = JSON.parse(texte.replace(/^﻿/, ''))
+  } catch {
+    return refus('illisible', "Ce fichier n'est pas une sauvegarde du Guide de vie : son contenu est illisible (abîmé ou d'un autre format).")
+  }
+  if (!brut || typeof brut !== 'object' || Array.isArray(brut) || (brut as { app?: unknown }).app !== APP)
+    return refus('pas-une-sauvegarde', "Ce fichier n'est pas une sauvegarde du Guide de vie.")
+
+  // La version est vérifiée avant le reste : un format plus récent peut avoir une autre forme.
+  const version = (brut as { schemaVersion?: unknown }).schemaVersion
+  if (typeof version === 'number' && Number.isInteger(version) && version > SCHEMA_VERSION)
+    return refus(
+      'version-recente',
+      `Ce fichier vient d'une version plus récente de l'appli (format ${version}, cette appli lit jusqu'au format ${SCHEMA_VERSION}). Mets l'appli à jour, puis réessaie.`,
+    )
+
+  const entete = schemaEntete.safeParse(brut)
+  if (!entete.success) return refus('invalide', 'Ce fichier de sauvegarde est abîmé ou incomplet (en-tête).')
+
+  let donneesBrutes: unknown = (brut as { donnees?: unknown }).donnees
+  for (let v = entete.data.schemaVersion; v < SCHEMA_VERSION; v++) {
+    const migrer = MIGRATIONS[v]
+    if (!migrer) return refus('invalide', `Ce fichier utilise un ancien format (${v}) que cette appli ne sait plus lire.`)
+    donneesBrutes = migrer(donneesBrutes)
+  }
+
+  const donnees = schemaDonnees.safeParse(donneesBrutes)
+  if (!donnees.success)
+    return refus('invalide', `Ce fichier de sauvegarde est abîmé ou incomplet${lieuErreur(donnees.error)}.`)
+
+  const future = premiereDateFuture(entete.data.exporteLe, donnees.data, maintenant)
+  if (future)
+    return refus(
+      'date-future',
+      `Ce fichier contient une date dans le futur (${fmtJourAnnee(future.date)}, ${future.lieu}). L'horloge de l'appareil qui l'a créé était sans doute déréglée : corrige sa date et son heure, exporte à nouveau, puis réessaie.`,
+    )
+
+  return {
+    ok: true,
+    fichier: {
+      app: APP,
+      schemaVersion: SCHEMA_VERSION,
+      exporteLe: entete.data.exporteLe,
+      donnees: dedoublonner(donnees.data),
+    },
+  }
+}
+
+/* ---------- Fusion ---------- */
+
+/** Vrai si `distant` doit remplacer `local` (fiche modifiable) : strictement plus récente. */
+const plusRecente = (distant: { modifieLe: string }, local: { modifieLe: string }): boolean =>
+  instant(distant.modifieLe) > instant(local.modifieLe)
+
+/**
+ * Un même id présent deux fois dans un fichier (fichier assemblé à la main…) :
+ * on garde la plus récente (modifiable) ou la première (ajout seul).
+ */
+export function dedoublonner(d: Donnees): Donnees {
+  const sortie = {} as Record<NomTable, unknown[]>
+  for (const t of TABLES) {
+    const vus = new Map<string, { id: string; modifieLe?: string }>()
+    for (const f of d[t] as { id: string; modifieLe?: string }[]) {
+      const deja = vus.get(f.id)
+      if (!deja) vus.set(f.id, f)
+      else if (!TABLES_AJOUT_SEUL.has(t) && plusRecente(f as { modifieLe: string }, deja as { modifieLe: string }))
+        vus.set(f.id, f)
+    }
+    sortie[t] = [...vus.values()]
+  }
+  return sortie as unknown as Donnees
+}
+
+export interface BilanFusion {
+  /** Fiches absentes en local, ajoutées. */
+  ajouts: number
+  /** Fiches modifiables plus récentes dans le fichier, qui remplacent la version locale. */
+  misesAJour: number
+}
+
+/**
+ * Fusionne `distant` (fichier importé) dans `local` (cet appareil).
+ * Renvoie uniquement les écritures nécessaires ; aucune fiche locale n'est perdue.
+ */
+export function fusionner(local: Donnees, distant: Donnees): { ecritures: Ecritures; bilan: BilanFusion } {
+  const ecritures: Ecritures = []
+  const bilan: BilanFusion = { ajouts: 0, misesAJour: 0 }
+  for (const t of TABLES) {
+    const locales = new Map((local[t] as { id: string; modifieLe?: string }[]).map((f) => [f.id, f]))
+    for (const f of distant[t] as { id: string; modifieLe?: string }[]) {
+      const l = locales.get(f.id)
+      if (!l) {
+        bilan.ajouts++
+      } else if (
+        !TABLES_AJOUT_SEUL.has(t) &&
+        plusRecente(f as { modifieLe: string }, l as { modifieLe: string })
+      ) {
+        bilan.misesAJour++
+      } else {
+        continue
+      }
+      locales.set(f.id, f)
+      ecritures.push({ table: t, fiche: f } as Ecritures[number])
+    }
+  }
+  return { ecritures, bilan }
+}
+
+/** Nombre total de fiches (toutes tables). */
+export const nombreFiches = (d: Donnees): number => TABLES.reduce((n, t) => n + d[t].length, 0)
+
+/* ---------- Suivi des sauvegardes (table `meta`) ---------- */
+
+export const CLES_META = {
+  derniereSauvegardeLe: 'derniereSauvegardeLe',
+  modifsDepuisSauvegarde: 'modifsDepuisSauvegarde',
+  /** Date de la première modification non sauvegardée (sert quand on n'a jamais exporté). */
+  modifsDepuisLe: 'modifsDepuisLe',
+  persistanceDemandee: 'persistanceDemandee',
+} as const
+
+export interface SuiviSauvegarde {
+  derniereSauvegardeLe?: string
+  modifsDepuisSauvegarde: number
+  modifsDepuisLe?: string
+}
+
+export function lireSuivi(metas: readonly Meta[]): SuiviSauvegarde {
+  const m = new Map(metas.map((x) => [x.cle, x.valeur]))
+  const chaine = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : undefined)
+  const n = m.get(CLES_META.modifsDepuisSauvegarde)
+  return {
+    derniereSauvegardeLe: chaine(m.get(CLES_META.derniereSauvegardeLe)),
+    modifsDepuisSauvegarde: typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0,
+    modifsDepuisLe: chaine(m.get(CLES_META.modifsDepuisLe)),
+  }
+}
+
+/** Délai (en jours calendaires) au-delà duquel le bandeau de l'Accueil apparaît (CA-11). */
+export const DELAI_RAPPEL_JOURS = 7
+
+/**
+ * Bandeau « Dernière sauvegarde : il y a N jours » (CA-11) : seulement s'il y a eu des
+ * modifications depuis le dernier export ET que celui-ci date de plus de 7 jours.
+ * Jamais exporté : on compte depuis la première modification non sauvegardée.
+ */
+export function bandeauSauvegarde(
+  suivi: SuiviSauvegarde,
+  maintenant: Date = new Date(),
+): null | { jamais: boolean; jours: number } {
+  if (suivi.modifsDepuisSauvegarde <= 0) return null
+  const reference = suivi.derniereSauvegardeLe ?? suivi.modifsDepuisLe
+  if (!reference) return null
+  const jours = joursCalendaires(reference, maintenant)
+  if (jours <= DELAI_RAPPEL_JOURS) return null
+  return { jamais: !suivi.derniereSauvegardeLe, jours }
+}

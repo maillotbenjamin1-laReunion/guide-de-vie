@@ -1,0 +1,96 @@
+# Guide de vie
+
+PWA personnelle (iPhone d'abord, aussi ordinateur Linux) : arbre Question → Réponses classées → sous-questions, fil vert (les réponses n°1), contradictions, « Ce qu'en dit la science », Approfondir (copier-coller avec une IA gratuite), astuces, recherche, sauvegarde par export/fusion.
+Spec, critères, modèle de données, plan et journal : **`SPEC.md`** (à lire avant toute étape). Référence visuelle et fonctionnelle validée : **`maquette/index.html`**.
+
+## Stack
+- **Node 24 LTS** via nvm (installé dans `~/.nvm`, sans sudo ; `.nvmrc` = 24). Le Node système (20.20) est en fin de vie et trop vieux pour Vitest 5.
+- Vite 8 · TypeScript 7 (`tsc -b`) · React 19 (`@vitejs/plugin-react` 6) · wouter 3 (routage par hash) · oxlint (lint, config du modèle officiel Vite)
+- Dexie 4 (IndexedDB) + dexie-react-hooks · MiniSearch 7 · zod 4
+- vite-plugin-pwa 2 (Workbox, `registerType: 'prompt'`)
+- CSS simple + variables (`src/styles/tokens.css`, reprises de la maquette)
+- Vitest 5 + fake-indexeddb + Testing Library · Playwright (`iphone-webkit`, `android-chromium`)
+- Hébergement : GitHub Pages (`https://<compte>.github.io/guide-de-vie/`), `base` via `BASE_PATH`
+
+## Commandes (confirmées à l'étape 1)
+```bash
+# nvm n'est pas chargé automatiquement par ~/.zshrc : dans chaque nouveau terminal
+export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use   # → Node 24 (lit .nvmrc)
+
+npm install                                  # installer
+npx playwright install webkit chromium       # navigateurs e2e (une fois ; a suffi sans --with-deps ni sudo)
+npm run dev        # vite, host: true → réseau local, port 5173 (strictPort)
+npm test           # vitest run (unitaires + composants, jsdom + fake-indexeddb)
+npm run lint       # oxlint
+npm run typecheck  # tsc -b (app + configs + tests e2e)
+npm run test:e2e   # playwright test (iphone-webkit + android-chromium), lance/réutilise le serveur de dev
+npm run test:e2e:pwa # e2e PWA sur le build de production sous /guide-de-vie/ (v1 + v2 construites en tmp ; service worker, hors ligne, manifeste, CSP, mise à jour) : playwright.pwa.config.ts, tests/pwa/
+npm run build      # tsc -b + vite build → dist/ (BASE_PATH=/guide-de-vie/ en CI)
+npm run preview    # sert le dernier build (dist/) sur le réseau local, port 4173
+npm run preview:pages  # build avec BASE_PATH=/guide-de-vie/ puis preview → http://localhost:4173/guide-de-vie/
+                       # (comme GitHub Pages ; service worker actif seulement sur localhost, pas sur l'IP en HTTP)
+npm run icones     # régénère les PNG de public/ depuis le dessin de l'icône (Chromium de Playwright) ; seulement si le dessin change
+
+# Maquette validée (référence) :
+cd maquette && python3 -m http.server 8000 --bind 0.0.0.0   # → http://<ip>:8000
+```
+
+## Ouvrir l'appli sur l'iPhone
+1. iPhone et PC sur le même Wi-Fi. `npm run dev`.
+2. IP du PC : `hostname -I | awk '{print $1}'` → `http://<ip>:5173` dans Safari.
+3. Si ça ne charge pas et que `ufw` est actif : `sudo ufw allow 5173/tcp` (8000 pour la maquette).
+4. **En HTTP sur l'IP locale, pas de contexte sécurisé** : pas de `crypto.randomUUID`, `navigator.clipboard`, `navigator.share`, `storage.persist`, service worker. Le code a des replis (`nouvelId()`, copie manuelle, téléchargement) ; installation et hors ligne se testent sur l'URL GitHub Pages (à partir de l'étape 3).
+5. **Données du serveur de dev jetables.** Vraies données : uniquement dans l'appli installée depuis GitHub Pages (Safari → Partager → Sur l'écran d'accueil). Sur iOS, appli installée et onglet Safari ont des stockages **séparés**.
+
+## PWA (étape 3)
+- `vite-plugin-pwa` en `generateSW`, `registerType: 'prompt'`, **désactivé en dev et dans Vitest** (`vite.config.ts`). Le service worker n'est enregistré que dans le build (`import.meta.env.PROD`, `src/main.tsx` → `features/maj/enregistrer.ts`).
+- Manifeste **écrit à la main** : `public/manifest.webmanifest` (`manifest: false` dans le plugin), URL relatives → marche sous n'importe quel `base`. Icônes : `apple-touch-icon.png` (180, opaque), `pwa-192x192.png`, `pwa-512x512.png`, `maskable-512x512.png`, `favicon-32x32.png`, `icone.svg`.
+- `BASE_PATH` normalisé par `src/config/build.ts` (`guide-de-vie` → `/guide-de-vie/`, refuse `..` et les URL).
+- **CSP** en `<meta>` injectée **seulement au build** (le dev de Vite a besoin de scripts en ligne) ; définie dans `src/config/build.ts`. Pas de `<script>`/`style` en ligne, pas de ressource tierce. Option API (étape 16) : ajouter `https://api.anthropic.com` à `connect-src`.
+- Mise à jour (CA-53) : `features/maj/etatMaj.ts` (état pur) + `BandeauMiseAJour` sur l'Accueil. **Jamais de rechargement sans le geste « Mettre à jour »** (y compris dans un autre onglet quand la nouvelle version a été activée ailleurs) ; secours : rechargement 4 s après le geste si la nouvelle version ne prend pas la main. Vérification de nouvelle version au retour au premier plan (≤ 1/min) et toutes les heures (`surveillance.ts`).
+- Le service worker ne touche jamais IndexedDB ; `cleanupOutdatedCaches` ne supprime que les anciens caches Workbox. Désinstaller le service worker n'efface pas les données ; **supprimer l'icône de l'écran d'accueil, si**.
+- Les tests e2e (`npm run test:e2e`) tournent sur le serveur de dev, donc **sans service worker** : installation, hors ligne et mise à jour se vérifient sur un build (`npm run preview:pages`, Playwright sur `http://localhost:4173/guide-de-vie/`).
+
+## Déploiement (GitHub Pages)
+- Site : `https://maillotbenjamin1-lareunion.github.io/guide-de-vie/` (le nom d'hôte GitHub est en minuscules ; le chemin `/guide-de-vie/` est sensible à la casse et correspond au nom du dépôt, en minuscules). Dépôt public (Pages gratuit). Branche de déploiement : **`master`**.
+- `.github/workflows/ci.yml` : lint, typecheck, `npm test`, puis e2e (`test:e2e` + `test:e2e:pwa`, WebKit + Chromium). Sur pull request, et appelé par le déploiement.
+- `.github/workflows/deploy.yml` : sur push `master` (ou manuel) : CI → `BASE_PATH=/guide-de-vie/ npm run build` → `upload-pages-artifact` (dist/) → `deploy-pages`. Node 24 via `.nvmrc`, `npm ci`. Seul `dist/` est publié.
+- `.github/dependabot.yml` : mises à jour mensuelles groupées (npm) et des actions.
+- Mettre en ligne une étape validée : `git push` sur `master` (après accord de B) ; l'iPhone affiche ensuite le bandeau « Mettre à jour ».
+- **Ne jamais renommer le dépôt ni le compte** : l'origine `https://<compte>.github.io` change et les données IndexedDB de l'iPhone deviennent inaccessibles (exporter d'abord).
+- Aucun secret dans le dépôt ni dans les workflows (aucun `secrets.*` utilisé).
+
+## Structure
+```
+src/db/        schema.ts (schéma complet v1), types.ts, seed.ts (à venir, étape 4), etat.ts (useEtat, useSuiviSauvegarde),
+               ecrire.ts (seul code qui écrit : ecrire, importerEnFusion, remplacerTout, marquerSauvegarde ;
+               chaque écriture incrémente `meta.modifsDepuisSauvegarde`), stockage.ts (storage.persist),
+               ouvrir.ts (ouverture + cause probable d'échec → écran « Impossible d'ouvrir tes données »)
+src/config/    build.ts (normaliserBase, CSP : utilisés par vite.config.ts)
+src/features/maj/  service worker et bandeau « Mettre à jour »
+scripts/       icones.mjs (génération des PNG)
+src/navigation.ts  piles d'écrans par onglet (pur, testé) ; ui/Navigation.tsx la relie au hash
+src/domain/    logique pure testée : ids, etat, classement, arbre, filVert, contradictions,
+               historique, science, actions, approfondir/, sauvegarde, recherche
+src/features/  un dossier par écran
+src/ui/        composants partagés (IndicateurScience, Selecteur*, feuilles, alertes…), plateforme.ts (iOS, installée, tactile)
+src/styles/    tokens.css, base.css
+tests/e2e/     Playwright
+maquette/      référence validée (ne pas modifier, non déployée)
+```
+
+## Conventions
+- Identifiants et UI en français, cohérents avec SPEC.md (`Question`, `Reponse`, `ClassementVersion`, `filVert`, `creeLe`…).
+- `domain/` : fonctions pures sans React ni Dexie, couvertes par des tests unitaires. Une action utilisateur = `actions.ts` → `Ecritures`, simulées sur l'`Etat` (contradictions) puis écrites par `db/ecrire.ts`. Les composants ne touchent jamais Dexie.
+- **Jamais d'écrasement** : `ReponseVersion`, `ClassementVersion`, `EvaluationScience` en ajout seul ; ailleurs suppressions logiques (`supprimeLe`).
+- Horloge : toute modification d'une fiche modifiable prend `modifieLe = modifieApres(ancien.modifieLe, maintenant)` (`domain/actions.ts`, max(maintenant, ancien + 1 ms)) ; l'import refuse les dates à plus de 24 h dans le futur. Ids déterministes vérifiés à l'import.
+- Ids : `nouvelId()` (jamais `crypto.randomUUID` directement) ; **ids déterministes** pour `Rattachement` (`parent>question`), `Contradiction` (`a~b` triés), `Soutien` (`astuce>reponse`) et les grandes questions de départ (`seed-…`).
+- Graphe : tout parcours de questions tient un ensemble « déjà vu » (les boucles sont interdites à la création mais possibles après fusion).
+- L'IA ne modifie jamais le classement ; tout texte collé/importé est du texte brut (pas de `dangerouslySetInnerHTML`).
+- Le vert est réservé au fil vert ; l'indicateur science n'utilise jamais le vert ni la couleur seule.
+- Changement de schéma après mise en ligne : nouvelle `db.version(n)` + migration + `schemaVersion` d'export + test de fusion.
+- **zod** : toujours `import { z } from './zod'` (`src/domain/zod.ts`, qui applique `z.config({ jitless: true })` avant toute création de schéma), jamais `from 'zod'` directement (interdit par oxlint `no-restricted-imports`). Sans ça, zod 4 appelle `new Function` → violation CSP `script-src` à chaque chargement.
+- Sauvegarde (`domain/sauvegarde.ts`) : toute nouvelle table ou tout nouveau champ doit être ajouté au schéma zod (sinon il est retiré à l'import) ; migrations d'export dans `MIGRATIONS`. L'export se construit depuis l'`Etat` en mémoire, sans `await` avant `navigator.share` (le geste de l'utilisateur doit rester valide sur iOS).
+- Mobile-first : 390 px, cibles ≥ 44 px, champs ≥ 16 px, pas de défilement horizontal, libellés VoiceOver.
+- Sécurité : CSP stricte, aucun script/police/analytics tiers, aucun secret dans le dépôt.
+- Commits conventionnels (`feat:`, `fix:`, `test:`, `chore:`…), un commit par étape validée.

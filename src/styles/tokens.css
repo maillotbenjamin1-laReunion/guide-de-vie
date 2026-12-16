@@ -1,0 +1,47 @@
+/* Jetons de design — repris de maquette/index.html (l. 14-30), section Design D3.
+   Contrastes AA vérifiés par le designer (SPEC.md, D3). */
+:root {
+  color-scheme: light dark;
+  --bg: #F4F3EE;
+  --surface: #FFFFFF;
+  --surface2: #ECEAE3;
+  --texte: #1B1D1A;
+  --doux: #5A5E56;
+  --ligne: #DDDAD0;          /* séparateurs décoratifs uniquement */
+  --vert: #1D7444;           /* fil vert seulement */
+  --vert-fond: #E3F1E8;
+  --vert-fil: #9CCBAE;
+  --accent: #2A4A7A;
+  --accent-fond: #E6ECF5;
+  --sur-accent: #FFFFFF;
+  --alerte: #8A4300;
+  --alerte-fond: #FDF0DE;
+  --danger: #A8261C;
+  --bord-champ: #83867D;     /* bordure des champs (≥ 3:1, WCAG 1.4.11) */
+  --jauge-vide: #C3C9D4;     /* barres vides de la jauge science */
+  --ombre: 0 20px 60px rgba(0, 0, 0, .18);
+  --rayon: 14px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111311;
+    --surface: #1B1E1B;
+    --surface2: #252925;
+    --texte: #ECEDE7;
+    --doux: #A9ADA4;
+    --ligne: #323732;
+    --vert: #6BD196;
+    --vert-fond: #163022;
+    --vert-fil: #2F6B47;
+    --accent: #A9C2EE;
+    --accent-fond: #1F2A3D;
+    --sur-accent: #0D1726;
+    --alerte: #F2B872;
+    --alerte-fond: #33250F;
+    --danger: #FF9086;
+    --bord-champ: #6E736B;
+    --jauge-vide: #3D4656;
+    --ombre: 0 20px 60px rgba(0, 0, 0, .6);
+  }
+}

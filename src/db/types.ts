@@ -1,0 +1,168 @@
+/**
+ * Types des entités (SPEC.md §4 « Modèle de données », schéma v1).
+ * Tous les ids sont des chaînes ; dates en ISO 8601.
+ * Entités modifiables : `modifieLe` + `supprimeLe?` (suppression logique, jamais physique).
+ * Tables AJOUT SEUL : ReponseVersion, ClassementVersion, EvaluationScience.
+ */
+
+export type Via = 'saisie' | 'idee' | 'approfondir'
+
+/** Champs communs aux entités modifiables. */
+export interface Modifiable {
+  creeLe: string
+  modifieLe: string
+  supprimeLe?: string
+}
+
+export interface Question extends Modifiable {
+  id: string
+  texte: string
+}
+
+/** Parent d'une question rangée dans les grandes questions. */
+export const RACINE = 'racine'
+
+/** Où une question est rangée. Plusieurs lignes = plusieurs parents (pont). */
+export interface Rattachement extends Modifiable {
+  /** `${parentId}>${questionId}` (déterministe) */
+  id: string
+  questionId: string
+  /** `'racine'` ou id d'une Reponse (jamais `null` : IndexedDB n'indexe pas `null`). */
+  parentId: string
+  ordre: number
+}
+
+/** Une réponse appartient à UNE question ; son texte est dans ReponseVersion. */
+export interface Reponse extends Modifiable {
+  id: string
+  questionId: string
+}
+
+/** AJOUT SEUL ; la version courante est la plus récente. */
+export interface ReponseVersion {
+  id: string
+  reponseId: string
+  texte: string
+  pourquoi: string
+  raison?: string
+  via?: Via
+  creeLe: string
+}
+
+/** Jeton « Je ne sais pas encore » dans un classement. */
+export const JSNP = '?'
+
+/** AJOUT SEUL ; le classement courant est le plus récent. */
+export interface ClassementVersion {
+  id: string
+  questionId: string
+  /** ids de Reponse + `'?'` */
+  ordre: string[]
+  ecartees: string[]
+  raison?: string
+  creeLe: string
+}
+
+export interface Contradiction extends Modifiable {
+  /** `${min(a,b)}~${max(a,b)}` (déterministe) */
+  id: string
+  a: string
+  b: string
+  note?: string
+  via?: Via
+}
+
+export interface Astuce extends Modifiable {
+  id: string
+  situation: string
+  astuce: string
+  pourquoi: string
+  declencheurs: string[]
+}
+
+export interface Soutien extends Modifiable {
+  /** `${astuceId}>${reponseId}` (déterministe) */
+  id: string
+  astuceId: string
+  reponseId: string
+}
+
+export type NiveauScience =
+  | 'etabli'
+  | 'soutenu'
+  | 'debattu'
+  | 'hypothese'
+  | 'contraire'
+  | 'hors_science'
+  | 'non_evalue'
+
+export interface Source {
+  texte: string
+  url?: string
+  verifiee: boolean
+}
+
+/** AJOUT SEUL (fonctionnalité 2). */
+export interface EvaluationScience {
+  id: string
+  cible: 'reponse' | 'astuce'
+  cibleId: string
+  niveau: NiveauScience
+  justification: string
+  sources: Source[]
+  origine: 'manuel' | 'ia' | 'ia_modifiee'
+  creeLe: string
+}
+
+export type TypeRangement = 'question' | 'reponse' | 'astuce'
+
+export interface Idee extends Modifiable {
+  id: string
+  texte: string
+  rangeeLe?: string
+  rangeeEn?: { type: TypeRangement; id: string }
+}
+
+export type TypeProposition = 'question' | 'reponse' | 'objection' | 'contradiction' | 'science'
+
+export interface Proposition {
+  id: string
+  type: TypeProposition
+  texte: string
+  source?: string
+  reponseVisee?: string
+  autreReponse?: string
+  explication?: string
+  niveau?: NiveauScience
+  justification?: string
+  sources?: Source[]
+  existeDeja?: boolean
+  decision: null | 'acceptee' | 'rejetee'
+  modifiee: boolean
+}
+
+/** Session Approfondir en cours : LOCALE, non exportée, id toujours `'courante'`. */
+export interface SessionApprofondir {
+  id: 'courante'
+  cible: { type: 'question' | 'reponse'; id: string }
+  etape: 1 | 2 | 3
+  options: {
+    questions: boolean
+    reponses: boolean
+    objections: boolean
+    contradictions: boolean
+    science: boolean
+  }
+  inclureFilVert: boolean
+  texteCopie?: string
+  texteColle: string
+  propositions: Proposition[]
+  creeLe: string
+  modifieLe: string
+}
+
+/** Clés connues : seedFait, derniereSauvegardeLe, modifsDepuisSauvegarde, cleApiIA (post-MVP). */
+export interface Meta {
+  cle: string
+  valeur: unknown
+}
