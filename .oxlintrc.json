@@ -19,7 +19,8 @@
           "useToast",
           "useNavigation",
           "useDonnees",
-          "useModifsDeLEtat"
+          "useModifsDeLEtat",
+          "useAttendreEtat"
         ]
       }
     ],

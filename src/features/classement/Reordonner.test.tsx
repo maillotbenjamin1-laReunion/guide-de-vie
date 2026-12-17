@@ -128,9 +128,35 @@ describe('Réordonner (CA-20 à CA-22)', () => {
     await u.click(screen.getByRole('button', { name: 'Rétablir « Bêta »' }))
     expect(await screen.findByText('Rétablie en dernier du classement')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('button', { name: /Écartées/ })).not.toBeInTheDocument())
-    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+    // Le focus est replacé par un effet, juste après l'affichage.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
     expect(screen.getByRole('button', { name: 'Réponse n°3 : Bêta' })).toBeInTheDocument()
     expect(await db.classementVersions.count()).toBe(3)
+  })
+
+  it('à la fermeture de la feuille, la liste affiche déjà le nouvel ordre (jamais l’ancien, même un instant)', async () => {
+    const u = await ouvrirQuestion()
+    await u.click(screen.getByRole('button', { name: 'Réordonner' }))
+    for (let i = 0; i < 2; i++) await u.click(within(feuille()).getByRole('button', { name: 'Monter « Gamma »' }))
+    await u.click(within(feuille()).getByRole('button', { name: 'Terminé' }))
+
+    // Chaque état du DOM où aucune feuille n'est ouverte : quelle réponse est en tête ?
+    const tetesSansFeuille: (string | null)[] = []
+    const observer = new MutationObserver(() => {
+      if (screen.queryByRole('dialog')) return
+      tetesSansFeuille.push(screen.queryAllByRole('button', { name: /^Réponse n°1/ })[0]?.textContent ?? null)
+    })
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+    try {
+      await u.click(within(screen.getByRole('dialog', { name: 'Tu as changé ton classement' })).getByRole('button', { name: 'Passer' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      await screen.findByText('Classement enregistré')
+      await waitFor(() => expect(reponses()[0]).toContain('Gamma'))
+    } finally {
+      observer.disconnect()
+    }
+    expect(tetesSansFeuille.length).toBeGreaterThan(0)
+    expect(tetesSansFeuille.filter((t) => !t?.includes('Gamma'))).toEqual([])
   })
 
   it('« Réordonner » absent quand aucune réponse n’est classée (toutes écartées)', async () => {

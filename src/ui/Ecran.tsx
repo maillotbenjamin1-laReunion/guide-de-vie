@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { useDonnees } from './Donnees'
 import { Entete } from './Entete'
 import { libelleEcran } from './libelleEcran'
@@ -13,6 +13,13 @@ interface Props {
    * l'en-tête n'affiche alors que le retour et l'action.
    */
   titreEnPage?: boolean
+  /** En-tête sur mesure à la place de l'en-tête standard (Chercher : le champ de recherche ; il contient le `h1`). */
+  entete?: ReactNode
+  /**
+   * Élément qui reçoit le focus à l'ouverture de l'écran (onglet touché, ouverture directe), à la place du titre.
+   * Au retour d'un écran de la pile, le focus va sur le titre comme ailleurs.
+   */
+  focusOuverture?: RefObject<HTMLElement | null>
 }
 
 /**
@@ -20,7 +27,7 @@ interface Props {
  * Au changement d'écran, le focus va sur le titre ; au retour (ou en revenant sur un onglet),
  * la position de défilement est restaurée (Design D5 « Focus »).
  */
-export function Ecran({ titre, droite, children, titreEnPage = false }: Props) {
+export function Ecran({ titre, droite, children, titreEnPage = false, entete, focusOuverture }: Props) {
   const nav = useNavigation()
   const etat = useDonnees()
   const defile = useRef<HTMLElement>(null)
@@ -32,18 +39,21 @@ export function Ecran({ titre, droite, children, titreEnPage = false }: Props) {
       const pos = nav.positions.get(cle)
       el.scrollTop = (nav.mouvement === 'retour' || nav.mouvement === 'onglet') && pos ? pos : 0
     }
-    if (nav.mouvement !== 'initial') document.getElementById('titre-ecran')?.focus({ preventScroll: true })
+    if (focusOuverture?.current && nav.mouvement !== 'retour') focusOuverture.current.focus({ preventScroll: true })
+    else if (nav.mouvement !== 'initial') document.getElementById('titre-ecran')?.focus({ preventScroll: true })
     // Uniquement quand l'écran change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cle])
 
   return (
     <>
-      <Entete
-        titre={titreEnPage ? undefined : titre}
-        droite={droite}
-        retour={nav.precedent !== undefined ? { libelle: libelleEcran(nav.precedent, etat), onRetour: nav.retour } : undefined}
-      />
+      {entete ?? (
+        <Entete
+          titre={titreEnPage ? undefined : titre}
+          droite={droite}
+          retour={nav.precedent !== undefined ? { libelle: libelleEcran(nav.precedent, etat), onRetour: nav.retour } : undefined}
+        />
+      )}
       <main className="defile" ref={defile} onScroll={(e) => nav.positions.set(cle, e.currentTarget.scrollTop)}>
         {children}
       </main>

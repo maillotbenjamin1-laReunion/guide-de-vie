@@ -73,10 +73,11 @@ scripts/       icones.mjs (génération des PNG)
 src/navigation.ts  piles d'écrans par onglet (pur, testé) ; ui/Navigation.tsx la relie au hash
 src/domain/    logique pure testée : ids, etat, index (index en mémoire mis en cache par Etat), seed (grandes questions
                de départ), classement, questions (grandes questions), reponses (versions), historique (question et
-               réponse, reconstruit), actions, sauvegarde ; à venir : arbre, filVert, contradictions, science,
-               approfondir/, recherche
+               réponse, reconstruit), actions, sauvegarde, recherche (MiniSearch) ; à venir : arbre, filVert,
+               contradictions, science, approfondir/
 src/features/  un dossier par écran
-src/ui/        composants partagés (IndicateurScience, Selecteur*, feuilles, alertes…), plateforme.ts (iOS, installée, tactile)
+src/ui/        composants partagés (Selecteur : SelecteurReponse/SelecteurQuestion, ChampRecherche, Surligne, Resultats,
+               feuilles, alertes…), plateforme.ts (iOS, installée, tactile), session.ts (textes en sessionStorage)
 src/styles/    tokens.css, base.css
 tests/e2e/     Playwright
 maquette/      référence validée (ne pas modifier, non déployée)
@@ -93,6 +94,8 @@ maquette/      référence validée (ne pas modifier, non déployée)
 - Classement (étape 5) : « Réordonner » → `enregistrerClassement` (brouillon normalisé, rien d'écrit si inchangé), « Rétablir » → `retablirReponse` ; toujours un **nouveau** `ClassementVersion` daté `modifieApres(précédent.creeLe, maintenant)`, jamais de modification. Classement courant = le plus récent par (`creeLe`, puis id) : après fusion de deux classements concurrents, tous les appareils retiennent le même. Brouillon de la feuille : `features/classement/brouillon.ts` (pur).
 - Historique (`domain/historique.ts`) : reconstruit à chaque affichage depuis les tables en ajout seul ; chaque classement est comparé au classement effectif juste avant (classement précédent + réponses existant à cette date, textes de l'époque). Toute nouvelle sorte d'événement (sous-questions, contradictions, science) s'ajoute ici, pas dans une table « journal ».
 - Routes de données : `cheminQuestion(id)` / `cheminReponse(id)` / `cheminHistorique(questionId)` (`ui/libelleEcran.ts`, ids encodés) ; le libellé du bouton retour vient de `libelleEcran` (texte de la question ou de la réponse).
+- Recherche (`domain/recherche.ts`) : un seul index MiniSearch partagé (`indexRecherche(etat)`), **incrémental** (compare chaque document à sa dernière version indexée). Normalisation `normaliser` (minuscules, sans accents, œ → oe), préfixe, fautes tolérées selon la longueur (0 jusqu'à 3 lettres, 1 jusqu'à 6, puis 2) + variantes à lettres voisines inversées. Un nouveau type cherchable = un extracteur dans `EXTRACTEURS` (astuces : étape 12, groupe déjà prévu dans `ORDRE_GROUPES`). Surlignage par `segmenter` → `<Surligne>` (jamais d'`innerHTML`). Les sélecteurs (`ui/Selecteur.tsx`) utilisent le même index.
+- Fermer une feuille après une écriture qui change ce qu'il y a derrière : `await ecrire(e); await attendreEtat(e); onFermer()` (`useAttendreEtat`, `ui/Donnees.tsx`) — sinon l'ancien état s'affiche un instant (l'état est relu après la transaction).
 - Graphe : tout parcours de questions tient un ensemble « déjà vu » (les boucles sont interdites à la création mais possibles après fusion).
 - L'IA ne modifie jamais le classement ; tout texte collé/importé est du texte brut (pas de `dangerouslySetInnerHTML`).
 - Le vert est réservé au fil vert ; l'indicateur science n'utilise jamais le vert ni la couleur seule.

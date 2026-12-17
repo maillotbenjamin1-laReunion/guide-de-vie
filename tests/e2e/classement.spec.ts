@@ -180,7 +180,8 @@ test.describe('Réordonner (CA-20)', () => {
     expect(await lignesFeuille(page)).toEqual(['Bravo', 'Alpha', '?', 'Charlie'])
     await terminer(page)
     await expect(toast(page, 'Classement enregistré')).toBeVisible()
-    await expect.poll(() => lignesReponses(page)).toEqual(['Bravo', 'Alpha', '?', 'Charlie'])
+    // Strict, sans attente : la feuille ne se ferme qu'une fois le nouvel ordre affiché (useAttendreEtat).
+    expect(await lignesReponses(page)).toEqual(['Bravo', 'Alpha', '?', 'Charlie'])
     // L'ancien classement est intact, le nouveau est une nouvelle ligne datée.
     const apres = await classements(page)
     expect(apres).toHaveLength(2)
@@ -205,7 +206,7 @@ test.describe('Réordonner (CA-20)', () => {
     await monter(page, 'Charlie').click()
     await monter(page, 'Charlie').click()
     await terminer(page)
-    await expect.poll(() => lignesReponses(page)).toEqual(['Charlie', 'Alpha', '?', 'Bravo'])
+    expect(await lignesReponses(page)).toEqual(['Charlie', 'Alpha', '?', 'Bravo'])
     await expect(page.locator('ol.liste-rep > li.est-n1')).toHaveCount(1)
     await expect(page.locator('ol.liste-rep > li.est-n1')).toContainText('Charlie')
     await expect(page.locator('ol.liste-rep > li.est-n1 .rep-texte-btn .sr')).toHaveText(/Réponse n°1, dans ton fil vert/)
@@ -313,7 +314,7 @@ test.describe('Réordonner (CA-20)', () => {
     expect(cs).toHaveLength(4)
     expect(new Set(cs.map((c) => c.id)).size).toBe(4)
     for (let i = 1; i < cs.length; i++) expect(cs[i].creeLe > cs[i - 1].creeLe).toBe(true)
-    await expect.poll(() => lignesReponses(page)).toEqual(['Charlie', 'Alpha', '?', 'Bravo'])
+    expect(await lignesReponses(page)).toEqual(['Charlie', 'Alpha', '?', 'Bravo'])
   })
 
   test('le texte d\'une réponse piégée (HTML) est affiché tel quel dans la feuille et l\'historique', async ({ page }) => {
@@ -797,9 +798,9 @@ test.describe('Historique d\'une réponse (CA-23, CA-24 partie historique)', () 
     await d.getByRole('textbox', { name: 'Réponse', exact: true }).fill('Bravo corrigé')
     await d.getByRole('button', { name: 'Enregistrer' }).click()
     await expect(page.getByText('Bravo corrigé').first()).toBeVisible()
-    const t = await histoRep(page).allInnerTexts()
-    expect(t.some((x) => x.includes('modifiée'))).toBe(true)
-    expect(t.some((x) => x.includes('ajoutée'))).toBe(true)
+    // L'historique est relu après l'écriture : on attend ses deux entrées au lieu de les lire d'un coup.
+    await expect(histoRep(page).filter({ hasText: 'modifiée' })).toHaveCount(1)
+    await expect(histoRep(page).filter({ hasText: 'ajoutée' })).toHaveCount(1)
     await expect(page.locator('details summary').first()).toContainText('Bravo')
   })
 })

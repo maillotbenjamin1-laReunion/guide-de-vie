@@ -2,6 +2,7 @@
  * Questions et grandes questions (rangées sous `'racine'` : l'Accueil est la racine). Pur.
  */
 import { RACINE, type Question, type Rattachement } from '../db/types'
+import { n1 } from './classement'
 import type { Etat } from './etat'
 import { indexDe } from './index'
 
@@ -46,6 +47,21 @@ export function estGrandeQuestion(etat: Etat, questionId: string): boolean {
  * est dans le fil vert. Le calcul complet (parcours des n°1, SPEC §4) arrive avec `filVert.ts` (étape 8).
  */
 export const questionDansFilVert = (etat: Etat, questionId: string): boolean => estGrandeQuestion(etat, questionId)
+
+const cacheFilVert = new WeakMap<Etat, ReadonlySet<string>>()
+
+/**
+ * Réponses du fil vert (n°1 des questions du fil vert), calculées une fois par état.
+ * Même limite que `questionDansFilVert` : remplacé par le parcours complet de `filVert.ts` (étape 8).
+ */
+export function reponsesFilVert(etat: Etat): ReadonlySet<string> {
+  let s = cacheFilVert.get(etat)
+  if (!s) {
+    s = new Set(grandesQuestions(etat).flatMap((g) => n1(etat, g.question.id) ?? []))
+    cacheFilVert.set(etat, s)
+  }
+  return s
+}
 
 /** Prochain `ordre` en bas des grandes questions. */
 export function ordreSuivantRacine(etat: Etat): number {

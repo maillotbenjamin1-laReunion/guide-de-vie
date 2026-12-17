@@ -1,6 +1,7 @@
 import { Route, Switch } from 'wouter'
 import { Accueil } from './features/accueil/Accueil'
 import { Bientot, Introuvable } from './features/bientot/Bientot'
+import { Chercher } from './features/chercher/Chercher'
 import { Idees } from './features/idees/Idees'
 import { Historique } from './features/question/Historique'
 import { Question } from './features/question/Question'
@@ -31,13 +32,7 @@ export function Routes() {
           texte="Tes astuces (situation, astuce, pourquoi ça marche), accrochées à tes réponses."
         />
       </Route>
-      <Route path="/chercher">
-        <Bientot
-          key="chercher"
-          titre="Chercher"
-          texte="La recherche dans tes questions, réponses, astuces et idées, même avec des fautes de frappe."
-        />
-      </Route>
+      <Route path="/chercher" component={Chercher} />
       <Route path="/sauvegarde" component={Sauvegarde} />
       <Route>
         <Introuvable />

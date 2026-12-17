@@ -1,8 +1,13 @@
+import { flushSync } from 'react-dom'
 import { ONGLETS } from '../navigation'
 import { Icone } from './Icone'
 import { useNavigation } from './Navigation'
 
-/** Barre d'onglets du bas (Design D4) : l'onglet actif revient à sa racine. */
+/**
+ * Barre d'onglets du bas (Design D4) : l'onglet actif revient à sa racine.
+ * Chercher : l'écran est affiché et le champ reçoit le focus **pendant** le toucher (`flushSync`), sinon iOS
+ * n'ouvre pas le clavier (un focus donné hors d'un geste de l'utilisateur n'ouvre pas le clavier).
+ */
 export function Onglets() {
   const nav = useNavigation()
   return (
@@ -14,7 +19,11 @@ export function Onglets() {
           className="onglet"
           data-o={o.id}
           aria-current={nav.onglet === o.id ? 'page' : undefined}
-          onClick={() => nav.allerOnglet(o.id)}
+          onClick={() => {
+            if (o.id !== 'chercher') return nav.allerOnglet(o.id)
+            flushSync(() => nav.allerOnglet(o.id))
+            document.getElementById('recherche')?.focus({ preventScroll: true })
+          }}
         >
           <Icone nom={o.id} />
           <span>{o.libelle}</span>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Idee, ReponseVersion } from '../db/types'
-import { appliquer, construireEtat, ErreurAjoutSeul, etatVide, TABLES } from './etat'
+import { appliquer, construireEtat, ecrituresVisibles, ErreurAjoutSeul, etatVide, TABLES } from './etat'
 
 const idee = (id: string, texte = 'x'): Idee => ({ id, texte, creeLe: '2026-01-01T00:00:00Z', modifieLe: '2026-01-01T00:00:00Z' })
 const version = (id: string): ReponseVersion => ({ id, reponseId: 'r1', texte: 't', pourquoi: '', creeLe: '2026-01-01T00:00:00Z' })
@@ -55,5 +55,20 @@ describe('appliquer', () => {
   it('ne fait rien sans écriture', () => {
     const e = etatVide()
     expect(appliquer([], e)).toEqual(e)
+  })
+})
+
+describe('ecrituresVisibles', () => {
+  it('vrai quand chaque fiche écrite est dans l’état (ajout seul : présente ; ailleurs : même modifieLe)', () => {
+    const modifiee = { ...idee('a', 'neuf'), modifieLe: '2026-01-02T00:00:00Z' }
+    const ecritures = [
+      { table: 'idees' as const, fiche: modifiee },
+      { table: 'reponseVersions' as const, fiche: version('v1') },
+    ]
+    const avant = construireEtat({ idees: [idee('a')] })
+    expect(ecrituresVisibles(avant, ecritures)).toBe(false) // ancienne version de l'idée, version absente
+    expect(ecrituresVisibles(construireEtat({ idees: [modifiee] }), ecritures)).toBe(false) // version absente
+    expect(ecrituresVisibles(appliquer(ecritures, avant), ecritures)).toBe(true)
+    expect(ecrituresVisibles(avant, [])).toBe(true)
   })
 })

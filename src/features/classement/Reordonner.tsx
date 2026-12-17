@@ -6,7 +6,7 @@ import { classementEffectif } from '../../domain/classement'
 import { questionDansFilVert } from '../../domain/questions'
 import { texteReponse } from '../../domain/reponses'
 import { ChampTexte } from '../../ui/ChampTexte'
-import { useDonnees } from '../../ui/Donnees'
+import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
 import { couper, surUneLigne } from '../../ui/texte'
@@ -34,6 +34,7 @@ const JSNP_TEXTE = 'Je ne sais pas encore'
 export function Reordonner({ questionId, onFermer }: { questionId: string; onFermer: () => void }) {
   const etat = useDonnees()
   const toast = useToast()
+  const attendreEtat = useAttendreEtat()
   const id = useId()
   const [initial] = useState(() => classementEffectif(etat, questionId))
   const [b, setB] = useState<Brouillon>(() => brouillonDepuis(initial))
@@ -90,7 +91,10 @@ export function Reordonner({ questionId, onFermer }: { questionId: string; onFer
     if (enCours.current) return
     enCours.current = true
     try {
-      await ecrire(enregistrerClassement(etat, questionId, classementFinal(b, initial), r))
+      const ecritures = enregistrerClassement(etat, questionId, classementFinal(b, initial), r)
+      await ecrire(ecritures)
+      // La feuille ne se ferme qu'une fois le nouvel ordre affiché (sinon l'ancien apparaît un instant).
+      await attendreEtat(ecritures)
       onFermer()
       toast('Classement enregistré')
     } catch (e) {

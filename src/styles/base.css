@@ -190,7 +190,7 @@ details summary { min-height: 44px; display: flex; align-items: center; color: v
 
 /* Recherche */
 .champ-recherche { flex: 1; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px 0 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--bord-champ); }
-.champ-recherche input { flex: 1; min-width: 0; border: 0; background: none; font-size: max(16px, 1rem); padding: 10px 0; outline: none; }
+.champ-recherche input { flex: 1; min-width: 0; border: 0; background: none; font-size: max(16px, 1rem); min-height: 44px; padding: 10px 0; outline: none; }
 input[type=search] { -webkit-appearance: none; appearance: none; }
 input[type=search]::-webkit-search-cancel-button { display: none; }
 .champ-recherche:focus-within { outline: 3px solid var(--accent); }
@@ -274,6 +274,13 @@ select.champ { min-height: 48px; }
 @keyframes monte { from { transform: translateY(30px); opacity: .6 } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
+/* Recherche (étape 6) */
+.entete-recherche { padding-left: max(12px, env(safe-area-inset-left)); }
+.groupe-resultats { margin-top: 6px; }
+.rien-trouve-btn { margin-top: 10px; }
+.selecteur-vide { padding: 12px 0; }
+.feuille .champ-recherche { flex: none; }
+
 /* Grand écran (D10) : colonne centrée de 680 px, feuilles en fenêtres centrées */
 @media (min-width: 720px) {
   .entete, .defile, .pied, .onglets {
@@ -289,3 +296,4 @@ select.champ { min-height: 48px; }
 @media (forced-colors: active) {
   .btn, .champ, .saisie textarea { border: 1px solid CanvasText; }
 }
+

@@ -266,8 +266,14 @@ test.describe('Onglets et piles de navigation', () => {
       ['Chercher', 'Chercher'],
     ]) {
       await nav.getByRole('button', { name: nom }).click()
-      await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible()
-      await expect(page.getByText('Bientôt.')).toBeVisible()
+      if (nom === 'Chercher') {
+        // Étape 6 : le titre est masqué (lu par VoiceOver), le champ de recherche a le focus.
+        await expect(page.getByRole('heading', { level: 1, name: titre })).toBeAttached()
+        await expect(page.getByRole('searchbox', { name: 'Chercher' })).toBeFocused()
+      } else {
+        await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible()
+        await expect(page.getByText('Bientôt.')).toBeVisible()
+      }
       await expect(nav.getByRole('button', { name: nom })).toHaveAttribute('aria-current', 'page')
       await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
     }
