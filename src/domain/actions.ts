@@ -2,8 +2,8 @@
  * Actions utilisateur : `(Etat, paramètres) → Ecritures`, pures.
  * Les composants appellent ces fonctions puis `ecrire()` (db/ecrire.ts).
  */
-import { RACINE, type ClassementVersion, type Idee, type Question, type Reponse, type Via } from '../db/types'
-import { classementEffectif, dernierClassement } from './classement'
+import { JSNP, RACINE, type ClassementVersion, type Idee, type Question, type Reponse, type Via } from '../db/types'
+import { classementEffectif, dernierClassement, reponsesActives, type Classement } from './classement'
 import type { Ecritures, Etat } from './etat'
 import { idRattachement, nouvelId } from './ids'
 import { grandesQuestions, ordreSuivantRacine } from './questions'
@@ -254,6 +254,77 @@ export function modifierReponse(
       },
     },
   ]
+}
+
+/* ---------- Classement (CA-20 à CA-22) ---------- */
+
+const memesListes = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i])
+
+/** Nouveau classement daté, strictement après le précédent (il devient le courant même si l'horloge a reculé). */
+function versionClassement(etat: Etat, questionId: string, c: Classement, raison: string, ctx: Contexte): Ecritures {
+  const fiche: ClassementVersion = {
+    id: ctx.nouvelId(),
+    questionId,
+    ordre: c.ordre,
+    ecartees: c.ecartees,
+    ...(raison ? { raison } : {}),
+    creeLe: modifieApres(dernierClassement(etat, questionId)?.creeLe ?? '', ctx.maintenant()),
+  }
+  return [{ table: 'classementVersions', fiche }]
+}
+
+/**
+ * « Réordonner » → « Terminé » → « Pourquoi ? » (CA-20 à CA-22) : un nouveau `ClassementVersion` (ajout seul ;
+ * l'ancien reste dans l'historique avec sa date). `brouillon` = l'ordre voulu (« ? » compris) et les écartées
+ * (anciennes et nouvelles). Il est normalisé : ids inconnus ou en double ignorés, « ? » ajouté s'il manque ;
+ * une réponse arrivée pendant que la feuille était ouverte (autre onglet, import) garde sa place actuelle.
+ * Rien n'est écrit si le classement ne change pas.
+ */
+export function enregistrerClassement(
+  etat: Etat,
+  questionId: string,
+  brouillon: Classement,
+  raison = '',
+  ctx: Contexte = contexteParDefaut,
+): Ecritures {
+  questionOuErreur(etat, questionId)
+  const actuel = classementEffectif(etat, questionId)
+  const ids = new Set(reponsesActives(etat, questionId).map((r) => r.id))
+  const vus = new Set<string>()
+  const ordre: string[] = []
+  for (const x of brouillon.ordre) {
+    if (vus.has(x) || (x !== JSNP && !ids.has(x))) continue
+    vus.add(x)
+    ordre.push(x)
+  }
+  const ecartees: string[] = []
+  for (const x of brouillon.ecartees) {
+    if (vus.has(x) || !ids.has(x)) continue
+    vus.add(x)
+    ecartees.push(x)
+  }
+  if (!vus.has(JSNP)) {
+    vus.add(JSNP)
+    ordre.push(JSNP)
+  }
+  for (const x of actuel.ordre) if (!vus.has(x)) ordre.push(x)
+  for (const x of actuel.ecartees) if (!vus.has(x)) ecartees.push(x)
+  if (memesListes(ordre, actuel.ordre) && memesListes(ecartees, actuel.ecartees)) return []
+  return versionClassement(etat, questionId, { ordre, ecartees }, nettoyerTexte(raison), ctx)
+}
+
+/** « Rétablir » une réponse écartée : elle revient en dernier du classement (CA-22), par un nouveau classement daté. */
+export function retablirReponse(etat: Etat, reponseId: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  const r = reponseOuErreur(etat, reponseId)
+  const actuel = classementEffectif(etat, r.questionId)
+  if (!actuel.ecartees.includes(reponseId)) throw new ErreurAction("Cette réponse n'est plus écartée.")
+  return versionClassement(
+    etat,
+    r.questionId,
+    { ordre: [...actuel.ordre, reponseId], ecartees: actuel.ecartees.filter((x) => x !== reponseId) },
+    '',
+    ctx,
+  )
 }
 
 /* ---------- Ranger une idée (CA-3) ---------- */

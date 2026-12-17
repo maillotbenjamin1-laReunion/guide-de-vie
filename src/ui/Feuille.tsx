@@ -28,13 +28,25 @@ interface Props {
   /** Fenêtre centrée (`alertdialog`) pour les décisions. */
   centre?: boolean
   grande?: boolean
+  /** En-tête avec actions de part et d'autre du titre (Réordonner : « Annuler » · titre · « Terminé »). */
+  gauche?: ReactNode
+  droite?: ReactNode
 }
 
 /**
  * Feuille du bas (Design D4) : `role="dialog"`, arrière-plan `inert`, focus sur
  * `[data-focus]` sinon le titre ; à la fermeture, retour du focus à l'élément d'origine.
  */
-export function Feuille({ titre, onFermer, children, bloquante = false, centre = false, grande = false }: Props) {
+export function Feuille({
+  titre,
+  onFermer,
+  children,
+  bloquante = false,
+  centre = false,
+  grande = false,
+  gauche,
+  droite,
+}: Props) {
   const idTitre = useId()
   const ref = useRef<HTMLDivElement>(null)
   const zone = useZoneVisible()
@@ -81,9 +93,19 @@ export function Feuille({ titre, onFermer, children, bloquante = false, centre =
         aria-modal="true"
         aria-labelledby={idTitre}
       >
-        <h2 id={idTitre} tabIndex={-1}>
-          {titre}
-        </h2>
+        {gauche || droite ? (
+          <div className="feuille-entete">
+            {gauche}
+            <h2 id={idTitre} tabIndex={-1}>
+              {titre}
+            </h2>
+            {droite}
+          </div>
+        ) : (
+          <h2 id={idTitre} tabIndex={-1}>
+            {titre}
+          </h2>
+        )}
         {children}
       </div>
     </div>

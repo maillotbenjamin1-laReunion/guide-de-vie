@@ -33,6 +33,17 @@ describe('case « C’est ma réponse n°1 » (CA-19, D7)', () => {
     expect(aideCaseN1(avec(), 'seed-vie', true)).toBe('Elle passera devant « Je ne sais pas encore ».')
   })
 
+  it('seulement des réponses écartées : case décochée, l’aide dit qu’elle arrive après « Je ne sais pas encore »', () => {
+    const e = construireEtat({
+      ...fichesSeed(),
+      reponses: [{ id: 'a', questionId: 'seed-vie', creeLe: J(1), modifieLe: J(1) }],
+      classementVersions: [{ id: 'c', questionId: 'seed-vie', ordre: [JSNP], ecartees: ['a'], creeLe: J(3) }],
+    })
+    expect(caseN1ParDefaut(e, 'seed-vie')).toBe(false)
+    expect(aideCaseN1(e, 'seed-vie', false)).toBe('Elle arrivera après « Je ne sais pas encore ». Tu pourras la classer avec Réordonner.')
+    expect(aideCaseN1(e, 'seed-vie', true)).toBe('Elle passera devant « Je ne sais pas encore ».')
+  })
+
   it('messages de confirmation', () => {
     const e = construireEtat(fichesSeed())
     expect(messageAjout(e, 'seed-vie', true)).toBe('Ajoutée en n°1 : elle entre dans ton fil vert')

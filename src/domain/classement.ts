@@ -28,9 +28,12 @@ export function dernierClassement(etat: Etat, questionId: string): ClassementVer
   return l?.[l.length - 1]
 }
 
-export function classementEffectif(etat: Etat, questionId: string): Classement {
-  const v = dernierClassement(etat, questionId)
-  const actives = reponsesActives(etat, questionId)
+/**
+ * Normalise un classement stocké d'après les réponses existantes (SPEC §4) : ids inconnus et doublons retirés,
+ * `'?'` ajouté à la fin s'il manque, réponses absentes du classement ajoutées en dernier par date de création.
+ * `actives` doit être trié par date de création (`reponsesActives`).
+ */
+export function normaliser(v: Pick<ClassementVersion, 'ordre' | 'ecartees'> | undefined, actives: readonly Reponse[]): Classement {
   const ids = new Set(actives.map((r) => r.id))
   const vus = new Set<string>()
   const ordre: string[] = []
@@ -49,6 +52,18 @@ export function classementEffectif(etat: Etat, questionId: string): Classement {
   for (const r of actives) if (!vus.has(r.id)) ordre.push(r.id)
   return { ordre, ecartees }
 }
+
+/**
+ * Classement courant : le plus récent des classements enregistrés (date, puis id : après une fusion de deux
+ * classements concurrents, tous les appareils retiennent le même), normalisé.
+ */
+export function classementEffectif(etat: Etat, questionId: string): Classement {
+  return normaliser(dernierClassement(etat, questionId), reponsesActives(etat, questionId))
+}
+
+/** Liste des classements enregistrés d'une question, du plus ancien au plus récent. */
+export const classementsDe = (etat: Etat, questionId: string): readonly ClassementVersion[] =>
+  indexDe(etat).classementsParQuestion.get(questionId) ?? []
 
 /** Réponse n°1 (id), ou `null` si « Je ne sais pas encore » est en tête. */
 export function n1(etat: Etat, questionId: string): string | null {

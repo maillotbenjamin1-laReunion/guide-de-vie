@@ -72,8 +72,9 @@ src/features/maj/  service worker et bandeau « Mettre à jour »
 scripts/       icones.mjs (génération des PNG)
 src/navigation.ts  piles d'écrans par onglet (pur, testé) ; ui/Navigation.tsx la relie au hash
 src/domain/    logique pure testée : ids, etat, index (index en mémoire mis en cache par Etat), seed (grandes questions
-               de départ), classement, questions (grandes questions), reponses (versions), actions, sauvegarde ;
-               à venir : arbre, filVert, contradictions, historique, science, approfondir/, recherche
+               de départ), classement, questions (grandes questions), reponses (versions), historique (question et
+               réponse, reconstruit), actions, sauvegarde ; à venir : arbre, filVert, contradictions, science,
+               approfondir/, recherche
 src/features/  un dossier par écran
 src/ui/        composants partagés (IndicateurScience, Selecteur*, feuilles, alertes…), plateforme.ts (iOS, installée, tactile)
 src/styles/    tokens.css, base.css
@@ -89,7 +90,9 @@ maquette/      référence validée (ne pas modifier, non déployée)
 - Ids : `nouvelId()` (jamais `crypto.randomUUID` directement) ; **ids déterministes** pour `Rattachement` (`parent>question`), `Contradiction` (`a~b` triés), `Soutien` (`astuce>reponse`) et les grandes questions de départ (`seed-…`).
 - **Seed** (`domain/seed.ts`) : ids, textes, ordre **et dates fixes** (`DATE_SEED`) identiques sur tous les appareils → la fusion de deux appareils neufs n'écrit rien (CA-8) et une modification (renommage, déplacement, suppression) gagne toujours contre la version de départ d'un autre appareil. **Ne jamais modifier** ces fiches après la mise en ligne. Le seed ne compte pas comme modification à sauvegarder.
 - Réponses : ajouter une réponse n'écrit pas de classement (elle arrive en dernier) ; avec « C'est ma réponse n°1 », réponse, version et `ClassementVersion` portent la **même date** : c'est ainsi que l'historique reconnaît « réponse ajoutée en n°1 » (une seule entrée, `ajouteeEnN1` dans `domain/reponses.ts`). Versions et classements prennent `modifieApres(précédent.creeLe, maintenant)` pour rester les plus récents.
-- Routes de données : `cheminQuestion(id)` / `cheminReponse(id)` (`ui/libelleEcran.ts`, ids encodés) ; le libellé du bouton retour vient de `libelleEcran` (texte de la question ou de la réponse).
+- Classement (étape 5) : « Réordonner » → `enregistrerClassement` (brouillon normalisé, rien d'écrit si inchangé), « Rétablir » → `retablirReponse` ; toujours un **nouveau** `ClassementVersion` daté `modifieApres(précédent.creeLe, maintenant)`, jamais de modification. Classement courant = le plus récent par (`creeLe`, puis id) : après fusion de deux classements concurrents, tous les appareils retiennent le même. Brouillon de la feuille : `features/classement/brouillon.ts` (pur).
+- Historique (`domain/historique.ts`) : reconstruit à chaque affichage depuis les tables en ajout seul ; chaque classement est comparé au classement effectif juste avant (classement précédent + réponses existant à cette date, textes de l'époque). Toute nouvelle sorte d'événement (sous-questions, contradictions, science) s'ajoute ici, pas dans une table « journal ».
+- Routes de données : `cheminQuestion(id)` / `cheminReponse(id)` / `cheminHistorique(questionId)` (`ui/libelleEcran.ts`, ids encodés) ; le libellé du bouton retour vient de `libelleEcran` (texte de la question ou de la réponse).
 - Graphe : tout parcours de questions tient un ensemble « déjà vu » (les boucles sont interdites à la création mais possibles après fusion).
 - L'IA ne modifie jamais le classement ; tout texte collé/importé est du texte brut (pas de `dangerouslySetInnerHTML`).
 - Le vert est réservé au fil vert ; l'indicateur science n'utilise jamais le vert ni la couleur seule.

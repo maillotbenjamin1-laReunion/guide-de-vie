@@ -1394,6 +1394,9 @@ test.describe('Mobile et accessibilité (CA-54)', () => {
       await ouvrirQuestion(page, 'Comment bien vivre ?')
       await ajouterReponse(page, 'Réponse verte', { pourquoi: 'Parce que' })
       await ajouterReponse(page, 'Réponse grise')
+      // Déterministe : la feuille est fermée, mais la 2e réponse doit être affichée avant de mesurer.
+      await expect(page.locator('.rep:not(.est-n1) .rep-texte-btn')).toContainText('Réponse grise')
+      await expect(page.locator('.rep.est-n1 .rep-texte-btn')).toContainText('Réponse verte')
       const sur_question = await contrastes(page, ['.titre-page', '.rep.est-n1 .rep-texte-btn', '.rep:not(.est-n1) .rep-texte-btn', '.rep-texte.jsnp', '.petit.doux', '.ariane li', '.btn-texte', '.rang-n1'])
       for (const c of sur_question) expect(c.ratio, `${mode} question ${c.s}`).toBeGreaterThanOrEqual(4.5)
       await page.locator('.rep-texte-btn').first().click()

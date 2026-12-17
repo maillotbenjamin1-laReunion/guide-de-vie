@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { estEcartee, rang as rangDe } from '../../domain/classement'
 import { fmtJourAnnee } from '../../domain/dates'
 import { questionActive, questionDansFilVert } from '../../domain/questions'
-import { historiqueVersions, versionCourante, type EntreeVersion } from '../../domain/reponses'
+import { historiqueReponse, libelleRang, type EntreeReponse } from '../../domain/historique'
+import { versionCourante } from '../../domain/reponses'
 import { useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
 import { cheminQuestion } from '../../ui/libelleEcran'
@@ -10,12 +11,23 @@ import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne } from '../../ui/texte'
 import { Introuvable } from '../bientot/Bientot'
+import { VIA } from '../question/libellesHistorique'
 import { etiquetteRang } from './etiquette'
 import { ModifierReponse } from './ModifierReponse'
 
-const VIA: Record<string, string> = { idee: 'depuis une idée', approfondir: 'via Approfondir' }
+const raisonDe = (e: { raison?: string }) => e.raison && <p className="citation texte-libre">« {e.raison} »</p>
 
-function Entree({ e }: { e: EntreeVersion }) {
+function Entree({ e }: { e: EntreeReponse }) {
+  if (e.type === 'rang' || e.type === 'ecartee' || e.type === 'retablie')
+    return (
+      <li>
+        <p className="petit">
+          <strong>{fmtJourAnnee(e.date)}</strong> ·{' '}
+          {e.type === 'rang' ? libelleRang(e.avant, e.apres) : e.type === 'ecartee' ? 'écartée' : 'rétablie en dernier du classement'}
+        </p>
+        {raisonDe(e)}
+      </li>
+    )
   const via = e.via && VIA[e.via]
   if (e.type === 'ajoutee')
     return (
@@ -47,15 +59,15 @@ function Entree({ e }: { e: EntreeVersion }) {
           <p className="citation texte-libre">{e.ancienPourquoi ? `« ${e.ancienPourquoi} »` : 'Pas encore écrit.'}</p>
         </details>
       )}
-      {e.raison && <p className="citation texte-libre">« {e.raison} »</p>}
+      {raisonDe(e)}
     </li>
   )
 }
 
 /**
- * Vue d'une réponse (CA-23, partie étape 4) : rang, texte, « Pourquoi j'y crois », Modifier (CA-24)
- * et les versions précédentes, intactes. Science (étape 10), contradictions (9), astuces (12),
- * sous-questions (7) et historique complet de la question (5) arrivent avec leurs étapes.
+ * Vue d'une réponse (CA-23, parties étapes 4 et 5) : rang, texte, « Pourquoi j'y crois », Modifier (CA-24)
+ * et son historique (versions précédentes intactes, changements de rang, écartée, rétablie).
+ * Science (étape 10), contradictions (9), astuces (12) et sous-questions (7) arrivent avec leurs étapes.
  */
 export function Reponse({ id }: { id: string }) {
   const etat = useDonnees()
@@ -68,7 +80,7 @@ export function Reponse({ id }: { id: string }) {
 
   const rang = rangDe(etat, id)
   const filVert = rang === 1 && questionDansFilVert(etat, q.id)
-  const histo = historiqueVersions(etat, id)
+  const histo = historiqueReponse(etat, id)
 
   return (
     <Ecran titre={v.texte} titreEnPage>

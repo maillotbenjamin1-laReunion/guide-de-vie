@@ -14,10 +14,24 @@ interface Props {
   /** Reçoit le focus à l'ouverture de la feuille. */
   focus?: boolean
   champRef?: Ref<HTMLTextAreaElement>
+  /** Exemple affiché dans le champ vide (jamais à la place du libellé). */
+  exemple?: string
 }
 
 /** Champ de formulaire (Design D4 « Formulaire ») : libellé visible, aide, erreur à l'envoi. */
-export function ChampTexte({ id, label, valeur, onChange, requis = false, lignes = 3, erreur, aide, focus, champRef }: Props) {
+export function ChampTexte({
+  id,
+  label,
+  valeur,
+  onChange,
+  requis = false,
+  lignes = 3,
+  erreur,
+  aide,
+  focus,
+  champRef,
+  exemple,
+}: Props) {
   const decrit = [aide && `${id}-aide`, erreur && `${id}-erreur`].filter(Boolean).join(' ') || undefined
   return (
     <div>
@@ -31,6 +45,7 @@ export function ChampTexte({ id, label, valeur, onChange, requis = false, lignes
         className="champ"
         rows={lignes}
         lang="fr"
+        placeholder={exemple}
         data-focus={focus || undefined}
         value={valeur}
         aria-invalid={!!erreur}
