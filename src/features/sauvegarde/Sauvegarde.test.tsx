@@ -197,8 +197,9 @@ describe('écran Sauvegarde', () => {
     ['plus récent', exportDe([], { schemaVersion: 2 }), 'version plus récente'],
   ])('fichier %s : message clair, « Rien n’a été modifié », base intacte', async (_nom, contenu, message) => {
     await db.idees.put(idee('locale', 'Notée ici'))
-    const avant = await chargerDonnees()
     const u = await ouvrirSauvegarde()
+    // Lu après le démarrage : le seed des grandes questions (étape 4) a lieu à l'ouverture de l'appli.
+    const avant = await chargerDonnees()
     await u.click(screen.getByRole('button', { name: 'Fusionner avec mes données' }))
     await u.upload(champFichier(), fichierJson(contenu))
     const alerte = await screen.findByRole('alert')

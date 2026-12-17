@@ -2,7 +2,7 @@ import { Component, useCallback, useEffect, useState, type ReactNode } from 'rea
 import { Router } from 'wouter'
 import { useHashLocation } from 'wouter/use-hash-location'
 import { useEtat } from './db/etat'
-import { causeProbable, ouvrirBase } from './db/ouvrir'
+import { causeProbable, ouvrirEtPreparer } from './db/ouvrir'
 import { demanderStockagePersistant } from './db/stockage'
 import { ErreurDonnees } from './features/demarrage/ErreurDonnees'
 import { Routes } from './routes'
@@ -42,7 +42,7 @@ function Coquille() {
 
 type Ouverture = { statut: 'en-cours' } | { statut: 'ok' } | { statut: 'erreur'; cause: string }
 
-export function App({ ouvrir = ouvrirBase }: { ouvrir?: () => Promise<void> }) {
+export function App({ ouvrir = ouvrirEtPreparer }: { ouvrir?: () => Promise<void> }) {
   const [ouverture, setOuverture] = useState<Ouverture>({ statut: 'en-cours' })
 
   const lancer = useCallback(() => {

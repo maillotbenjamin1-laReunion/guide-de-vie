@@ -1,0 +1,79 @@
+/**
+ * Classement effectif d'une question (SPEC §4 « Classement effectif »). Pur.
+ * Le classement stocké (`ClassementVersion`, ajout seul) est normalisé : réponses supprimées retirées,
+ * réponses ajoutées depuis (ou venues d'un autre appareil) ajoutées à la fin, `'?'` toujours présent.
+ */
+import { JSNP, type ClassementVersion, type Reponse } from '../db/types'
+import type { Etat } from './etat'
+import { indexDe } from './index'
+
+export interface Classement {
+  /** Ids de réponses + `'?'` (« Je ne sais pas encore »), du plus au moins convaincant. */
+  ordre: string[]
+  /** Réponses écartées (hors classement, gardées pour l'historique). */
+  ecartees: string[]
+}
+
+/** Réponses non supprimées d'une question, par date de création. */
+export function reponsesActives(etat: Etat, questionId: string): Reponse[] {
+  const rs = indexDe(etat).reponsesParQuestion.get(questionId) ?? []
+  return rs
+    .filter((r) => !r.supprimeLe)
+    .sort((a, b) => Date.parse(a.creeLe) - Date.parse(b.creeLe) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+}
+
+/** Dernier classement enregistré (le plus récent), s'il y en a un. */
+export function dernierClassement(etat: Etat, questionId: string): ClassementVersion | undefined {
+  const l = indexDe(etat).classementsParQuestion.get(questionId)
+  return l?.[l.length - 1]
+}
+
+export function classementEffectif(etat: Etat, questionId: string): Classement {
+  const v = dernierClassement(etat, questionId)
+  const actives = reponsesActives(etat, questionId)
+  const ids = new Set(actives.map((r) => r.id))
+  const vus = new Set<string>()
+  const ordre: string[] = []
+  for (const x of v?.ordre ?? [JSNP]) {
+    if (vus.has(x) || (x !== JSNP && !ids.has(x))) continue
+    vus.add(x)
+    ordre.push(x)
+  }
+  const ecartees: string[] = []
+  for (const x of v?.ecartees ?? []) {
+    if (vus.has(x) || !ids.has(x)) continue
+    vus.add(x)
+    ecartees.push(x)
+  }
+  if (!vus.has(JSNP)) ordre.push(JSNP)
+  for (const r of actives) if (!vus.has(r.id)) ordre.push(r.id)
+  return { ordre, ecartees }
+}
+
+/** Réponse n°1 (id), ou `null` si « Je ne sais pas encore » est en tête. */
+export function n1(etat: Etat, questionId: string): string | null {
+  const premier = classementEffectif(etat, questionId).ordre[0]
+  return premier === JSNP ? null : premier
+}
+
+/** Rang d'une réponse (1 = la plus convaincante, « Je ne sais pas encore » ignoré), `null` si écartée ou inconnue. */
+export function rang(etat: Etat, reponseId: string): number | null {
+  const r = etat.reponses.get(reponseId)
+  if (!r || r.supprimeLe) return null
+  const i = classementEffectif(etat, r.questionId)
+    .ordre.filter((x) => x !== JSNP)
+    .indexOf(reponseId)
+  return i < 0 ? null : i + 1
+}
+
+export function estEcartee(etat: Etat, reponseId: string): boolean {
+  const r = etat.reponses.get(reponseId)
+  return !!r && !r.supprimeLe && classementEffectif(etat, r.questionId).ecartees.includes(reponseId)
+}
+
+/** Vrai si la question n'a encore aucune réponse, ni classée ni écartée (CA-19 : case n°1 cochée d'office). */
+export const sansReponse = (etat: Etat, questionId: string): boolean => reponsesActives(etat, questionId).length === 0
+
+/** Nombre de réponses classées (hors « Je ne sais pas encore » et hors écartées). */
+export const nombreClassees = (etat: Etat, questionId: string): number =>
+  classementEffectif(etat, questionId).ordre.filter((x) => x !== JSNP).length

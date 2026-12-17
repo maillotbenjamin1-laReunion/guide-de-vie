@@ -2,7 +2,10 @@ import { Route, Switch } from 'wouter'
 import { Accueil } from './features/accueil/Accueil'
 import { Bientot, Introuvable } from './features/bientot/Bientot'
 import { Idees } from './features/idees/Idees'
+import { Question } from './features/question/Question'
+import { Reponse } from './features/reponse/Reponse'
 import { Sauvegarde } from './features/sauvegarde/Sauvegarde'
+import { decoderId } from './ui/libelleEcran'
 
 /** Routes (hash). Les écrans des étapes suivantes affichent « Bientôt ». */
 export function Routes() {
@@ -10,6 +13,8 @@ export function Routes() {
     <Switch>
       <Route path="/" component={Accueil} />
       <Route path="/idees" component={Idees} />
+      <Route path="/q/:id">{(p) => <Question key={p.id} id={decoderId(p.id)} />}</Route>
+      <Route path="/r/:id">{(p) => <Reponse key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/filvert">
         <Bientot
           key="filvert"

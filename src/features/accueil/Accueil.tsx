@@ -7,6 +7,7 @@ import { Icone } from '../../ui/Icone'
 import { useNavigation } from '../../ui/Navigation'
 import { BandeauMiseAJour } from '../maj/BandeauMiseAJour'
 import { BandeauSafari, BandeauSauvegarde } from './Bandeaux'
+import { GrandesQuestions } from './GrandesQuestions'
 import { SaisieExpress } from './SaisieExpress'
 
 export function Accueil() {
@@ -44,6 +45,7 @@ export function Accueil() {
           <Icone nom="droite" />
         </button>
       </div>
+      <GrandesQuestions />
     </Ecran>
   )
 }

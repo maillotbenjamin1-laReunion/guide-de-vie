@@ -2,9 +2,9 @@ import type { ReactNode } from 'react'
 import { Icone } from './Icone'
 import { couper } from './texte'
 
-
 interface Props {
-  titre: string
+  /** Absent : le `h1#titre-ecran` est dans la page. */
+  titre?: string
   /** Libellé complet de l'écran précédent ; absent sur la racine d'un onglet. */
   retour?: { libelle: string; onRetour: () => void }
   droite?: ReactNode
@@ -21,9 +21,11 @@ export function Entete({ titre, retour, droite }: Props) {
         </button>
       )}
       <div className="entete-titre">
-        <h1 id="titre-ecran" tabIndex={-1}>
-          {titre}
-        </h1>
+        {titre !== undefined && (
+          <h1 id="titre-ecran" tabIndex={-1}>
+            {titre}
+          </h1>
+        )}
       </div>
       {droite}
     </header>

@@ -3,6 +3,7 @@
  * pour l'écran « Impossible d'ouvrir tes données sur cet appareil » (Design D5).
  */
 import { db, type BaseGuide } from './schema'
+import { seederSiBesoin } from './seed'
 
 export async function ouvrirBase(base: BaseGuide = db): Promise<void> {
   if (typeof indexedDB === 'undefined') {
@@ -11,6 +12,20 @@ export async function ouvrirBase(base: BaseGuide = db): Promise<void> {
     throw e
   }
   if (!base.isOpen()) await base.open()
+}
+
+/**
+ * Démarrage : ouvre la base (une erreur ici → écran « Impossible d'ouvrir tes données »), puis pose les
+ * grandes questions de départ si ce n'est pas déjà fait. Un échec du seed ne bloque pas l'accès aux
+ * données : il sera retenté au prochain lancement (`seedFait` n'est posé qu'en cas de succès).
+ */
+export async function ouvrirEtPreparer(base: BaseGuide = db): Promise<void> {
+  await ouvrirBase(base)
+  try {
+    await seederSiBesoin(base)
+  } catch {
+    // Rien : l'appli reste utilisable ; le seed sera retenté au prochain lancement.
+  }
 }
 
 /** Nom de l'erreur, en remontant les erreurs internes enveloppées par Dexie. */

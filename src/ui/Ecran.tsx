@@ -1,12 +1,18 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { nomEcran } from '../navigation'
+import { useDonnees } from './Donnees'
 import { Entete } from './Entete'
+import { libelleEcran } from './libelleEcran'
 import { useNavigation } from './Navigation'
 
 interface Props {
   titre: string
   droite?: ReactNode
   children: ReactNode
+  /**
+   * Le `h1#titre-ecran` est dans la page (vue question, vue réponse : titre long, comme la maquette) ;
+   * l'en-tête n'affiche alors que le retour et l'action.
+   */
+  titreEnPage?: boolean
 }
 
 /**
@@ -14,8 +20,9 @@ interface Props {
  * Au changement d'écran, le focus va sur le titre ; au retour (ou en revenant sur un onglet),
  * la position de défilement est restaurée (Design D5 « Focus »).
  */
-export function Ecran({ titre, droite, children }: Props) {
+export function Ecran({ titre, droite, children, titreEnPage = false }: Props) {
   const nav = useNavigation()
+  const etat = useDonnees()
   const defile = useRef<HTMLElement>(null)
   const cle = `${nav.onglet}:${nav.chemin}`
 
@@ -33,9 +40,9 @@ export function Ecran({ titre, droite, children }: Props) {
   return (
     <>
       <Entete
-        titre={titre}
+        titre={titreEnPage ? undefined : titre}
         droite={droite}
-        retour={nav.precedent !== undefined ? { libelle: nomEcran(nav.precedent), onRetour: nav.retour } : undefined}
+        retour={nav.precedent !== undefined ? { libelle: libelleEcran(nav.precedent, etat), onRetour: nav.retour } : undefined}
       />
       <main className="defile" ref={defile} onScroll={(e) => nav.positions.set(cle, e.currentTarget.scrollTop)}>
         {children}

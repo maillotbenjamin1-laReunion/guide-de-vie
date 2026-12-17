@@ -287,11 +287,14 @@ test.describe('Export (CA-6)', () => {
     await expect(page.getByRole('status').filter({ hasText: `Fichier téléchargé : ${f.nom}` })).toBeVisible()
   })
 
-  test('export sans aucune donnée : fichier valide, 10 tables vides', async ({ page }) => {
+  test('export d\'un appareil neuf : fichier valide, seulement les 14 grandes questions de départ', async ({ page }) => {
+    // Étape 4 : un appareil neuf contient les grandes questions de départ (seed), rien d'autre.
     await ouvrir(page, {}, '/#/sauvegarde')
     const f = await declencherTelechargement(page, boutonExporter(page))
     expect(f.json.app).toBe('guide-de-vie')
-    for (const t of TABLES) expect(f.json.donnees[t], t).toEqual([])
+    expect(f.json.donnees.questions).toHaveLength(14)
+    expect(f.json.donnees.rattachements).toHaveLength(14)
+    for (const t of TABLES.filter((t) => t !== 'questions' && t !== 'rattachements')) expect(f.json.donnees[t], t).toEqual([])
   })
 
   test("une idée supprimée (suppression logique) reste dans l'export avec supprimeLe", async ({ page }) => {
@@ -520,27 +523,22 @@ test.describe('Import en Fusionner (CA-7, CA-8)', () => {
     expect(d.classementVersions.find((c) => c.id === 'c1')!.ordre).toEqual(['r1', '?'])
   })
 
-  test('CA-8 : les grandes questions de départ (ids déterministes) de deux appareils ne sont pas en double', async ({ page }) => {
-    // NB : le seed (14 grandes questions) n'existe pas encore (étape 4) ; on vérifie la mécanique de fusion
-    // avec les ids déterministes `seed-…` et `racine>seed-…` tels que décrits par la SPEC.
+  test('CA-8 : les grandes questions de départ de deux appareils neufs ne sont pas en double', async ({ page, browser, baseURL }, testInfo) => {
+    // Étape 4 : le seed réel (ids `seed-…`, dates fixes). L'export de l'« ordinateur » neuf, fusionné
+    // dans le « téléphone » neuf, n'ajoute ni ne modifie rien.
+    const ordi = await browser.newContext({ ...testInfo.project.use, baseURL })
+    const pOrdi = await ordi.newPage()
+    await ouvrir(pOrdi, {}, '/#/sauvegarde')
+    const f = await declencherTelechargement(pOrdi, boutonExporter(pOrdi))
+    expect(f.json.donnees.questions).toHaveLength(14)
+    await ordi.close()
+
     await ouvrir(page, {}, '/#/sauvegarde')
-    const seed = (jour: number) => {
-      const t = new Date(Date.UTC(2026, 11, jour, 10))
-      return fichierExport({
-        questions: [fiche('seed-vie', { texte: "Qu'est-ce que la vie ?" }, t), fiche('seed-machine', { texte: 'Machine ?' }, t)],
-        rattachements: [
-          fiche('racine>seed-vie', { questionId: 'seed-vie', parentId: 'racine', ordre: 0 }, t),
-          fiche('racine>seed-machine', { questionId: 'seed-machine', parentId: 'racine', ordre: 1 }, t),
-        ],
-      })
-    }
-    await importer(page, 'Fusionner avec mes données', contenu(seed(14))) // « téléphone »
-    await expect(messageSv(page)).toContainText('4 éléments ajoutés')
-    await importer(page, 'Fusionner avec mes données', contenu(seed(15))) // « ordinateur », créé un jour plus tard
-    await expect(messageSv(page)).toContainText('4 mis à jour')
+    await importer(page, 'Fusionner avec mes données', contenu(f.texte, f.nom))
+    await expect(messageSv(page)).toContainText('Rien de nouveau')
     const d = await dump(page)
-    expect(d.questions).toHaveLength(2)
-    expect(d.rattachements).toHaveLength(2)
+    expect(d.questions).toHaveLength(14)
+    expect(d.rattachements).toHaveLength(14)
   })
 
   test('toutes les tables survivent : import d\'un fichier complet puis export = mêmes fiches', async ({ page }) => {
@@ -579,8 +577,11 @@ test.describe('Import en Fusionner (CA-7, CA-8)', () => {
     await expect(page.getByText('Idées à trier (1)')).toBeVisible()
     await versSauvegarde(page)
     const f = await declencherTelechargement(page, boutonExporter(page))
-    const tri = (l: Array<Record<string, unknown>>) => [...l].sort((a, b) => String(a.id).localeCompare(String(b.id)))
+    // Les grandes questions de départ (seed de l'étape 4) sont en plus dans l'export : on les met de côté.
+    const horsSeed = (l: Array<Record<string, unknown>>) => l.filter((x) => !/^(racine>)?seed-/.test(String(x.id)))
+    const tri = (l: Array<Record<string, unknown>>) => [...horsSeed(l)].sort((a, b) => String(a.id).localeCompare(String(b.id)))
     for (const table of TABLES) expect(tri(f.json.donnees[table]), table).toEqual(tri(source.donnees[table]))
+    expect(f.json.donnees.questions).toHaveLength(15)
   })
 
   test('dates avec fuseau (+02:00) : comparées en instants, pas en texte', async ({ page }) => {
@@ -1431,7 +1432,8 @@ test.describe('Import : URL de sources, ids déterministes, dates futures (corre
     await expect(erreurSv(page)).toHaveCount(0)
     const d = await dump(page)
     expect(d.evaluationsScience).toHaveLength(1)
-    expect(d.rattachements).toHaveLength(1)
+    // + les 14 rattachements des grandes questions de départ (étape 4).
+    expect(d.rattachements.filter((r) => r.id === 'racine>q1')).toHaveLength(1)
   })
 
   test('après un refus pour date future, le fichier corrigé est accepté', async ({ page }) => {
