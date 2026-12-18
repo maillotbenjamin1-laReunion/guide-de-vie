@@ -12,6 +12,7 @@ export function libelleEcran(chemin: string, etat: Etat): string {
   if (/^\/q\/[^/]+\/historique$/.test(chemin)) return 'Historique'
   const r = /^\/r\/([^/]+)$/.exec(chemin)
   if (r) return texteReponse(etat, decoderId(r[1])) || 'Réponse'
+  if (/^\/filvert\/[^/]+$/.test(chemin)) return 'Fil vert'
   return nomEcran(chemin)
 }
 
@@ -25,6 +26,8 @@ export const cheminQuestion = (id: string, parent?: string): string =>
   parent === undefined ? `/q/${encodeURIComponent(id)}` : `/q/${encodeURIComponent(id)}/sous/${encodeURIComponent(parent)}`
 export const cheminReponse = (id: string): string => `/r/${encodeURIComponent(id)}`
 export const cheminHistorique = (questionId: string): string => `${cheminQuestion(questionId)}/historique`
+/** Branche du fil vert : la question et ce qu'il y a sous elle (« N questions plus loin », renvois). */
+export const cheminBrancheFilVert = (questionId: string): string => `/filvert/${encodeURIComponent(questionId)}`
 
 /**
  * Id lu dans un paramètre de route. wouter applique déjà `decodeURI` au chemin ; on termine avec

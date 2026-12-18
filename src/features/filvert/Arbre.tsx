@@ -1,0 +1,176 @@
+import { useId } from 'react'
+import { RACINE } from '../../db/types'
+import { parents } from '../../domain/arbre'
+import type { Etat } from '../../domain/etat'
+import { questionsPlusLoin, type NoeudDeveloppe, type NoeudFilVert, type NoeudRenvoi } from '../../domain/filVert'
+import { texteReponse } from '../../domain/reponses'
+import { useDonnees } from '../../ui/Donnees'
+import { Icone } from '../../ui/Icone'
+import { cheminBrancheFilVert, cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
+import { Pastille } from '../../ui/LigneN1'
+import { useNavigation } from '../../ui/Navigation'
+import { couper, surUneLigne } from '../../ui/texte'
+import { estReplie, useReplis, type Replis } from './replis'
+
+/**
+ * Profondeur affichée (décision de B : 2 niveaux). Niveau 1 = grandes questions dans le fil vert, 2 = leurs
+ * sous-questions ; dans une branche, la question d'entrée est au niveau 0. Au-delà : « N questions plus loin ».
+ */
+export const NIVEAU_MAX = 2
+
+interface Contexte {
+  etat: Etat
+  replis: Replis
+  basculer: (questionId: string) => void
+  aller: (chemin: string) => void
+}
+
+const texteQuestion = (etat: Etat, id: string): string => etat.questions.get(id)?.texte ?? ''
+
+/** « ↔ » après une question rangée à plusieurs endroits (maquette), lu « rangée à plusieurs endroits ». */
+function MarquePartagee({ etat, questionId }: { etat: Etat; questionId: string }) {
+  if (parents(etat, questionId).length < 2) return null
+  return (
+    <>
+      {' '}
+      <span className="doux" aria-hidden="true">
+        ↔
+      </span>
+      <span className="sr"> (rangée à plusieurs endroits)</span>
+    </>
+  )
+}
+
+/** Où une question est développée, pour le renvoi : « tes grandes questions » ou « « question parente » ». */
+function lieuDeveloppement(etat: Etat, n: NoeudRenvoi): string {
+  if (n.developpeeSous === RACINE) return 'tes grandes questions'
+  const q = etat.reponses.get(n.developpeeSous)?.questionId
+  return `« ${couper(surUneLigne(q ? texteQuestion(etat, q) : ''), 60)} »`
+}
+
+/**
+ * Question déjà développée ailleurs (pont, boucle après fusion, CA-33/CA-34) : une seule ligne-bouton
+ * qui entre dans la branche où elle est développée.
+ */
+function Renvoi({ n, c }: { n: NoeudRenvoi; c: Contexte }) {
+  return (
+    <li>
+      <button type="button" className="fv-renvoi" onClick={() => c.aller(cheminBrancheFilVert(n.questionId))}>
+        <span className="fv-renvoi-q texte-libre">{texteQuestion(c.etat, n.questionId)}</span>
+        <span className="sr">, </span>
+        <span className="fv-vu">
+          <Icone nom="partage" petite />
+          <span className="texte-libre">déjà développée sous {lieuDeveloppement(c.etat, n)}</span>
+        </span>
+      </button>
+    </li>
+  )
+}
+
+function Developpee({ n, niveau, c }: { n: NoeudDeveloppe; niveau: number; c: Contexte }) {
+  const idEnfants = useId()
+  const q = n.questionId
+  const texte = texteQuestion(c.etat, q)
+  const aDesEnfants = n.enfants.length > 0
+  const replie = aDesEnfants && estReplie(c.replis, q)
+  const ouvrirQuestion = () => c.aller(cheminQuestion(q, n.parent))
+
+  let enfants = null
+  if (aDesEnfants && !replie) {
+    if (niveau >= NIVEAU_MAX) {
+      const nb = questionsPlusLoin(n)
+      enfants = (
+        <button type="button" className="fv-loin" id={idEnfants} onClick={() => c.aller(cheminBrancheFilVert(q))}>
+          <Icone nom="droite" petite />
+          <span>
+            {nb} question{nb > 1 ? 's' : ''} plus loin<span className="sr"> sous « {couper(surUneLigne(texte), 60)} »</span>
+          </span>
+        </button>
+      )
+    } else {
+      enfants = (
+        <ul className="fv-enfants" id={idEnfants}>
+          <Noeuds noeuds={n.enfants} niveau={niveau + 1} c={c} />
+        </ul>
+      )
+    }
+  }
+
+  return (
+    <li>
+      {aDesEnfants ? (
+        <button
+          type="button"
+          className="fv-q"
+          aria-expanded={!replie}
+          aria-controls={replie ? undefined : idEnfants}
+          onClick={() => c.basculer(q)}
+        >
+          <Icone nom={replie ? 'droite' : 'bas'} />
+          <span className="texte-libre">
+            {texte}
+            <MarquePartagee etat={c.etat} questionId={q} />
+          </span>
+        </button>
+      ) : (
+        <button type="button" className="fv-q" onClick={ouvrirQuestion}>
+          <span className="espace" aria-hidden="true" />
+          <span className="texte-libre">
+            {texte}
+            <MarquePartagee etat={c.etat} questionId={q} />
+          </span>
+        </button>
+      )}
+      {n.reponseId ? (
+        <button type="button" className="fv-r" onClick={() => c.aller(cheminReponse(n.reponseId!))}>
+          <span className="texte-libre">
+            <Pastille />
+            {texteReponse(c.etat, n.reponseId)}
+          </span>
+        </button>
+      ) : (
+        <button type="button" className="fv-r jsnp" onClick={ouvrirQuestion}>
+          <span>
+            <span className="pt-jsnp" aria-hidden="true">
+              ?
+            </span>
+            Je ne sais pas encore
+          </span>
+        </button>
+      )}
+      {enfants}
+    </li>
+  )
+}
+
+function Noeuds({ noeuds, niveau, c }: { noeuds: readonly NoeudFilVert[]; niveau: number; c: Contexte }) {
+  return (
+    <>
+      {noeuds.map((n) =>
+        n.type === 'renvoi' ? (
+          <Renvoi key={`r:${n.questionId}`} n={n} c={c} />
+        ) : (
+          <Developpee key={`d:${n.questionId}`} n={n} niveau={niveau} c={c} />
+        ),
+      )}
+    </>
+  )
+}
+
+/**
+ * Plan indenté du fil vert (CA-31) en listes imbriquées (`ul` > `li` > `ul`) de boutons natifs :
+ * VoiceOver annonce les listes et leur imbrication, chaque ligne se lit d'un balayage, et les questions qui
+ * se déplient portent `aria-expanded`. (Un `role="tree"` demanderait une navigation aux flèches à la main et
+ * est mal restitué par VoiceOver sur iOS, où l'on navigue par balayage.)
+ */
+export function ArbreFilVert({ noeuds, niveau, libelle }: { noeuds: readonly NoeudFilVert[]; niveau: number; libelle: string }) {
+  const etat = useDonnees()
+  const { aller } = useNavigation()
+  const { replis, basculer } = useReplis()
+  const c: Contexte = { etat, replis, basculer, aller }
+  return (
+    <ul className="fv-arbre" aria-label={libelle}>
+      <Noeuds noeuds={noeuds} niveau={niveau} c={c} />
+    </ul>
+  )
+}

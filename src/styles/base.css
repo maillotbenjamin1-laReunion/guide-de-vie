@@ -185,7 +185,12 @@ details summary { min-height: 44px; display: flex; align-items: center; color: v
 .fv-r .attention { margin-left: auto; padding-left: 8px; }
 .fv-enfants { margin-left: 9px; padding-left: 8px; border-left: 2px solid var(--vert-fil); }
 .fv-loin { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 4px 4px 4px 26px; background: none; border: 0; color: var(--accent); font-weight: 600; text-align: left; }
-.fv-vu { padding: 8px 4px 8px 26px; color: var(--doux); font-size: .9375rem; }
+.fv-vu { display: flex; align-items: flex-start; gap: 6px; padding: 2px 4px 8px 26px; color: var(--doux); font-size: .9375rem; font-weight: 400; }
+.fv-vu .ico { margin-top: 2px; }
+.fv-renvoi { display: block; width: 100%; min-height: 44px; padding: 0; background: none; border: 0; text-align: left; color: var(--texte); }
+.fv-renvoi-q { display: block; padding: 10px 4px 2px 26px; font-weight: 600; }
+.fv-arbre { min-width: 0; }
+.fv-q > .texte-libre, .fv-r > span, .fv-loin > span { min-width: 0; }
 .fv-bilan { text-align: center; color: var(--doux); font-size: .875rem; }
 
 /* Astuces */
@@ -294,7 +299,7 @@ select.champ { min-height: 48px; }
   }
   .voile { align-items: center; justify-content: center; padding: 16px; }
   .feuille { max-width: 560px; border-radius: 20px; }
-  .ligne-lien:hover, .carte-q:hover { background: var(--surface2); }
+  .ligne-lien:hover, .carte-q:hover, .fv-q:hover, .fv-r:hover, .fv-loin:hover, .fv-renvoi:hover { background: var(--surface2); }
 }
 
 /* Contraste forcé */

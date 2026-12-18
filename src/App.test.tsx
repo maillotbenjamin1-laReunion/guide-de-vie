@@ -300,14 +300,14 @@ describe('idées à trier', () => {
 })
 
 describe('onglets', () => {
-  it('les onglets pas encore faits affichent « Bientôt », chaque onglet garde sa pile', async () => {
+  it('les onglets s’ouvrent (Fil vert : étape 8), chaque onglet garde sa pile', async () => {
     const u = await demarrer()
     await u.click(screen.getByRole('button', { name: /^Idées à trier/ }))
     await screen.findByRole('heading', { level: 1, name: /^Idées à trier/ })
 
     await u.click(screen.getByRole('button', { name: 'Fil vert' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Fil vert' })).toBeInTheDocument()
-    expect(screen.getByText('Bientôt.')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Ton fil vert' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Fil vert' })).toHaveAttribute('aria-current', 'page')
 
     // Retour sur Accueil : on retrouve « Idées à trier » ; re-toucher Accueil revient à la racine.

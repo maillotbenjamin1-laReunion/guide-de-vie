@@ -2,6 +2,7 @@ import { Route, Switch } from 'wouter'
 import { Accueil } from './features/accueil/Accueil'
 import { Bientot, Introuvable } from './features/bientot/Bientot'
 import { Chercher } from './features/chercher/Chercher'
+import { BrancheFilVert, FilVert } from './features/filvert/FilVert'
 import { Idees } from './features/idees/Idees'
 import { Historique } from './features/question/Historique'
 import { Question } from './features/question/Question'
@@ -21,13 +22,8 @@ export function Routes() {
       </Route>
       <Route path="/q/:id">{(p) => <Question key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/r/:id">{(p) => <Reponse key={p.id} id={decoderId(p.id)} />}</Route>
-      <Route path="/filvert">
-        <Bientot
-          key="filvert"
-          titre="Fil vert"
-          texte="Tes réponses n°1, de question en question : ce que tu penses aujourd'hui."
-        />
-      </Route>
+      <Route path="/filvert" component={FilVert} />
+      <Route path="/filvert/:id">{(p) => <BrancheFilVert key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/astuces">
         <Bientot
           key="astuces"

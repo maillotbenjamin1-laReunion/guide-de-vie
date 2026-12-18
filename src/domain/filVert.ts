@@ -2,9 +2,12 @@
  * Fil vert : les réponses n°1, de question en question depuis les grandes questions (SPEC §4 « Fil vert :
  * algorithme », étapes 1 et 2). Pur, calculé une fois par état.
  *
- * Étape 7 : seul l'emplacement canonique (quelles questions et quelles réponses sont dans le fil vert) est calculé
- * ici ; l'arbre affiché (étape 3 de l'algorithme, renvois « ↔ déjà développée sous … », profondeur, bilan)
- * arrive avec l'onglet Fil vert (étape 8) et réutilisera `placeFilVert`.
+ * - `placeFilVert` (étapes 1-2) : emplacement canonique, donc quelles questions et quelles réponses sont dans le fil vert.
+ * - `arbreFilVert` (étape 3) : l'arbre affiché ; chaque question n'est développée qu'une fois, à son emplacement
+ *   canonique, et ailleurs un renvoi « ↔ déjà développée sous … » (CA-33, CA-34).
+ * - `cheminFilVert`, `questionsPlusLoin` : fil d'Ariane d'une branche et « N questions plus loin » (CA-31).
+ * - `bilanFilVert` (étape 5) : nombre de réponses et de « je ne sais pas » (CA-35) ; résumé science à l'étape 10.
+ * La profondeur affichée (2 niveaux) est une affaire d'écran (`features/filvert/`), pas de ce module.
  */
 import { RACINE } from '../db/types'
 import { sousQuestions } from './arbre'
@@ -54,3 +57,119 @@ export const questionDansFilVert = (etat: Etat, questionId: string): boolean => 
 
 /** Réponses du fil vert (sert aux pastilles, à la recherche, aux sélecteurs ; plus tard aux contradictions). */
 export const reponsesFilVert = (etat: Etat): ReadonlySet<string> => placeFilVert(etat).reponses
+
+/** Question développée à son emplacement canonique : sa n°1 (ou `null` = « Je ne sais pas encore ») et ses enfants. */
+export interface NoeudDeveloppe {
+  type: 'developpee'
+  questionId: string
+  /** Parent par lequel elle est affichée ici (= son emplacement canonique). */
+  parent: string
+  reponseId: string | null
+  /** Sous-questions de la n°1, dans leur ordre (vide si « Je ne sais pas encore »). */
+  enfants: readonly NoeudFilVert[]
+}
+
+/** Question déjà développée ailleurs (pont, ou boucle après une fusion) : simple renvoi. */
+export interface NoeudRenvoi {
+  type: 'renvoi'
+  questionId: string
+  parent: string
+  /** Emplacement canonique, où elle est développée : `'racine'` ou id de la réponse n°1 parente. */
+  developpeeSous: string
+}
+
+export type NoeudFilVert = NoeudDeveloppe | NoeudRenvoi
+
+export interface ArbreFilVert {
+  /** Grandes questions, dans l'ordre de l'Accueil (toutes développées). */
+  racines: readonly NoeudDeveloppe[]
+  /** questionId → son unique nœud développé (pour entrer dans une branche). */
+  developpees: ReadonlyMap<string, NoeudDeveloppe>
+}
+
+const cacheArbre = new WeakMap<Etat, ArbreFilVert>()
+
+/**
+ * Arbre affiché du fil vert (SPEC §4, étape 3) : `noeud(q, parent)` développe `q` seulement si `parent` est son
+ * emplacement canonique, sinon renvoi. Chaque question est donc développée au plus une fois : la construction se
+ * termine toujours, même avec une boucle, et sa taille est linéaire (un nœud par rangement suivi).
+ * Construit sans récursion (une branche peut être très profonde). Calculé une fois par état.
+ */
+export function arbreFilVert(etat: Etat): ArbreFilVert {
+  let a = cacheArbre.get(etat)
+  if (a) return a
+  const { place } = placeFilVert(etat)
+  const developpees = new Map<string, NoeudDeveloppe>()
+  const aDevelopper: { noeud: NoeudDeveloppe; enfants: NoeudFilVert[] }[] = []
+
+  const noeud = (q: string, parent: string): NoeudFilVert => {
+    const canonique = place.get(q)
+    // `developpees.has` : garde-fou si une même question revenait deux fois sous le même parent (données abîmées).
+    if (canonique === undefined || canonique !== parent || developpees.has(q))
+      return { type: 'renvoi', questionId: q, parent, developpeeSous: canonique ?? parent }
+    const enfants: NoeudFilVert[] = []
+    const n: NoeudDeveloppe = { type: 'developpee', questionId: q, parent, reponseId: n1(etat, q), enfants }
+    developpees.set(q, n)
+    aDevelopper.push({ noeud: n, enfants })
+    return n
+  }
+
+  const racines = grandesQuestions(etat)
+    .map((g) => noeud(g.question.id, RACINE))
+    .filter((n): n is NoeudDeveloppe => n.type === 'developpee')
+  for (let i = 0; i < aDevelopper.length; i++) {
+    const { noeud: n, enfants } = aDevelopper[i]
+    if (n.reponseId) for (const s of sousQuestions(etat, n.reponseId)) enfants.push(noeud(s.question.id, n.reponseId))
+  }
+  a = { racines, developpees }
+  cacheArbre.set(etat, a)
+  return a
+}
+
+/**
+ * « N questions plus loin » : nombre de questions différentes affichées sous ce nœud quand on entre dans sa
+ * branche (développées ou en renvoi), sans compter la question elle-même.
+ * Coût proportionnel à la taille de la branche ; les branches résumées à l'écran sont disjointes.
+ */
+export function questionsPlusLoin(noeud: NoeudFilVert): number {
+  if (noeud.type === 'renvoi') return 0
+  const vues = new Set<string>()
+  const pile: NoeudFilVert[] = [...noeud.enfants]
+  while (pile.length) {
+    const n = pile.pop()!
+    if (n.questionId !== noeud.questionId) vues.add(n.questionId)
+    if (n.type === 'developpee') pile.push(...n.enfants)
+  }
+  return vues.size
+}
+
+/**
+ * Chemin d'une question du fil vert, de sa grande question jusqu'à elle (comprise), en remontant les
+ * emplacements canoniques. Vide si la question n'est pas dans le fil vert.
+ */
+export function cheminFilVert(etat: Etat, questionId: string): string[] {
+  const { place } = placeFilVert(etat)
+  const chemin: string[] = []
+  const vues = new Set<string>()
+  let q: string | undefined = questionId
+  while (q !== undefined && place.has(q) && !vues.has(q)) {
+    vues.add(q)
+    chemin.push(q)
+    const parent: string = place.get(q)!
+    q = parent === RACINE ? undefined : etat.reponses.get(parent)?.questionId
+  }
+  return chemin.reverse()
+}
+
+export interface BilanFilVert {
+  /** Questions du fil vert qui ont une réponse n°1. */
+  reponses: number
+  /** Questions du fil vert dont la n°1 est « Je ne sais pas encore ». */
+  jsnp: number
+}
+
+/** Bilan du bas du fil vert (CA-35). Le résumé science (CA-S8) s'ajoutera à l'étape 10. */
+export function bilanFilVert(etat: Etat): BilanFilVert {
+  const { place, reponses } = placeFilVert(etat)
+  return { reponses: reponses.size, jsnp: place.size - reponses.size }
+}

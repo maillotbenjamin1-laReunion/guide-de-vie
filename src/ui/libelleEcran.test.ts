@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { construireEtat } from '../domain/etat'
 import { fichesSeed } from '../domain/seed'
-import { cheminQuestion, cheminReponse, decoderId, libelleEcran } from './libelleEcran'
+import { cheminBrancheFilVert, cheminQuestion, cheminReponse, decoderId, libelleEcran } from './libelleEcran'
 
 describe('libelleEcran', () => {
   const etat = construireEtat({
@@ -15,9 +15,12 @@ describe('libelleEcran', () => {
     expect(libelleEcran('/q/inconnue', etat)).toBe('Question')
     expect(libelleEcran('/r/inconnue', etat)).toBe('Réponse')
     expect(libelleEcran('/idees', etat)).toBe('Idées à trier')
+    expect(libelleEcran('/filvert', etat)).toBe('Fil vert')
+    expect(libelleEcran(cheminBrancheFilVert('seed-vie'), etat)).toBe('Fil vert')
   })
   it('ids encodés dans le chemin, « % » isolé toléré', () => {
     expect(cheminReponse('r/1')).toBe('/r/r%2F1')
+    expect(cheminBrancheFilVert('q/1')).toBe('/filvert/q%2F1')
     expect(decoderId('r%2F1')).toBe('r/1')
     expect(decoderId('a%b')).toBe('a%b')
   })
