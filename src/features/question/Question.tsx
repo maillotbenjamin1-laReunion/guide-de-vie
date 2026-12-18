@@ -15,11 +15,13 @@ import { questionDansFilVert } from '../../domain/filVert'
 import { historiqueQuestion } from '../../domain/historique'
 import { questionActive } from '../../domain/questions'
 import { texteReponse } from '../../domain/reponses'
+import { niveauCourant } from '../../domain/science'
 import { contexteQuestion, libellesAriane } from '../../ui/ariane'
 import { useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
+import { IndicateurScience } from '../../ui/IndicateurScience'
 import { cheminHistorique, cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne } from '../../ui/texte'
@@ -137,7 +139,7 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
     try {
       const { issue, message } = await retirerAilleurs(id, ici)
       fermer()
-      if (issue === 'ecrit' || issue === 'garde') nav.retour()
+      if (issue === 'ecrit' || issue === 'averti' || issue === 'garde') nav.retour()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
       setEchecMenu(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
@@ -246,6 +248,7 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
             const nbSous = sousQuestions(etat, x).length
             const liens = liensDe(etat, x)
             const actives = liens.filter((l) => l.active).length
+            const niveau = niveauCourant(etat, x)
             return (
               <li key={x} className={vert ? 'rep est-n1' : 'rep'}>
                 <div className="rep-ligne">
@@ -257,14 +260,18 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
                       <span className="sr">{`Réponse n°${rang}${vert ? ', dans ton fil vert' : ''} :`}</span>{' '}
                       <span className="texte-libre">{texteReponse(etat, x)}</span>
                     </button>
-                    {liens.length > 0 && (
+                    {(liens.length > 0 || niveau !== 'non_evalue') && (
                       // Contradictions (CA-38, CA-39) : triangle orange si au moins une est active, sinon « (hors fil vert) ».
+                      // Puis l'indicateur science compact (CA-S7, D9.2), séparé par « · » ; rien si non évaluée.
                       <p className="rep-meta">
-                        {actives > 0 ? (
-                          <Attention texte={`${liens.length} contradiction${liens.length > 1 ? 's' : ''}`} />
-                        ) : (
-                          `${liens.length} contradiction${liens.length > 1 ? 's' : ''} (hors fil vert)`
-                        )}
+                        {liens.length > 0 &&
+                          (actives > 0 ? (
+                            <Attention texte={`${liens.length} contradiction${liens.length > 1 ? 's' : ''}`} />
+                          ) : (
+                            `${liens.length} contradiction${liens.length > 1 ? 's' : ''} (hors fil vert)`
+                          ))}
+                        {liens.length > 0 && niveau !== 'non_evalue' && <span aria-hidden="true"> · </span>}
+                        <IndicateurScience niveau={niveau} />
                       </p>
                     )}
                     <button

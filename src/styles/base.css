@@ -280,6 +280,58 @@ select.champ { min-height: 48px; }
 .liste-contredit .btn-retirer-contra { margin-left: 12px; font-size: .9375rem; }
 .rep-meta .attention { white-space: normal; }
 
+/* Ce qu'en dit la science (étape 10, Design D9) : jauge bleue, jamais de vert ; libellé toujours affiché. */
+.sc { display: inline-flex; align-items: center; gap: 6px; color: var(--texte); font-weight: 400; }
+.sc-glyphe { flex: none; overflow: visible; }
+.sc-barre-pleine { fill: var(--accent); }
+.sc-barre-vide { fill: var(--jauge-vide); }
+.sc-barre-pointille { fill: none; stroke: var(--doux); stroke-width: 1; stroke-dasharray: 2 2; }
+.sc-croix { fill: none; stroke: var(--alerte); stroke-width: 2; stroke-linecap: round; }
+.sc-bulle { fill: none; stroke: var(--doux); stroke-width: 2; }
+.sc-contraire .sc-lib, .sc-lib-contraire { color: var(--alerte); font-weight: 600; }
+.sc-hors_science .sc-lib, .sc-non_evalue .sc-lib { color: var(--doux); }
+.sc-compacte { font-size: .875rem; }
+.sc-detaillee .sc-lib { font-size: 1.0625rem; font-weight: 600; }
+.fv-r .sc { display: flex; margin-top: 2px; margin-left: .97rem; } /* aligné sur le texte, après la pastille (D9.2) */
+.rep-meta .sc { vertical-align: -.1em; }
+.carte-science > * + * { margin-top: 8px; }
+.sc-avert { padding: 10px 12px; border-left: 3px solid var(--alerte); border-radius: 0 12px 12px 0; background: var(--surface2); color: var(--texte); }
+.sc-revoir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface2); }
+.sc-revoir p { flex: 1 1 12rem; }
+.sc-revoir .ico { vertical-align: -.2em; }
+.sc-sous-titre { font-size: 1rem; font-weight: 600; }
+.sc-sources > li { padding: 4px 0; }
+.sc-sources > li + li { border-top: 1px solid var(--ligne); }
+.sc-lien { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: underline; }
+.sc-source > .texte-libre:not(a) { display: block; padding: 6px 0; }
+.sc-verifiee { display: block; color: var(--texte); }
+.sc-a-verifier { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+a.btn { text-decoration: none; }
+.sc-histo { margin-top: 4px; }
+.sc-histo-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.sc-rappel { margin-top: 0; }
+.sc-choisir { text-align: right; }
+.sc-niveaux, .sc-sources-saisie { margin: 0; padding: 0; border: 0; min-width: 0; }
+.sc-niveaux legend { padding: 0; margin-bottom: 6px; }
+.sc-choix { display: flex; align-items: flex-start; gap: 12px; min-height: 56px; padding: 10px 0; border-bottom: 1px solid var(--ligne); cursor: pointer; }
+.sc-choix-separe { border-top: 2px solid var(--ligne); margin-top: 8px; }
+.sc-choix input[type=radio] { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+.sc-choix-corps { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sc-choix-titre { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.sc-sources-saisie { display: flex; flex-direction: column; gap: 8px; }
+.sc-sources-saisie legend { padding: 0; }
+.sc-source-saisie { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--ligne); }
+.sc-source-saisie .lab { margin-bottom: 0; }
+.sc-source-actions { justify-content: flex-end; }
+.sc-source-actions > .btn { flex: none; }
+input.champ { min-height: 48px; }
+.ta-verite > * + * { margin-top: 8px; }
+.tv-ligne { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.tv-glyphe { display: inline-flex; width: 22px; justify-content: center; flex: none; }
+.tv-mot { flex: 1; min-width: 0; }
+.tv-n { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+.tv-ligne.sc-contraire .tv-mot { color: var(--alerte); font-weight: 600; }
+
 /* Toast (D4 : durée variable, gérée en JS) */
 .toast { position: absolute; left: 16px; right: 16px; top: calc(52px + env(safe-area-inset-top)); z-index: 30; padding: 12px 16px; border-radius: 14px; background: var(--texte); color: var(--bg); font-weight: 600; text-align: center; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); opacity: 0; transform: translateY(-8px); transition: opacity .2s, transform .2s; pointer-events: none; }
 .toast.visible { opacity: 1; transform: none; }
@@ -316,5 +368,9 @@ select.champ { min-height: 48px; }
 /* Contraste forcé */
 @media (forced-colors: active) {
   .btn, .champ, .saisie textarea { border: 1px solid CanvasText; }
+  /* D8 : jauge en CanvasText (barres pleines) / contour CanvasText (barres vides). */
+  .sc-barre-pleine { fill: CanvasText; }
+  .sc-barre-vide { fill: none; stroke: CanvasText; stroke-width: 1; }
+  .sc-barre-pointille, .sc-bulle, .sc-croix { stroke: CanvasText; }
 }
 

@@ -94,7 +94,7 @@ export function SupprimerQuestion({
       const { issue, message } = await ecrirePlacement(suppressionQuestion(etat, questionId), 'Question supprimée')
       onFermer()
       // « Revoir » a déjà ouvert une autre question : ne pas revenir en arrière.
-      if (issue === 'ecrit' || issue === 'garde') onSupprimee?.()
+      if (issue === 'ecrit' || issue === 'averti' || issue === 'garde') onSupprimee?.()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
       setEchec(messageErreur(e))
@@ -152,7 +152,7 @@ export function RetirerDIci({
         "Retirée d'ici : elle est dans tes grandes questions",
       )
       onFermer()
-      if (issue === 'ecrit' || issue === 'garde') onRetiree()
+      if (issue === 'ecrit' || issue === 'averti' || issue === 'garde') onRetiree()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
       setEchec(messageErreur(e))

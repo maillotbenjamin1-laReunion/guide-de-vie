@@ -5,8 +5,10 @@ import { enContradiction } from '../../domain/contradictions'
 import type { Etat } from '../../domain/etat'
 import { questionsPlusLoin, type NoeudDeveloppe, type NoeudFilVert, type NoeudRenvoi } from '../../domain/filVert'
 import { texteReponse } from '../../domain/reponses'
+import { niveauCourant } from '../../domain/science'
 import { useDonnees } from '../../ui/Donnees'
 import { Icone } from '../../ui/Icone'
+import { IndicateurScience } from '../../ui/IndicateurScience'
 import { cheminBrancheFilVert, cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
 import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
@@ -134,6 +136,9 @@ function Developpee({ n, niveau, c }: { n: NoeudDeveloppe; niveau: number; c: Co
             <Pastille />
             {texteReponse(c.etat, n.reponseId)}
             {enContradiction(c.etat, n.reponseId) && <span className="sr"> (en contradiction)</span>}
+            {/* Science (CA-S7, D9.2) : 2e ligne, rien si non évaluée ; « Contredit par les preuves » en long (CA-S9). */}
+            {' '}
+            <IndicateurScience niveau={niveauCourant(c.etat, n.reponseId)} long={niveauCourant(c.etat, n.reponseId) === 'contraire'} />
           </span>
           {/* Réponse dans une contradiction active (CA-38) : triangle d'alerte en bout de ligne. */}
           {enContradiction(c.etat, n.reponseId) && <MarqueAlerte />}

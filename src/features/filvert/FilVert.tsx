@@ -9,6 +9,7 @@ import { cheminQuestion } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
 import { Introuvable } from '../bientot/Bientot'
 import { BandeauContradictions } from '../contradictions/Marques'
+import { TaVerite } from '../science/TaVerite'
 import { ArbreFilVert } from './Arbre'
 import { useReplis } from './replis'
 import { texteBilan } from './textes'
@@ -16,7 +17,7 @@ import { texteBilan } from './textes'
 /**
  * Onglet Fil vert (CA-31 à CA-35) : « ce que je pense aujourd'hui », les réponses n°1 de question en question
  * depuis les grandes questions, sur 2 niveaux, puis « N questions plus loin » ; tout déplier / tout replier ;
- * bilan daté en bas. Bandeau « N contradictions à trancher » en haut (CA-38).
+ * bilan daté en bas, puis « Ta vérité » (CA-S8). Bandeau « N contradictions à trancher » en haut (CA-38).
  */
 export function FilVert() {
   const etat = useDonnees()
@@ -65,7 +66,8 @@ export function FilVert() {
           <p className="fv-bilan">
             Au {aujourdhui} : {texteBilan(bilan.reponses, bilan.jsnp)}
           </p>
-          {/* Étape 10 : résumé « Ta vérité » (CA-S8, Design D9.6), sous le bilan. */}
+          {/* Résumé « Ta vérité » (CA-S8, Design D9.6), sous le bilan. */}
+          <TaVerite etat={etat} />
         </>
       )}
     </Ecran>

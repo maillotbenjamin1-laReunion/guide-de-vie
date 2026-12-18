@@ -8,15 +8,17 @@ import type { Ecritures } from '../../domain/etat'
 /**
  * Issue d'une écriture contrôlée :
  * - `ecrit` : aucune contradiction nouvelle, c'est écrit (l'appelant affiche son message) ;
+ * - `averti` : aucune contradiction nouvelle, c'est écrit, et une réponse « Contredit par les preuves » entre dans le
+ *   fil vert : le message de l'action, suivi de l'avertissement doux, est déjà affiché (CA-S9) ;
  * - `garde` : alerte, « Garder les deux » → écrit ;
  * - `revoir` : alerte, « Revoir » → écrit, et l'autre question est déjà ouverte (ne pas naviguer après) ;
  * - `annule` : alerte, « Annuler mon changement » → rien n'est écrit.
  */
-export type Issue = 'ecrit' | 'garde' | 'revoir' | 'annule'
+export type Issue = 'ecrit' | 'averti' | 'garde' | 'revoir' | 'annule'
 
 export interface OptionsControle {
   origine?: Origine
-  /** Message de l'action, repris après « Garder les deux » / « Revoir ». */
+  /** Message de l'action, repris après « Garder les deux » / « Revoir » et devant l'avertissement doux (CA-S9). */
   message?: string
 }
 

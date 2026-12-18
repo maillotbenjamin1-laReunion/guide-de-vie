@@ -6,12 +6,14 @@
  * Étape 5 : classements (avant → après, raison), réponses ajoutées / modifiées / écartées / rétablies.
  * Étape 7 : sous-questions ajoutées (ou rangées aussi ici) et retirées, d'après les `Rattachement`.
  * Étape 9 : contradictions marquées et retirées, d'après les `Contradiction` (création, `supprimeLe`).
+ * Étape 10 : évaluations « Ce qu'en dit la science », d'après les `EvaluationScience` (CA-S2).
  */
-import { JSNP, type ClassementVersion, type Reponse, type Via } from '../db/types'
+import { JSNP, type ClassementVersion, type EvaluationScience, type NiveauScience, type Reponse, type Via } from '../db/types'
 import { classementsDe, normaliser, type Classement } from './classement'
 import type { Etat } from './etat'
 import { indexDe } from './index'
 import { ajouteeEnN1, historiqueVersions, texteReponse, versionsDe, type EntreeVersion } from './reponses'
+import { evaluationsDe } from './science'
 
 /** Une ligne d'un classement passé : id de réponse (ou `'?'`) et son texte à cette date. */
 export interface LigneHisto {
@@ -137,9 +139,48 @@ function entreesContradictions(etat: Etat, reponseId: string): (EntreeContradict
   return sortie
 }
 
+/** Une évaluation « Ce qu'en dit la science » d'une réponse (CA-S2 : les précédentes restent dans l'historique). */
+export interface EntreeScience {
+  type: 'science'
+  date: string
+  reponseId: string
+  /** Texte actuel de la réponse. */
+  texte: string
+  niveau: NiveauScience
+  /** Niveau de l'évaluation précédente (absent pour la première). */
+  precedent?: NiveauScience
+  origine: EvaluationScience['origine']
+  /** Sources passées de « non vérifiée » à « vérifiée » par rapport à l'évaluation précédente (« J'ai vérifié »). */
+  sourcesVerifiees: number
+}
+
+/** Évaluations d'une réponse, de la plus ancienne à la plus récente, comparées chacune à la précédente. */
+function entreesScience(etat: Etat, reponseId: string): (EntreeScience & { cle: string })[] {
+  const texte = texteReponse(etat, reponseId)
+  const evals = evaluationsDe(etat, reponseId)
+  return evals.map((e, i) => {
+    const p = evals[i - 1]
+    const sourcesVerifiees = p
+      ? e.sources.filter((s) => s.verifiee && p.sources.some((x) => !x.verifiee && x.texte === s.texte)).length
+      : 0
+    return {
+      type: 'science',
+      date: e.creeLe,
+      reponseId,
+      texte,
+      niveau: e.niveau,
+      ...(p ? { precedent: p.niveau } : {}),
+      origine: e.origine,
+      sourcesVerifiees,
+      cle: e.id,
+    }
+  })
+}
+
 export type EntreeQuestion =
   | EntreeSousQuestion
   | EntreeContradiction
+  | EntreeScience
   | { type: 'ajoutee'; date: string; reponseId: string; texte: string; enN1: boolean; via?: Via }
   | (Extract<EntreeVersion, { type: 'modifiee' }> & { reponseId: string })
   | {
@@ -172,12 +213,13 @@ function differences(e: EtapeClassement) {
 /** Ordre stable à date égale : classement, puis modifications, puis ajouts (le plus récent en premier). */
 const POIDS: Record<EntreeQuestion['type'], number> = {
   classement: 0,
-  modifiee: 1,
-  contradictionRetiree: 2,
-  contradiction: 3,
-  sousQuestionRetiree: 4,
-  sousQuestion: 5,
-  ajoutee: 6,
+  science: 1,
+  modifiee: 2,
+  contradictionRetiree: 3,
+  contradiction: 4,
+  sousQuestionRetiree: 5,
+  sousQuestion: 6,
+  ajoutee: 7,
 }
 
 /**
@@ -204,6 +246,7 @@ export function historiqueQuestion(etat: Etat, questionId: string): EntreeQuesti
       else sortie.push({ ...e, reponseId: r.id, cle: `${r.id}:${e.date}` })
     }
     for (const e of entreesSousQuestions(etat, r.id)) sortie.push({ ...e, cle: `${r.id}>${e.questionId}` })
+    sortie.push(...entreesScience(etat, r.id))
   }
   // Un lien entre deux réponses de la même question n'apparaît qu'une fois.
   const liens = new Set<string>()
@@ -253,6 +296,7 @@ export type EntreeReponse =
   | EntreeVersion
   | EntreeSousQuestion
   | EntreeContradiction
+  | EntreeScience
   | { type: 'rang'; date: string; avant: Place; apres: Place; raison?: string }
   | { type: 'ecartee'; date: string; raison?: string }
   | { type: 'retablie'; date: string; raison?: string }
@@ -279,6 +323,7 @@ export function historiqueReponse(etat: Etat, reponseId: string): EntreeReponse[
       .sort((a, b) => instant(a.date) - instant(b.date))
       .map(({ cle: _cle, ...e }) => e as EntreeContradiction),
   )
+  sortie.push(...entreesScience(etat, reponseId).map(({ cle: _cle, ...e }) => e as EntreeScience))
   for (const e of etapesClassement(etat, r.questionId)) {
     if (e.ajoutEnN1 === reponseId) continue
     const raison = e.version.raison ? { raison: e.version.raison } : {}

@@ -33,6 +33,8 @@ import { Introuvable } from '../bientot/Bientot'
 import { useEcritureControlee } from '../contradictions/ecritureControlee'
 import { Attention, CorpsLien } from '../contradictions/Marques'
 import { EntreeContradiction } from '../question/EntreeContradiction'
+import { EntreeScience } from '../question/EntreeScience'
+import { CarteScience } from '../science/CarteScience'
 import { EntreeSousQuestion } from '../question/EntreeSousQuestion'
 import { VIA } from '../question/libellesHistorique'
 import { etiquetteRang } from './etiquette'
@@ -43,6 +45,7 @@ const raisonDe = (e: { raison?: string }) => e.raison && <p className="citation 
 function Entree({ e }: { e: EntreeReponse }) {
   if (e.type === 'sousQuestion' || e.type === 'sousQuestionRetiree') return <EntreeSousQuestion e={e} />
   if (e.type === 'contradiction' || e.type === 'contradictionRetiree') return <EntreeContradiction e={e} />
+  if (e.type === 'science') return <EntreeScience e={e} />
   if (e.type === 'rang' || e.type === 'ecartee' || e.type === 'retablie')
     return (
       <li>
@@ -96,7 +99,7 @@ type Feuilles = 'modifier' | 'sousQuestion' | 'supprimer' | 'marquer' | null
  * « Contredit (N) » avec « Marquer une contradiction » (CA-36, CA-39), « Sous-questions (N) » (CA-25), son
  * historique (versions, rangs, sous-questions, contradictions) et « Supprimer cette réponse… » avec « Écarter »
  * proposé d'abord (CA-29). Écarter ou supprimer la n°1 fait monter la suivante : simulé d'abord (CA-37).
- * Science (étape 10) et astuces (12) arrivent avec leurs étapes.
+ * « Ce qu'en dit la science » juste après « Pourquoi j'y crois » (CA-S1, étape 10). Astuces : étape 12.
  */
 export function Reponse({ id }: { id: string }) {
   const etat = useDonnees()
@@ -179,7 +182,7 @@ export function Reponse({ id }: { id: string }) {
       const issue = await ecrireControle(r.ecritures, { origine: { type: 'changement', questionId: q!.id }, message })
       fermer()
       // « Revoir » a déjà ouvert l'autre question ; « Annuler » laisse la réponse : on reste ici.
-      if (issue === 'ecrit' || issue === 'garde') nav.retour()
+      if (issue === 'ecrit' || issue === 'averti' || issue === 'garde') nav.retour()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
       erreur(e)
@@ -209,6 +212,7 @@ export function Reponse({ id }: { id: string }) {
           </button>
         </div>
       </section>
+      <CarteScience cible="reponse" cibleId={id} texte={v.texte} />
       <section className={actives ? 'carte carte-pad bloc-contredit' : 'carte carte-pad'} aria-labelledby="t-contredit">
         <h2 id="t-contredit" className="section-titre">
           {actives ? <Attention texte={`Contredit (${liens.length})`} /> : `Contredit (${liens.length})`}

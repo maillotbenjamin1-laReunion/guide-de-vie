@@ -1,6 +1,7 @@
 /** Libellés de l'historique (question et réponse). */
 import { JSNP } from '../../db/types'
-import type { EntreeQuestion, LigneHisto } from '../../domain/historique'
+import type { EntreeQuestion, EntreeScience, LigneHisto } from '../../domain/historique'
+import { infoNiveau } from '../../domain/science'
 
 export const VIA: Record<string, string> = { idee: 'depuis une idée', approfondir: 'via Approfondir' }
 
@@ -19,4 +20,18 @@ export function rangsDe(lignes: readonly LigneHisto[]): (number | null)[] {
   let n = 0
   for (const l of lignes) sortie.push(l.id === JSNP ? null : ++n)
   return sortie
+}
+
+/**
+ * Titre d'une entrée « Ce qu'en dit la science » (CA-S2) : « science : évaluée Débattu », « science : Hypothèse →
+ * Débattu », « science : source vérifiée », « science : remise à zéro (Non évalué) », « science : évaluation
+ * confirmée (Débattu) ».
+ */
+export function titreScience(e: EntreeScience): string {
+  const lib = infoNiveau(e.niveau).libelle
+  if (e.precedent === undefined) return e.niveau === 'non_evalue' ? 'science : non évaluée' : `science : évaluée « ${lib} »`
+  if (e.niveau === 'non_evalue') return e.precedent === 'non_evalue' ? 'science : non évaluée' : 'science : remise à zéro (Non évalué)'
+  if (e.precedent !== e.niveau) return `science : « ${infoNiveau(e.precedent).libelle} » → « ${lib} »`
+  if (e.sourcesVerifiees > 0) return e.sourcesVerifiees > 1 ? 'science : sources vérifiées' : 'science : source vérifiée'
+  return `science : évaluation mise à jour (« ${lib} »)`
 }

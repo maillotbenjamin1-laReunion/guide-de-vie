@@ -8,6 +8,7 @@ import { Ecran } from '../../ui/Ecran'
 import { couper, surUneLigne } from '../../ui/texte'
 import { Introuvable } from '../bientot/Bientot'
 import { EntreeContradiction } from './EntreeContradiction'
+import { EntreeScience } from './EntreeScience'
 import { EntreeSousQuestion } from './EntreeSousQuestion'
 import { rangsDe, titreClassement, VIA } from './libellesHistorique'
 
@@ -44,6 +45,7 @@ function Entree({ e, etat }: { e: EntreeQuestion; etat: Etat }) {
   if (e.type === 'sousQuestion' || e.type === 'sousQuestionRetiree')
     return <EntreeSousQuestion e={e} sous={texteReponse(etat, e.reponseId)} />
   if (e.type === 'contradiction' || e.type === 'contradictionRetiree') return <EntreeContradiction e={e} avecReponse />
+  if (e.type === 'science') return <EntreeScience e={e} avecReponse />
   if (e.type === 'ajoutee') {
     const via = e.via && VIA[e.via]
     return (

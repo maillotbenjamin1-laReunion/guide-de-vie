@@ -6,6 +6,8 @@
  * d'abord appliquées à une copie de l'état ; si une contradiction devient active, RIEN n'est écrit avant la
  * décision : « Garder les deux » (écrit), « Revoir « … » » (écrit puis ouvre l'autre question), « Annuler mon
  * changement » (n'écrit rien). Sinon, écriture directe.
+ * Si l'action fait entrer dans le fil vert une réponse « Contredit par les preuves » (nouvelle n°1, rangement…),
+ * l'avertissement doux suit le message de l'action (CA-S9, jamais bloquant).
  */
 import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ecrire } from '../../db/ecrire'
@@ -20,6 +22,7 @@ import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
+import { avecAvertissement } from '../science/messages'
 import { ContexteControle, MESSAGE_ANNULE, MESSAGE_GARDEE, type Controler, type Issue } from './ecritureControlee'
 
 interface AlerteEnCours {
@@ -56,14 +59,17 @@ export function FournisseurControle({ children }: { children: ReactNode }) {
       if (!n.length) {
         await ecrire(ecritures)
         await attendre(ecritures)
-        return 'ecrit'
+        const averti = avecAvertissement(avant, apres, options.message)
+        if (!averti) return 'ecrit'
+        toast(averti.texte, { duree: averti.duree })
+        return 'averti'
       }
       return new Promise<Issue>((resoudre) => {
         setEchec(undefined)
         setAlerte({ ecritures, avant, apres, nouvelles: n, origine: options.origine ?? { type: 'changement' }, message: options.message, resoudre })
       })
     },
-    [attendre],
+    [attendre, toast],
   )
 
   async function decider(issue: Issue, a: AlerteEnCours, revoir?: string) {
@@ -77,7 +83,12 @@ export function FournisseurControle({ children }: { children: ReactNode }) {
       setAlerte(null)
       a.resoudre(issue)
       if (issue === 'annule') toast(MESSAGE_ANNULE)
-      else toast(a.message ? `${a.message}. ${MESSAGE_GARDEE}` : MESSAGE_GARDEE)
+      else {
+        const message = a.message ? `${a.message}. ${MESSAGE_GARDEE}` : MESSAGE_GARDEE
+        const averti = avecAvertissement(a.avant, a.apres, message)
+        if (averti) toast(averti.texte, { duree: averti.duree })
+        else toast(message)
+      }
       if (revoir) aller(cheminQuestion(revoir))
     } catch {
       // La fenêtre reste ouverte : on peut réessayer ou annuler.

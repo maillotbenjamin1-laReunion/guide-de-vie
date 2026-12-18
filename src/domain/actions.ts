@@ -6,10 +6,13 @@ import {
   JSNP,
   RACINE,
   type ClassementVersion,
+  type EvaluationScience,
   type Idee,
+  type NiveauScience,
   type Question,
   type Rattachement,
   type Reponse,
+  type Source,
   type Via,
 } from '../db/types'
 import { creeraitUneBoucle, ordreSuivant, orphelinsAPlacer, parents } from './arbre'
@@ -18,6 +21,8 @@ import { appliquer, type Ecriture, type Ecritures, type Etat } from './etat'
 import { idContradiction, idRattachement, nouvelId } from './ids'
 import { grandesQuestions } from './questions'
 import { versionCourante } from './reponses'
+import { evaluationCourante, NIVEAUX } from './science'
+import { estUrlWeb } from './sauvegarde'
 
 /** Horloge et générateur d'ids injectables (tests). */
 export interface Contexte {
@@ -495,6 +500,113 @@ export function retirerContradiction(etat: Etat, id: string, ctx: Contexte = con
   if (!c || c.supprimeLe) throw new ErreurAction("Ce lien « contredit » n'existe plus.")
   const now = ctx.maintenant()
   return [{ table: 'contradictions', fiche: { ...c, supprimeLe: now, modifieLe: modifieApres(c.modifieLe, now) } }]
+}
+
+/* ---------- Ce qu'en dit la science (CA-S2, CA-S6) ---------- */
+
+/** Une source telle que saisie dans la feuille d'évaluation. */
+export interface SourceSaisie {
+  texte: string
+  url?: string
+  /** Source reprise telle quelle d'une évaluation précédente : on garde son état « vérifiée ». */
+  verifiee?: boolean
+}
+
+export interface SaisieEvaluation {
+  niveau: NiveauScience
+  justification: string
+  sources: readonly SourceSaisie[]
+}
+
+/** Message d'erreur d'un lien de source refusé (Design D9.4). */
+export const MESSAGE_LIEN = 'Le lien doit commencer par https:// ou http://'
+
+/** Erreur sur une source précise (la feuille met le message sous le bon champ). */
+export class ErreurSource extends ErreurAction {
+  /** Position de la source fautive dans la liste saisie. */
+  readonly index: number
+  constructor(index: number) {
+    super(MESSAGE_LIEN)
+    this.name = 'ErreurSource'
+    this.index = index
+  }
+}
+
+/**
+ * Sources nettoyées : lignes vides retirées ; lien seulement `http(s)` (sinon `ErreurSource`) ; sans texte, le lien
+ * sert de texte. Une source saisie à la main est « vérifiée » (c'est B qui la cite) ; une source reprise d'une
+ * évaluation précédente garde son état (`verifiee` fourni).
+ */
+export function nettoyerSources(sources: readonly SourceSaisie[]): Source[] {
+  const sortie: Source[] = []
+  sources.forEach((s, i) => {
+    const texte = nettoyerTexte(s.texte)
+    const url = (s.url ?? '').trim()
+    if (!texte && !url) return
+    if (url && !estUrlWeb(url)) throw new ErreurSource(i)
+    sortie.push({ texte: texte || url, ...(url ? { url } : {}), verifiee: s.verifiee ?? true })
+  })
+  return sortie
+}
+
+function cibleOuErreur(etat: Etat, cible: EvaluationScience['cible'], cibleId: string): void {
+  if (cible === 'reponse') {
+    reponseOuErreur(etat, cibleId)
+    return
+  }
+  const a = etat.astuces.get(cibleId)
+  if (!a || a.supprimeLe) throw new ErreurAction("Cette astuce n'existe plus.")
+}
+
+/** Date d'une nouvelle évaluation : strictement après la courante (elle le devient même si l'horloge a reculé). */
+const dateEvaluation = (etat: Etat, cibleId: string, ctx: Contexte): string =>
+  modifieApres(evaluationCourante(etat, cibleId)?.creeLe ?? '', ctx.maintenant())
+
+/**
+ * « Évaluer » / « Mettre à jour » (CA-S2) : une NOUVELLE évaluation datée (ajout seul ; les précédentes restent
+ * dans l'historique). Enregistrer à nouveau le même niveau est permis : cela redate l'évaluation (après une
+ * modification du texte, « à revoir », CA-S3). « Non évalué » sans évaluation existante : rien à écrire.
+ * N'écrit jamais de classement (CA-S4).
+ */
+export function evaluerScience(
+  etat: Etat,
+  cible: EvaluationScience['cible'],
+  cibleId: string,
+  saisie: SaisieEvaluation,
+  ctx: Contexte = contexteParDefaut,
+  origine: EvaluationScience['origine'] = 'manuel',
+): Ecritures {
+  cibleOuErreur(etat, cible, cibleId)
+  if (!NIVEAUX.some((n) => n.code === saisie.niveau)) throw new ErreurAction('Choisis un niveau.')
+  const sources = nettoyerSources(saisie.sources)
+  const justification = nettoyerTexte(saisie.justification)
+  if (saisie.niveau === 'non_evalue' && !evaluationCourante(etat, cibleId)) return []
+  const fiche: EvaluationScience = {
+    id: ctx.nouvelId(),
+    cible,
+    cibleId,
+    niveau: saisie.niveau,
+    justification,
+    sources,
+    origine,
+    creeLe: dateEvaluation(etat, cibleId, ctx),
+  }
+  return [{ table: 'evaluationsScience', fiche }]
+}
+
+/**
+ * « J'ai vérifié » une source (CA-S6) : nouvelle évaluation datée, copie de la courante où cette source est
+ * marquée vérifiée (rien n'est écrasé ; niveau, justification et origine inchangés).
+ */
+export function marquerSourceVerifiee(etat: Etat, cibleId: string, index: number, ctx: Contexte = contexteParDefaut): Ecritures {
+  const e = evaluationCourante(etat, cibleId)
+  if (!e) throw new ErreurAction("Cette évaluation n'existe plus.")
+  cibleOuErreur(etat, e.cible, cibleId)
+  const s = e.sources[index]
+  if (!s) throw new ErreurAction("Cette source n'existe plus.")
+  if (s.verifiee) return []
+  const sources = e.sources.map((x, i) => (i === index ? { ...x, verifiee: true } : x))
+  return [{ table: 'evaluationsScience', fiche: { ...e, id: ctx.nouvelId(), sources, creeLe: dateEvaluation(etat, cibleId, ctx) } }]
 }
 
 /* ---------- Ranger une idée (CA-3) ---------- */
