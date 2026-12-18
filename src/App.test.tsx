@@ -166,6 +166,24 @@ describe('saisie express : dictée et rechargement', () => {
     expect(champ()).toHaveValue('')
   })
 
+  it('le brouillon est déjà effacé quand « Ajoutée » s\'affiche (cause du test instable ci-dessus)', async () => {
+    const u = await demarrer()
+    await u.click(champ())
+    await u.keyboard('abc')
+    const toast = document.querySelector('.toast')!
+    // Lu au moment exact où le toast apparaît (avant que React exécute ses effets différés).
+    const brouillonVu = new Promise<string | null>((resoudre) => {
+      const mo = new MutationObserver(() => {
+        if (!toast.textContent?.includes('Ajoutée')) return
+        mo.disconnect()
+        resoudre(sessionStorage.getItem(CLE_BROUILLON))
+      })
+      mo.observe(toast, { childList: true, subtree: true, characterData: true })
+    })
+    await u.keyboard('{Enter}')
+    expect(await brouillonVu).toBeNull()
+  })
+
   it('stockage de session indisponible : la saisie marche quand même', async () => {
     const lire = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('SecurityError')

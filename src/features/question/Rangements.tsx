@@ -3,18 +3,18 @@
  * « Ranger aussi sous… », « Retirer d'ici » quand c'est le dernier endroit, « Supprimer la question ».
  */
 import { useRef, useState } from 'react'
-import { ecrire } from '../../db/ecrire'
 import { RACINE } from '../../db/types'
 import { parents } from '../../domain/arbre'
 import { rangerAussiSous, retraitRangement, suppressionQuestion } from '../../domain/actions'
 import { reponsesActives } from '../../domain/classement'
 import { texteReponse } from '../../domain/reponses'
-import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
+import { useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { SelecteurReponse } from '../../ui/Selecteur'
 import { couper, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { phraseSuppression } from '../accueil/textes'
+import { useEcritureControlee } from '../contradictions/ecritureControlee'
 
 import { messageErreur, textesDe, useEcrirePlacement } from './useRangements'
 
@@ -25,7 +25,7 @@ import { messageErreur, textesDe, useEcrirePlacement } from './useRangements'
 export function RangerAussiSous({ questionId, onFermer }: { questionId: string; onFermer: () => void }) {
   const etat = useDonnees()
   const toast = useToast()
-  const attendre = useAttendreEtat()
+  const ecrireControle = useEcritureControlee()
   const [refus, setRefus] = useState<string | null>(null)
   const enCours = useRef(false)
   // Ses propres réponses (boucle évidente) et les réponses où elle est déjà rangée ne sont pas proposées.
@@ -36,10 +36,11 @@ export function RangerAussiSous({ questionId, onFermer }: { questionId: string; 
     enCours.current = true
     try {
       const e = rangerAussiSous(etat, questionId, reponseId)
-      await ecrire(e)
-      await attendre(e)
+      const message = `Rangée aussi sous « ${couper(surUneLigne(texteReponse(etat, reponseId)), 40)} »`
+      // Rangée sous une réponse du fil vert, sa n°1 peut y entrer : simulé d'abord (CA-37).
+      const issue = await ecrireControle(e, { origine: { type: 'changement' }, message })
       onFermer()
-      toast(`Rangée aussi sous « ${couper(surUneLigne(texteReponse(etat, reponseId)), 40)} »`)
+      if (issue === 'ecrit') toast(message)
     } catch (err) {
       setRefus(messageErreur(err))
     } finally {
@@ -90,10 +91,11 @@ export function SupprimerQuestion({
 
   async function supprimer() {
     try {
-      const message = await ecrirePlacement(suppressionQuestion(etat, questionId), 'Question supprimée')
+      const { issue, message } = await ecrirePlacement(suppressionQuestion(etat, questionId), 'Question supprimée')
       onFermer()
-      onSupprimee?.()
-      toast(message)
+      // « Revoir » a déjà ouvert une autre question : ne pas revenir en arrière.
+      if (issue === 'ecrit' || issue === 'garde') onSupprimee?.()
+      if (issue === 'ecrit') toast(message)
     } catch (e) {
       setEchec(messageErreur(e))
     }
@@ -145,13 +147,13 @@ export function RetirerDIci({
 
   async function mettreEnGrandesQuestions() {
     try {
-      const message = await ecrirePlacement(
+      const { issue, message } = await ecrirePlacement(
         retraitRangement(etat, questionId, parentId, 'grandesQuestions'),
         "Retirée d'ici : elle est dans tes grandes questions",
       )
       onFermer()
-      onRetiree()
-      toast(message)
+      if (issue === 'ecrit' || issue === 'garde') onRetiree()
+      if (issue === 'ecrit') toast(message)
     } catch (e) {
       setEchec(messageErreur(e))
     }

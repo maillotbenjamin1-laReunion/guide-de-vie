@@ -64,7 +64,8 @@ describe('onglet Fil vert (CA-31 à CA-35)', () => {
     expect(screen.getByRole('button', { name: /^1 question plus loin\s*sous « Question B \? »$/ })).toBeInTheDocument()
     // C : « Je ne sais pas encore », rangée à deux endroits, développée une seule fois (CA-32, CA-33).
     expect(screen.getByRole('button', { name: /^Question C \?\s*\(rangée/ })).toHaveAccessibleName(/^Question C \?\s*\(rangée à plusieurs endroits\)$/)
-    expect(screen.getByRole('button', { name: /^Question C \?,?\s*déjà développée sous « Question A \? »$/ })).toBeInTheDocument()
+    // Nom exact, sans espace avant la virgule.
+    expect(screen.getByRole('button', { name: 'Question C ?, déjà développée sous « Question A ? »' })).toBeInTheDocument()
     expect(jsnp()).toHaveLength(1)
     // Branche non retenue : H absente.
     expect(screen.queryByText('Question H ?')).not.toBeInTheDocument()

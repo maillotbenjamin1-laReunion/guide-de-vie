@@ -1,16 +1,16 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { ecrire } from '../../db/ecrire'
 import { JSNP } from '../../db/types'
 import { enregistrerClassement, ErreurAction } from '../../domain/actions'
 import { classementEffectif } from '../../domain/classement'
 import { questionDansFilVert } from '../../domain/filVert'
 import { texteReponse } from '../../domain/reponses'
 import { ChampTexte } from '../../ui/ChampTexte'
-import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
+import { useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
 import { couper, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
+import { useEcritureControlee } from '../contradictions/ecritureControlee'
 import {
   aChange,
   annonceDeplacement,
@@ -29,12 +29,13 @@ const JSNP_TEXTE = 'Je ne sais pas encore'
 /**
  * Feuille « Réordonner » (CA-20 à CA-22, Design D4) : ↑/↓ sur chaque ligne (« Je ne sais pas encore » compris),
  * « Écarter » / « Garder », puis « Terminé » → « Pourquoi ? » (facultatif) → un nouveau classement daté.
- * Bloquante : seul « Annuler » ferme sans rien enregistrer.
+ * Bloquante : seul « Annuler » ferme sans rien enregistrer. Si le nouveau classement rend active une contradiction,
+ * l'alerte de CA-37 s'affiche par-dessus avant toute écriture.
  */
 export function Reordonner({ questionId, onFermer }: { questionId: string; onFermer: () => void }) {
   const etat = useDonnees()
   const toast = useToast()
-  const attendreEtat = useAttendreEtat()
+  const ecrireControle = useEcritureControlee()
   const id = useId()
   const [initial] = useState(() => classementEffectif(etat, questionId))
   const [b, setB] = useState<Brouillon>(() => brouillonDepuis(initial))
@@ -92,11 +93,14 @@ export function Reordonner({ questionId, onFermer }: { questionId: string; onFer
     enCours.current = true
     try {
       const ecritures = enregistrerClassement(etat, questionId, classementFinal(b, initial), r)
-      await ecrire(ecritures)
-      // La feuille ne se ferme qu'une fois le nouvel ordre affiché (sinon l'ancien apparaît un instant).
-      await attendreEtat(ecritures)
+      // Simulé d'abord : si une contradiction devient active, l'alerte décide (CA-37) ; « Annuler mon changement »
+      // n'écrit rien et ferme la feuille. La feuille ne se ferme qu'une fois le nouvel ordre affiché.
+      const issue = await ecrireControle(ecritures, {
+        origine: { type: 'changement', questionId },
+        message: 'Classement enregistré',
+      })
       onFermer()
-      toast('Classement enregistré')
+      if (issue === 'ecrit') toast('Classement enregistré')
     } catch (e) {
       setErreur(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     } finally {

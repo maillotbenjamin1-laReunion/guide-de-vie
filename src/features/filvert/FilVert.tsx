@@ -8,6 +8,7 @@ import { Ecran } from '../../ui/Ecran'
 import { cheminQuestion } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
 import { Introuvable } from '../bientot/Bientot'
+import { BandeauContradictions } from '../contradictions/Marques'
 import { ArbreFilVert } from './Arbre'
 import { useReplis } from './replis'
 import { texteBilan } from './textes'
@@ -15,7 +16,7 @@ import { texteBilan } from './textes'
 /**
  * Onglet Fil vert (CA-31 à CA-35) : « ce que je pense aujourd'hui », les réponses n°1 de question en question
  * depuis les grandes questions, sur 2 niveaux, puis « N questions plus loin » ; tout déplier / tout replier ;
- * bilan daté en bas.
+ * bilan daté en bas. Bandeau « N contradictions à trancher » en haut (CA-38).
  */
 export function FilVert() {
   const etat = useDonnees()
@@ -29,7 +30,7 @@ export function FilVert() {
   return (
     <Ecran titre="Fil vert">
       <p className="doux">Ce que je pense aujourd'hui : mes réponses n°1, de question en question.</p>
-      {/* Étape 9 : bandeau « N contradictions à trancher » (CA-38). */}
+      <BandeauContradictions />
       {racines.length === 0 ? (
         <div className="note">Pas encore de grande question. Ajoute-en depuis l'Accueil : ton fil vert part de là.</div>
       ) : (

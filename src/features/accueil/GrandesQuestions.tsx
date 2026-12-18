@@ -64,9 +64,9 @@ export function GrandesQuestions() {
 
   async function retirer(id: string) {
     try {
-      const message = await retirerAilleurs(id, RACINE)
+      const { issue, message } = await retirerAilleurs(id, RACINE)
       fermer()
-      toast(message)
+      if (issue === 'ecrit') toast(message)
     } catch (e) {
       setEchec(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }

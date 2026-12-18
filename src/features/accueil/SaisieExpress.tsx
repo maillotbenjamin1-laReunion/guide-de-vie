@@ -38,6 +38,9 @@ export function SaisieExpress() {
       // Vidé seulement si rien n'a été ajouté au champ entre-temps (sinon la suite serait perdue).
       if (texteCourant.current === envoye) {
         texteCourant.current = ''
+        // Effacé tout de suite, sans attendre l'effet (exécuté plus tard) : un rechargement juste après
+        // l'enregistrement ne doit pas faire revenir l'idée déjà ajoutée.
+        brouillon.ecrire('')
         setTexte('')
       }
       setEchec(false)

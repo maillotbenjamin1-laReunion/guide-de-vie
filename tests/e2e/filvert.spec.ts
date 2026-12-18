@@ -876,7 +876,7 @@ test.describe('Accessibilité et mobile (CA-54)', () => {
   test('« N questions plus loin » et les renvois ont un nom accessible complet', async ({ page }) => {
     await injecter(page, fiches(ARBRE))
     await expect(page.getByRole('button', { name: /3 questions plus loin sous « Sous A1 »/ })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Question pont\s*, déjà développée sous « Avons-nous un libre arbitre \?/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Question pont, déjà développée sous « Avons-nous un libre arbitre \?/ })).toBeVisible()
   })
 
   test('toutes les cibles font au moins 44 px et ont un nom (fil vert, replié, branche, vide)', async ({ page }) => {

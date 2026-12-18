@@ -1,0 +1,175 @@
+/**
+ * Simulation avant écriture et alerte de contradiction (CA-37, SPEC §4 « Contradictions »).
+ *
+ * `useEcritureControlee()` remplace `ecrire()` pour les actions qui peuvent rendre active une contradiction
+ * (classement, rétablir, écarter, supprimer une réponse, rangements, lien « contredit ») : les écritures sont
+ * d'abord appliquées à une copie de l'état ; si une contradiction devient active, RIEN n'est écrit avant la
+ * décision : « Garder les deux » (écrit), « Revoir « … » » (écrit puis ouvre l'autre question), « Annuler mon
+ * changement » (n'écrit rien). Sinon, écriture directe.
+ */
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { ecrire } from '../../db/ecrire'
+import type { Contradiction } from '../../db/types'
+import { nouvelles, presenter, type Origine } from '../../domain/contradictions'
+import { appliquer, type Ecritures, type Etat } from '../../domain/etat'
+import { texteReponse } from '../../domain/reponses'
+import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
+import { Feuille } from '../../ui/Feuille'
+import { cheminQuestion } from '../../ui/libelleEcran'
+import { Pastille } from '../../ui/LigneN1'
+import { useNavigation } from '../../ui/Navigation'
+import { couper, surUneLigne } from '../../ui/texte'
+import { useToast } from '../../ui/Toast'
+import { ContexteControle, MESSAGE_ANNULE, MESSAGE_GARDEE, type Controler, type Issue } from './ecritureControlee'
+
+interface AlerteEnCours {
+  ecritures: Ecritures
+  avant: Etat
+  apres: Etat
+  nouvelles: Contradiction[]
+  origine: Origine
+  message?: string
+  resoudre: (i: Issue) => void
+}
+
+const ECHEC = 'Pas enregistré. Réessaie.'
+
+export function FournisseurControle({ children }: { children: ReactNode }) {
+  const etat = useDonnees()
+  const etatCourant = useRef(etat)
+  useLayoutEffect(() => {
+    etatCourant.current = etat
+  })
+  const attendre = useAttendreEtat()
+  const toast = useToast()
+  const { aller } = useNavigation()
+  const [alerte, setAlerte] = useState<AlerteEnCours | null>(null)
+  const [echec, setEchec] = useState<string | undefined>()
+  const enCours = useRef(false)
+
+  const controler = useCallback<Controler>(
+    async (ecritures, options = {}) => {
+      if (!ecritures.length) return 'ecrit'
+      const avant = etatCourant.current
+      const apres = appliquer(ecritures, avant)
+      const n = nouvelles(avant, apres)
+      if (!n.length) {
+        await ecrire(ecritures)
+        await attendre(ecritures)
+        return 'ecrit'
+      }
+      return new Promise<Issue>((resoudre) => {
+        setEchec(undefined)
+        setAlerte({ ecritures, avant, apres, nouvelles: n, origine: options.origine ?? { type: 'changement' }, message: options.message, resoudre })
+      })
+    },
+    [attendre],
+  )
+
+  async function decider(issue: Issue, a: AlerteEnCours, revoir?: string) {
+    if (enCours.current) return
+    enCours.current = true
+    try {
+      if (issue !== 'annule') {
+        await ecrire(a.ecritures)
+        await attendre(a.ecritures)
+      }
+      setAlerte(null)
+      a.resoudre(issue)
+      if (issue === 'annule') toast(MESSAGE_ANNULE)
+      else toast(a.message ? `${a.message}. ${MESSAGE_GARDEE}` : MESSAGE_GARDEE)
+      if (revoir) aller(cheminQuestion(revoir))
+    } catch {
+      // La fenêtre reste ouverte : on peut réessayer ou annuler.
+      setEchec(ECHEC)
+    } finally {
+      enCours.current = false
+    }
+  }
+
+  return (
+    <ContexteControle.Provider value={controler}>
+      {children}
+      {alerte && (
+        <AlerteContradiction
+          alerte={alerte}
+          echec={echec}
+          onGarder={() => void decider('garde', alerte)}
+          onRevoir={(q) => void decider('revoir', alerte, q)}
+          onAnnuler={() => void decider('annule', alerte)}
+        />
+      )}
+    </ContexteControle.Provider>
+  )
+}
+
+
+const texteQuestion = (etat: Etat, reponseId: string): string => {
+  const q = etat.reponses.get(reponseId)?.questionId
+  return (q && etat.questions.get(q)?.texte) || ''
+}
+
+/** Bloc « citation » d'une réponse : intro, texte vert (fil vert), question en `--doux`. */
+function Citation({ etat, intro, reponseId }: { etat: Etat; intro: string; reponseId: string }) {
+  return (
+    <div className="citation-rep">
+      <p className="petit doux">{intro}</p>
+      <strong className="n1 texte-libre">
+        <Pastille />« {texteReponse(etat, reponseId)} »
+      </strong>
+      <span className="petit doux texte-libre">{texteQuestion(etat, reponseId)}</span>
+    </div>
+  )
+}
+
+/**
+ * Fenêtre centrée `alertdialog`, bloquante (Design D4) : titre avec triangle, les deux réponses, trois boutons
+ * pleine largeur (44 px) ; focus initial sur « Garder les deux, je tranche plus tard ».
+ */
+function AlerteContradiction({
+  alerte,
+  echec,
+  onGarder,
+  onRevoir,
+  onAnnuler,
+}: {
+  alerte: AlerteEnCours
+  echec?: string
+  onGarder: () => void
+  onRevoir: (questionId: string) => void
+  onAnnuler: () => void
+}) {
+  const id = useId()
+  const { apres } = alerte
+  const p = presenter(alerte.avant, apres, alerte.nouvelles[0], alerte.origine)
+  const questionB = apres.reponses.get(p.b)?.questionId ?? ''
+  const autres = alerte.nouvelles.length - 1
+  return (
+    <Feuille titre="Contradiction dans ton fil vert" alerte centre bloquante onFermer={onAnnuler} decritPar={`${id}-corps`}>
+      <div id={`${id}-corps`} className="alerte-corps">
+        <Citation etat={apres} intro={p.intro} reponseId={p.a} />
+        <Citation etat={apres} intro="Elle contredit ta n°1 :" reponseId={p.b} />
+        {autres > 0 && (
+          <p className="petit">
+            Et {autres} autre{autres > 1 ? 's contradictions' : ' contradiction'} : tu {autres > 1 ? 'les' : 'la'} retrouveras dans
+            « Contradictions ».
+          </p>
+        )}
+      </div>
+      {echec && (
+        <p className="erreur-champ" role="alert">
+          {echec}
+        </p>
+      )}
+      <button type="button" className="btn btn-principal btn-plein" data-focus onClick={onGarder}>
+        Garder les deux, je tranche plus tard
+      </button>
+      <button type="button" className="btn btn-plein texte-libre" onClick={() => onRevoir(questionB)}>
+        Revoir « {couper(surUneLigne(texteQuestion(apres, p.b)), 40)} »
+      </button>
+      <button type="button" className="btn btn-plein btn-danger" onClick={onAnnuler}>
+        Annuler mon changement
+      </button>
+    </Feuille>
+  )
+}

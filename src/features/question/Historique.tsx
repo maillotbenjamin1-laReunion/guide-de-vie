@@ -7,6 +7,7 @@ import { useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
 import { couper, surUneLigne } from '../../ui/texte'
 import { Introuvable } from '../bientot/Bientot'
+import { EntreeContradiction } from './EntreeContradiction'
 import { EntreeSousQuestion } from './EntreeSousQuestion'
 import { rangsDe, titreClassement, VIA } from './libellesHistorique'
 
@@ -42,6 +43,7 @@ function Entree({ e, etat }: { e: EntreeQuestion; etat: Etat }) {
   const date = <strong>{fmtJourAnnee(e.date)}</strong>
   if (e.type === 'sousQuestion' || e.type === 'sousQuestionRetiree')
     return <EntreeSousQuestion e={e} sous={texteReponse(etat, e.reponseId)} />
+  if (e.type === 'contradiction' || e.type === 'contradictionRetiree') return <EntreeContradiction e={e} avecReponse />
   if (e.type === 'ajoutee') {
     const via = e.via && VIA[e.via]
     return (
@@ -106,7 +108,7 @@ function Entree({ e, etat }: { e: EntreeQuestion; etat: Etat }) {
   )
 }
 
-/** Historique d'une question (CA-30, partie étape 5), du plus récent au plus ancien. */
+/** Historique d'une question (CA-30), du plus récent au plus ancien. */
 export function Historique({ id }: { id: string }) {
   const etat = useDonnees()
   const q = questionActive(etat, id)

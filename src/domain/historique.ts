@@ -5,13 +5,13 @@
  *
  * Étape 5 : classements (avant → après, raison), réponses ajoutées / modifiées / écartées / rétablies.
  * Étape 7 : sous-questions ajoutées (ou rangées aussi ici) et retirées, d'après les `Rattachement`.
- * Les contradictions (étape 9) s'ajouteront ici.
+ * Étape 9 : contradictions marquées et retirées, d'après les `Contradiction` (création, `supprimeLe`).
  */
 import { JSNP, type ClassementVersion, type Reponse, type Via } from '../db/types'
 import { classementsDe, normaliser, type Classement } from './classement'
 import type { Etat } from './etat'
 import { indexDe } from './index'
-import { ajouteeEnN1, historiqueVersions, versionsDe, type EntreeVersion } from './reponses'
+import { ajouteeEnN1, historiqueVersions, texteReponse, versionsDe, type EntreeVersion } from './reponses'
 
 /** Une ligne d'un classement passé : id de réponse (ou `'?'`) et son texte à cette date. */
 export interface LigneHisto {
@@ -99,8 +99,47 @@ function entreesSousQuestions(etat: Etat, reponseId: string): EntreeSousQuestion
   return sortie
 }
 
+/** Un lien « contredit » marqué (ou retiré) sur une réponse, d'après sa fiche `Contradiction` (CA-30). */
+interface ChampsContradiction {
+  date: string
+  /** Réponse concernée (de la question, ou la réponse dont on lit l'historique). */
+  reponseId: string
+  /** Texte actuel de cette réponse. */
+  texte: string
+  /** L'autre réponse du lien et son texte actuel. */
+  autreId: string
+  autreTexte: string
+  via?: Via
+}
+export type EntreeContradiction =
+  | ({ type: 'contradiction' } & ChampsContradiction)
+  | ({ type: 'contradictionRetiree' } & ChampsContradiction)
+
+/**
+ * Liens « contredit » d'une réponse, y compris retirés. Un lien retiré puis remarqué reprend la même fiche : seul
+ * son dernier marquage (et son retrait éventuel) apparaît, comme pour un rangement.
+ */
+function entreesContradictions(etat: Etat, reponseId: string): (EntreeContradiction & { cle: string })[] {
+  const sortie: (EntreeContradiction & { cle: string })[] = []
+  for (const c of etat.contradictions.values()) {
+    if (c.a === c.b || (c.a !== reponseId && c.b !== reponseId)) continue
+    const autreId = c.a === reponseId ? c.b : c.a
+    const base = {
+      reponseId,
+      texte: texteReponse(etat, reponseId),
+      autreId,
+      autreTexte: texteReponse(etat, autreId),
+      ...(c.via && c.via !== 'saisie' ? { via: c.via } : {}),
+    }
+    sortie.push({ type: 'contradiction', date: c.creeLe, ...base, cle: c.id })
+    if (c.supprimeLe) sortie.push({ type: 'contradictionRetiree', date: c.supprimeLe, ...base, cle: c.id })
+  }
+  return sortie
+}
+
 export type EntreeQuestion =
   | EntreeSousQuestion
+  | EntreeContradiction
   | { type: 'ajoutee'; date: string; reponseId: string; texte: string; enN1: boolean; via?: Via }
   | (Extract<EntreeVersion, { type: 'modifiee' }> & { reponseId: string })
   | {
@@ -134,9 +173,11 @@ function differences(e: EtapeClassement) {
 const POIDS: Record<EntreeQuestion['type'], number> = {
   classement: 0,
   modifiee: 1,
-  sousQuestionRetiree: 2,
-  sousQuestion: 3,
-  ajoutee: 4,
+  contradictionRetiree: 2,
+  contradiction: 3,
+  sousQuestionRetiree: 4,
+  sousQuestion: 5,
+  ajoutee: 6,
 }
 
 /**
@@ -164,6 +205,15 @@ export function historiqueQuestion(etat: Etat, questionId: string): EntreeQuesti
     }
     for (const e of entreesSousQuestions(etat, r.id)) sortie.push({ ...e, cle: `${r.id}>${e.questionId}` })
   }
+  // Un lien entre deux réponses de la même question n'apparaît qu'une fois.
+  const liens = new Set<string>()
+  for (const r of indexDe(etat).reponsesParQuestion.get(questionId) ?? [])
+    for (const e of entreesContradictions(etat, r.id)) {
+      const cle = `${e.type}:${e.cle}`
+      if (liens.has(cle)) continue
+      liens.add(cle)
+      sortie.push(e)
+    }
   for (const e of etapesClassement(etat, questionId)) {
     if (e.ajoutEnN1) continue
     const d = differences(e)
@@ -202,6 +252,7 @@ export interface Place {
 export type EntreeReponse =
   | EntreeVersion
   | EntreeSousQuestion
+  | EntreeContradiction
   | { type: 'rang'; date: string; avant: Place; apres: Place; raison?: string }
   | { type: 'ecartee'; date: string; raison?: string }
   | { type: 'retablie'; date: string; raison?: string }
@@ -215,7 +266,7 @@ function placeDans(ordre: readonly string[], id: string): Place | null {
 /**
  * Historique d'une réponse, du plus récent au plus ancien : ajout (en n°1 le cas échéant), versions du texte
  * (anciens textes intacts), changements de rang (y compris quand une autre réponse passe devant), écartée,
- * rétablie, avec la raison donnée au classement.
+ * rétablie, avec la raison donnée au classement ; sous-questions et contradictions marquées / retirées.
  */
 export function historiqueReponse(etat: Etat, reponseId: string): EntreeReponse[] {
   const r = etat.reponses.get(reponseId)
@@ -223,6 +274,11 @@ export function historiqueReponse(etat: Etat, reponseId: string): EntreeReponse[
   const sortie: EntreeReponse[] = [...historiqueVersions(etat, reponseId)]
   // Plus anciennes d'abord : le tri final inverse l'ordre d'insertion à date égale.
   sortie.push(...entreesSousQuestions(etat, reponseId).sort((a, b) => instant(a.date) - instant(b.date)))
+  sortie.push(
+    ...entreesContradictions(etat, reponseId)
+      .sort((a, b) => instant(a.date) - instant(b.date))
+      .map(({ cle: _cle, ...e }) => e as EntreeContradiction),
+  )
   for (const e of etapesClassement(etat, r.questionId)) {
     if (e.ajoutEnN1 === reponseId) continue
     const raison = e.version.raison ? { raison: e.version.raison } : {}

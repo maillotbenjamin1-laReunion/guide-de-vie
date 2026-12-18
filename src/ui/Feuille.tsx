@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Icone } from './Icone'
 
 /** Zone réellement visible (sans le clavier iOS), d'après `visualViewport`. */
 function useZoneVisible(): { top: number; height: number } | null {
@@ -31,11 +32,17 @@ interface Props {
   /** En-tête avec actions de part et d'autre du titre (Réordonner : « Annuler » · titre · « Terminé »). */
   gauche?: ReactNode
   droite?: ReactNode
+  /** Titre d'alerte (triangle `--alerte`) : fenêtre de contradiction (Design D4). */
+  alerte?: boolean
+  /** Id de l'élément qui décrit la fenêtre (`aria-describedby`). */
+  decritPar?: string
 }
 
 /**
  * Feuille du bas (Design D4) : `role="dialog"`, arrière-plan `inert`, focus sur
  * `[data-focus]` sinon le titre ; à la fermeture, retour du focus à l'élément d'origine.
+ * Une feuille peut s'ouvrir par-dessus une autre (alerte de contradiction pendant « Réordonner ») : celles du
+ * dessous deviennent inertes tant qu'elle est ouverte.
  */
 export function Feuille({
   titre,
@@ -46,9 +53,12 @@ export function Feuille({
   grande = false,
   gauche,
   droite,
+  alerte = false,
+  decritPar,
 }: Props) {
   const idTitre = useId()
   const ref = useRef<HTMLDivElement>(null)
+  const refVoile = useRef<HTMLDivElement>(null)
   const zone = useZoneVisible()
   const fermer = useRef(onFermer)
   useLayoutEffect(() => {
@@ -59,13 +69,21 @@ export function Feuille({
     const avant = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const vue = document.getElementById('vue')
     vue?.setAttribute('inert', '')
+    const moi = refVoile.current
+    const conteneur = moi?.parentElement ?? null
+    const dessous = conteneur ? [...conteneur.children].filter((el) => el !== moi && !el.hasAttribute('inert')) : []
+    for (const el of dessous) el.setAttribute('inert', '')
     const cible =
       ref.current?.querySelector<HTMLElement>('[data-focus]') ?? ref.current?.querySelector<HTMLElement>('h2')
     cible?.focus()
     return () => {
-      vue?.removeAttribute('inert')
+      for (const el of dessous) el.removeAttribute('inert')
+      // L'écran ne redevient actif que si aucune autre feuille n'est encore ouverte.
+      const autres = conteneur ? [...conteneur.children].some((el) => el !== moi) : false
+      if (!autres) vue?.removeAttribute('inert')
       if (avant && document.contains(avant)) avant.focus({ preventScroll: true })
-      else document.getElementById('titre-ecran')?.focus({ preventScroll: true })
+      else if (!autres && (!document.activeElement || document.activeElement === document.body))
+        document.getElementById('titre-ecran')?.focus({ preventScroll: true })
     }
   }, [])
 
@@ -80,6 +98,7 @@ export function Feuille({
 
   const voile = (
     <div
+      ref={refVoile}
       className={centre ? 'voile centre' : 'voile'}
       style={zone ? { top: zone.top, height: zone.height, bottom: 'auto' } : undefined}
       onClick={(e) => {
@@ -92,6 +111,7 @@ export function Feuille({
         role={centre ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-labelledby={idTitre}
+        aria-describedby={decritPar}
       >
         {gauche || droite ? (
           <div className="feuille-entete">
@@ -102,7 +122,8 @@ export function Feuille({
             {droite}
           </div>
         ) : (
-          <h2 id={idTitre} tabIndex={-1}>
+          <h2 id={idTitre} tabIndex={-1} className={alerte ? 'alerte-titre' : undefined}>
+            {alerte && <Icone nom="alerte" />}
             {titre}
           </h2>
         )}

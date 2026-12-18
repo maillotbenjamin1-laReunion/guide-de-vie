@@ -1,13 +1,21 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ecrire } from '../../db/ecrire'
 import { sousQuestions } from '../../domain/arbre'
-import { ajouterSousQuestion, ecarterReponse, ErreurAction, suppressionReponse } from '../../domain/actions'
+import {
+  ajouterSousQuestion,
+  ecarterReponse,
+  ErreurAction,
+  marquerContradiction,
+  retirerContradiction,
+  suppressionReponse,
+} from '../../domain/actions'
 import { estEcartee, rang as rangDe } from '../../domain/classement'
+import { liensDe } from '../../domain/contradictions'
 import { fmtJourAnnee } from '../../domain/dates'
 import { questionDansFilVert } from '../../domain/filVert'
 import { questionActive } from '../../domain/questions'
 import { historiqueReponse, libelleRang, type EntreeReponse } from '../../domain/historique'
-import { versionCourante } from '../../domain/reponses'
+import { texteReponse, versionCourante } from '../../domain/reponses'
 import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
@@ -16,11 +24,15 @@ import { avecPlacees, phraseOrphelins } from '../accueil/textes'
 import { FormulaireQuestion } from '../question/FormulaireQuestion'
 import { LignesSousQuestions } from '../question/SousQuestions'
 import { Ecran } from '../../ui/Ecran'
-import { cheminQuestion } from '../../ui/libelleEcran'
+import { cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
 import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
+import { SelecteurReponse } from '../../ui/Selecteur'
 import { couper, surUneLigne } from '../../ui/texte'
 import { Introuvable } from '../bientot/Bientot'
+import { useEcritureControlee } from '../contradictions/ecritureControlee'
+import { Attention, CorpsLien } from '../contradictions/Marques'
+import { EntreeContradiction } from '../question/EntreeContradiction'
 import { EntreeSousQuestion } from '../question/EntreeSousQuestion'
 import { VIA } from '../question/libellesHistorique'
 import { etiquetteRang } from './etiquette'
@@ -30,6 +42,7 @@ const raisonDe = (e: { raison?: string }) => e.raison && <p className="citation 
 
 function Entree({ e }: { e: EntreeReponse }) {
   if (e.type === 'sousQuestion' || e.type === 'sousQuestionRetiree') return <EntreeSousQuestion e={e} />
+  if (e.type === 'contradiction' || e.type === 'contradictionRetiree') return <EntreeContradiction e={e} />
   if (e.type === 'rang' || e.type === 'ecartee' || e.type === 'retablie')
     return (
       <li>
@@ -76,13 +89,14 @@ function Entree({ e }: { e: EntreeReponse }) {
   )
 }
 
-type Feuilles = 'modifier' | 'sousQuestion' | 'supprimer' | null
+type Feuilles = 'modifier' | 'sousQuestion' | 'supprimer' | 'marquer' | null
 
 /**
- * Vue d'une réponse (CA-23, parties étapes 4, 5 et 7) : rang, texte, « Pourquoi j'y crois », Modifier (CA-24),
- * « Sous-questions (N) » (CA-25), son historique (versions, rangs, sous-questions) et « Supprimer cette
- * réponse… » avec « Écarter » proposé d'abord (CA-29).
- * Science (étape 10), contradictions (9) et astuces (12) arrivent avec leurs étapes.
+ * Vue d'une réponse (CA-23, parties étapes 4, 5, 7 et 9) : rang, texte, « Pourquoi j'y crois », Modifier (CA-24),
+ * « Contredit (N) » avec « Marquer une contradiction » (CA-36, CA-39), « Sous-questions (N) » (CA-25), son
+ * historique (versions, rangs, sous-questions, contradictions) et « Supprimer cette réponse… » avec « Écarter »
+ * proposé d'abord (CA-29). Écarter ou supprimer la n°1 fait monter la suivante : simulé d'abord (CA-37).
+ * Science (étape 10) et astuces (12) arrivent avec leurs étapes.
  */
 export function Reponse({ id }: { id: string }) {
   const etat = useDonnees()
@@ -90,8 +104,11 @@ export function Reponse({ id }: { id: string }) {
   const { aller } = nav
   const toast = useToast()
   const attendre = useAttendreEtat()
+  const ecrireControle = useEcritureControlee()
   const [feuille, setFeuille] = useState<Feuilles>(null)
   const [echec, setEchec] = useState<string | undefined>()
+  const [echecLien, setEchecLien] = useState<string | undefined>()
+  const boutonMarquer = useRef<HTMLButtonElement>(null)
   const r = etat.reponses.get(id)
   const q = r && !r.supprimeLe ? questionActive(etat, r.questionId) : undefined
   const v = versionCourante(etat, id)
@@ -102,6 +119,8 @@ export function Reponse({ id }: { id: string }) {
   const histo = historiqueReponse(etat, id)
   const sous = sousQuestions(etat, id)
   const ecartee = estEcartee(etat, id)
+  const liens = liensDe(etat, id)
+  const actives = liens.some((l) => l.active)
   const fermer = () => {
     setFeuille(null)
     setEchec(undefined)
@@ -117,24 +136,51 @@ export function Reponse({ id }: { id: string }) {
 
   async function ecarter() {
     try {
-      const e = ecarterReponse(etat, id)
-      await ecrire(e)
-      await attendre(e)
+      const message = "Réponse écartée : elle reste dans l'historique"
+      const issue = await ecrireControle(ecarterReponse(etat, id), { origine: { type: 'changement', questionId: q!.id }, message })
       fermer()
-      toast("Réponse écartée : elle reste dans l'historique")
+      if (issue === 'ecrit') toast(message)
     } catch (e) {
       erreur(e)
+    }
+  }
+
+  /** « Marquer une contradiction » (CA-36) : simulé d'abord, l'alerte s'affiche si le lien devient actif (CA-37). */
+  async function marquer(autre: string) {
+    try {
+      const message = 'Contradiction marquée des deux côtés'
+      const issue = await ecrireControle(marquerContradiction(etat, id, autre), { origine: { type: 'lien', reponseId: id }, message })
+      fermer()
+      if (issue === 'ecrit') toast(message)
+    } catch (e) {
+      fermer()
+      toast(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
+    }
+  }
+
+  async function retirerLien(lienId: string) {
+    try {
+      const e = retirerContradiction(etat, lienId)
+      await ecrire(e)
+      await attendre(e)
+      setEchecLien(undefined)
+      // La ligne disparaît : le focus passe sur « Marquer une contradiction ».
+      boutonMarquer.current?.focus()
+      toast('Lien « contredit » retiré')
+    } catch (e) {
+      setEchecLien(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }
 
   async function supprimer() {
     try {
       const r = suppressionReponse(etat, id)
-      await ecrire(r.ecritures)
-      await attendre(r.ecritures)
+      const message = avecPlacees('Réponse supprimée', r.placees.map((q) => etat.questions.get(q)?.texte ?? ''))
+      const issue = await ecrireControle(r.ecritures, { origine: { type: 'changement', questionId: q!.id }, message })
       fermer()
-      nav.retour()
-      toast(avecPlacees('Réponse supprimée', r.placees.map((q) => etat.questions.get(q)?.texte ?? '')))
+      // « Revoir » a déjà ouvert l'autre question ; « Annuler » laisse la réponse : on reste ici.
+      if (issue === 'ecrit' || issue === 'garde') nav.retour()
+      if (issue === 'ecrit') toast(message)
     } catch (e) {
       erreur(e)
     }
@@ -163,6 +209,41 @@ export function Reponse({ id }: { id: string }) {
           </button>
         </div>
       </section>
+      <section className={actives ? 'carte carte-pad bloc-contredit' : 'carte carte-pad'} aria-labelledby="t-contredit">
+        <h2 id="t-contredit" className="section-titre">
+          {actives ? <Attention texte={`Contredit (${liens.length})`} /> : `Contredit (${liens.length})`}
+        </h2>
+        {liens.length > 0 ? (
+          <ul className="liste liste-contredit">
+            {liens.map((l) => (
+              <li key={l.contradiction.id}>
+                <button type="button" className="ligne-lien" onClick={() => aller(cheminReponse(l.autre))}>
+                  <CorpsLien etat={etat} reponseId={l.autre} horsFilVert={!l.active} aTrancher={l.active} />
+                  <Icone nom="droite" />
+                </button>
+                <button
+                  type="button"
+                  className="btn-texte btn-retirer-contra"
+                  aria-label={`Retirer le lien « contredit » avec « ${couper(surUneLigne(texteReponse(etat, l.autre)), 40)} »`}
+                  onClick={() => void retirerLien(l.contradiction.id)}
+                >
+                  Retirer
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="petit doux texte-section">Aucune contradiction marquée.</p>
+        )}
+        {echecLien && (
+          <p className="erreur-champ" role="alert">
+            {echecLien}
+          </p>
+        )}
+        <button ref={boutonMarquer} type="button" className="btn-texte" onClick={() => setFeuille('marquer')}>
+          <Icone nom="plus" petite /> Marquer une contradiction
+        </button>
+      </section>
       <section className="carte carte-pad" aria-labelledby="t-sous">
         <h2 id="t-sous" className="section-titre">
           Sous-questions ({sous.length})
@@ -190,6 +271,14 @@ export function Reponse({ id }: { id: string }) {
         Supprimer cette réponse…
       </button>
       {feuille === 'modifier' && <ModifierReponse reponseId={id} onFermer={fermer} />}
+      {feuille === 'marquer' && (
+        <SelecteurReponse
+          titre="Contredit quelle réponse ?"
+          exclure={[id, ...liens.map((l) => l.autre)]}
+          onChoisir={(autre) => void marquer(autre)}
+          onFermer={fermer}
+        />
+      )}
       {feuille === 'sousQuestion' && (
         <FormulaireQuestion
           titre="Nouvelle sous-question"

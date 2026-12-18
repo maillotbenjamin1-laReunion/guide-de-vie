@@ -4,6 +4,7 @@ import { useHashLocation } from 'wouter/use-hash-location'
 import { useEtat } from './db/etat'
 import { causeProbable, ouvrirEtPreparer } from './db/ouvrir'
 import { demanderStockagePersistant } from './db/stockage'
+import { FournisseurControle } from './features/contradictions/Controle'
 import { ErreurDonnees } from './features/demarrage/ErreurDonnees'
 import { Routes } from './routes'
 import { Chargement } from './ui/Chargement'
@@ -31,11 +32,14 @@ function Coquille() {
   if (!instantane) return <Chargement />
   return (
     <FournisseurEtat instantane={instantane}>
-      <div className="vue" id="vue">
-        <Routes />
-        <Onglets />
-      </div>
-      <div id="feuilles" />
+      {/* Simulation avant écriture + alerte de contradiction (CA-37), partagée par tous les écrans. */}
+      <FournisseurControle>
+        <div className="vue" id="vue">
+          <Routes />
+          <Onglets />
+        </div>
+        <div id="feuilles" />
+      </FournisseurControle>
     </FournisseurEtat>
   )
 }

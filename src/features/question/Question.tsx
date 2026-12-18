@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { ecrire } from '../../db/ecrire'
 import { JSNP, RACINE } from '../../db/types'
 import { parents, sousQuestions } from '../../domain/arbre'
 import {
@@ -11,12 +10,13 @@ import {
   retablirReponse,
 } from '../../domain/actions'
 import { classementEffectif, reponsesActives } from '../../domain/classement'
+import { liensDe } from '../../domain/contradictions'
 import { questionDansFilVert } from '../../domain/filVert'
 import { historiqueQuestion } from '../../domain/historique'
 import { questionActive } from '../../domain/questions'
 import { texteReponse } from '../../domain/reponses'
 import { contexteQuestion, libellesAriane } from '../../ui/ariane'
-import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
+import { useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
@@ -26,6 +26,8 @@ import { couper, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { Introuvable } from '../bientot/Bientot'
 import { Reordonner } from '../classement/Reordonner'
+import { useEcritureControlee } from '../contradictions/ecritureControlee'
+import { Attention } from '../contradictions/Marques'
 import { FormulaireQuestion } from './FormulaireQuestion'
 import { FormulaireReponse } from './FormulaireReponse'
 import { RangerAussiSous, RetirerDIci, SupprimerQuestion } from './Rangements'
@@ -91,7 +93,7 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
   const nav = useNavigation()
   const { aller } = nav
   const toast = useToast()
-  const attendre = useAttendreEtat()
+  const ecrireControle = useEcritureControlee()
   const retirerAilleurs = useRetirerAilleurs()
   const [feuille, setFeuille] = useState<Feuilles>(null)
   const [echecMenu, setEchecMenu] = useState<string | undefined>()
@@ -133,10 +135,10 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
     if (ici === null) return
     if (estDernierEndroit(etat, id, ici)) return setFeuille({ type: 'dernier', parentId: ici })
     try {
-      const message = await retirerAilleurs(id, ici)
+      const { issue, message } = await retirerAilleurs(id, ici)
       fermer()
-      nav.retour()
-      toast(message)
+      if (issue === 'ecrit' || issue === 'garde') nav.retour()
+      if (issue === 'ecrit') toast(message)
     } catch (e) {
       setEchecMenu(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
@@ -144,11 +146,11 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
 
   async function mettreEnGrandesQuestions() {
     try {
-      const e = mettreDansGrandesQuestions(etat, id)
-      await ecrire(e)
-      await attendre(e)
+      const message = 'Elle est dans tes grandes questions'
+      // Sa n°1 entre dans le fil vert : simulée d'abord (CA-37).
+      const issue = await ecrireControle(mettreDansGrandesQuestions(etat, id), { origine: { type: 'changement' }, message })
       fermer()
-      toast('Elle est dans tes grandes questions')
+      if (issue === 'ecrit') toast(message)
     } catch (e) {
       setEchecMenu(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
@@ -158,9 +160,11 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
     try {
       const ecritures = retablirReponse(etat, rid)
       retablie.current = rid
-      await ecrire(ecritures)
+      const message = 'Rétablie en dernier du classement'
+      const issue = await ecrireControle(ecritures, { origine: { type: 'changement', questionId: id }, message })
+      if (issue === 'annule') retablie.current = null
       setErreurRetablir(undefined)
-      toast('Rétablie en dernier du classement')
+      if (issue === 'ecrit') toast(message)
     } catch (e) {
       retablie.current = null
       setErreurRetablir(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
@@ -240,6 +244,8 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
             const vert = tete && filVert
             const ouvert = deplies[x] ?? tete
             const nbSous = sousQuestions(etat, x).length
+            const liens = liensDe(etat, x)
+            const actives = liens.filter((l) => l.active).length
             return (
               <li key={x} className={vert ? 'rep est-n1' : 'rep'}>
                 <div className="rep-ligne">
@@ -251,6 +257,16 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
                       <span className="sr">{`Réponse n°${rang}${vert ? ', dans ton fil vert' : ''} :`}</span>{' '}
                       <span className="texte-libre">{texteReponse(etat, x)}</span>
                     </button>
+                    {liens.length > 0 && (
+                      // Contradictions (CA-38, CA-39) : triangle orange si au moins une est active, sinon « (hors fil vert) ».
+                      <p className="rep-meta">
+                        {actives > 0 ? (
+                          <Attention texte={`${liens.length} contradiction${liens.length > 1 ? 's' : ''}`} />
+                        ) : (
+                          `${liens.length} contradiction${liens.length > 1 ? 's' : ''} (hors fil vert)`
+                        )}
+                      </p>
+                    )}
                     <button
                       type="button"
                       className="btn-deplier"

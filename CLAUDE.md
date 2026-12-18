@@ -75,9 +75,11 @@ src/domain/    logique pure testée : ids, etat, index (index en mémoire mis en
                de départ), classement, questions (grandes questions), reponses (versions), historique (question et
                réponse, reconstruit), actions, sauvegarde, recherche (MiniSearch), arbre (graphe : parents,
                sous-questions, boucles, plus court chemin, sans place, orphelins), filVert (emplacement canonique,
-               arbre affiché avec renvois, chemin d'une branche, « N questions plus loin », bilan) ; à venir :
-               contradictions, science, approfondir/
-src/features/  un dossier par écran
+               arbre affiché avec renvois, chemin d'une branche, « N questions plus loin », bilan), contradictions
+               (actives, liens d'une réponse, `nouvelles`/`nouvellesApres`, présentation de l'alerte) ; à venir :
+               science, approfondir/
+src/features/  un dossier par écran ; contradictions/ : Controle.tsx (FournisseurControle + alerte CA-37, monté dans
+               App.tsx), ecritureControlee.ts (useEcritureControlee), Contradictions.tsx (écran), Marques.tsx (bandeau, marques)
 src/ui/        composants partagés (Selecteur : SelecteurReponse/SelecteurQuestion, ChampRecherche, Surligne, Resultats,
                feuilles, alertes…), plateforme.ts (iOS, installée, tactile), session.ts (textes en sessionStorage),
                ariane.ts (fil d'Ariane et endroit courant d'une question, depuis la pile d'écrans)
@@ -103,6 +105,9 @@ maquette/      référence validée (ne pas modifier, non déployée)
 - Recherche (`domain/recherche.ts`) : un seul index MiniSearch partagé (`indexRecherche(etat)`), **incrémental** (compare chaque document à sa dernière version indexée). Normalisation `normaliser` (minuscules, sans accents, œ → oe), préfixe, fautes tolérées selon la longueur (0 jusqu'à 3 lettres, 1 jusqu'à 6, puis 2) + variantes à lettres voisines inversées. Un nouveau type cherchable = un extracteur dans `EXTRACTEURS` (astuces : étape 12, groupe déjà prévu dans `ORDRE_GROUPES`). Surlignage par `segmenter` → `<Surligne>` (jamais d'`innerHTML`). Les sélecteurs (`ui/Selecteur.tsx`) utilisent le même index.
 - Fermer une feuille après une écriture qui change ce qu'il y a derrière : `await ecrire(e); await attendreEtat(e); onFermer()` (`useAttendreEtat`, `ui/Donnees.tsx`) — sinon l'ancien état s'affiche un instant (l'état est relu après la transaction).
 - Graphe : tout parcours de questions tient un ensemble « déjà vu » (les boucles sont interdites à la création mais possibles après fusion).
+- Contradictions (étape 9) : lien `Contradiction` sans sens, id `a~b` trié (`marquerContradiction` / `retirerContradiction`, un lien retiré puis remarqué reprend la même fiche). Active = les deux réponses dans le fil vert (`contradictionsActives`). Réponse modifiée : le lien reste ; écartée / hors fil vert : listé « (hors fil vert) », sans alerte ; supprimée (ou sa question) : rien n'est écrit, le lien est ignoré à l'affichage. **Toute action qui peut rendre une contradiction active passe par `useEcritureControlee()`** (`features/contradictions/ecritureControlee.ts`) au lieu de `ecrire()` : simulation (`appliquer` + `nouvelles`), alerte bloquante si besoin, et une `Issue` (`ecrit` → l'appelant affiche son message ; `garde`/`revoir` → message déjà affiché, et après `revoir` ne pas naviguer ; `annule` → rien n'est écrit). Branché sur Réordonner, Rétablir, Écarter, supprimer une réponse / une question, Ranger aussi sous, Retirer d'ici, mettre dans les grandes questions, Marquer une contradiction ; à brancher sur Approfondir (étape 11). Pas d'alerte après une fusion (bandeau seulement).
+- Feuilles empilées : une `Feuille` ouverte par-dessus une autre (alerte de contradiction) rend celles du dessous `inert` ; l'écran ne redevient actif qu'à la fermeture de la dernière.
+- Noms accessibles : un texte `.sr` (position absolue) compte comme un bloc dans le calcul du nom → le navigateur ajoute des espaces autour (« Question , déjà… ») ; pour une ponctuation collée, utiliser `aria-label`.
 - L'IA ne modifie jamais le classement ; tout texte collé/importé est du texte brut (pas de `dangerouslySetInnerHTML`).
 - Le vert est réservé au fil vert ; l'indicateur science n'utilise jamais le vert ni la couleur seule.
 - Changement de schéma après mise en ligne : nouvelle `db.version(n)` + migration + `schemaVersion` d'export + test de fusion.

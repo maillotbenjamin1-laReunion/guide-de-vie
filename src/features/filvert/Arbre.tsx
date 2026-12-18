@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { RACINE } from '../../db/types'
 import { parents } from '../../domain/arbre'
+import { enContradiction } from '../../domain/contradictions'
 import type { Etat } from '../../domain/etat'
 import { questionsPlusLoin, type NoeudDeveloppe, type NoeudFilVert, type NoeudRenvoi } from '../../domain/filVert'
 import { texteReponse } from '../../domain/reponses'
@@ -10,6 +11,7 @@ import { cheminBrancheFilVert, cheminQuestion, cheminReponse } from '../../ui/li
 import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne } from '../../ui/texte'
+import { MarqueAlerte } from '../contradictions/Marques'
 import { estReplie, useReplis, type Replis } from './replis'
 
 /**
@@ -55,9 +57,14 @@ function lieuDeveloppement(etat: Etat, n: NoeudRenvoi): string {
 function Renvoi({ n, c }: { n: NoeudRenvoi; c: Contexte }) {
   return (
     <li>
-      <button type="button" className="fv-renvoi" onClick={() => c.aller(cheminBrancheFilVert(n.questionId))}>
+      <button
+        type="button"
+        className="fv-renvoi"
+        // Nom explicite : un texte masqué (`.sr`, hors flux) ajoute une espace avant la virgule (« … , déjà »).
+        aria-label={`${surUneLigne(texteQuestion(c.etat, n.questionId))}, déjà développée sous ${lieuDeveloppement(c.etat, n)}`}
+        onClick={() => c.aller(cheminBrancheFilVert(n.questionId))}
+      >
         <span className="fv-renvoi-q texte-libre">{texteQuestion(c.etat, n.questionId)}</span>
-        <span className="sr">, </span>
         <span className="fv-vu">
           <Icone nom="partage" petite />
           <span className="texte-libre">déjà développée sous {lieuDeveloppement(c.etat, n)}</span>
@@ -126,7 +133,10 @@ function Developpee({ n, niveau, c }: { n: NoeudDeveloppe; niveau: number; c: Co
           <span className="texte-libre">
             <Pastille />
             {texteReponse(c.etat, n.reponseId)}
+            {enContradiction(c.etat, n.reponseId) && <span className="sr"> (en contradiction)</span>}
           </span>
+          {/* Réponse dans une contradiction active (CA-38) : triangle d'alerte en bout de ligne. */}
+          {enContradiction(c.etat, n.reponseId) && <MarqueAlerte />}
         </button>
       ) : (
         <button type="button" className="fv-r jsnp" onClick={ouvrirQuestion}>

@@ -15,7 +15,7 @@ import {
 import { creeraitUneBoucle, ordreSuivant, orphelinsAPlacer, parents } from './arbre'
 import { classementEffectif, dernierClassement, reponsesActives, type Classement } from './classement'
 import { appliquer, type Ecriture, type Ecritures, type Etat } from './etat'
-import { idRattachement, nouvelId } from './ids'
+import { idContradiction, idRattachement, nouvelId } from './ids'
 import { grandesQuestions } from './questions'
 import { versionCourante } from './reponses'
 
@@ -457,6 +457,44 @@ export function ecarterReponse(etat: Etat, reponseId: string, ctx: Contexte = co
     '',
     ctx,
   )
+}
+
+/* ---------- Contradictions (CA-36, CA-38) ---------- */
+
+/**
+ * « Marquer une contradiction » entre deux réponses (CA-36) : un seul lien, sans sens, à id déterministe `a~b`
+ * trié (le même sur tous les appareils : pas de doublon à la fusion). Un lien retiré puis remarqué reprend la même
+ * fiche (sans `supprimeLe`, daté de maintenant), comme un rangement.
+ * À simuler avant d'écrire (`nouvellesApres`) : l'alerte de CA-37 s'affiche si le lien devient actif.
+ */
+export function marquerContradiction(
+  etat: Etat,
+  reponseId: string,
+  autreId: string,
+  ctx: Contexte = contexteParDefaut,
+  via: Via = 'saisie',
+): Ecritures {
+  reponseOuErreur(etat, reponseId)
+  reponseOuErreur(etat, autreId)
+  if (reponseId === autreId) throw new ErreurAction('Une réponse ne peut pas se contredire elle-même.')
+  const id = idContradiction(reponseId, autreId)
+  const [a, b] = reponseId < autreId ? [reponseId, autreId] : [autreId, reponseId]
+  const ancien = etat.contradictions.get(id)
+  const now = ctx.maintenant()
+  if (ancien && !ancien.supprimeLe) throw new ErreurAction('Elles sont déjà marquées comme contradictoires.')
+  if (ancien) {
+    const { supprimeLe: _retire, ...reste } = ancien
+    return [{ table: 'contradictions', fiche: { ...reste, a, b, via, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) } }]
+  }
+  return [{ table: 'contradictions', fiche: { id, a, b, via, creeLe: now, modifieLe: now } }]
+}
+
+/** « Ce n'est plus une contradiction » (CA-38) : retrait logique, daté (l'historique le garde). */
+export function retirerContradiction(etat: Etat, id: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  const c = etat.contradictions.get(id)
+  if (!c || c.supprimeLe) throw new ErreurAction("Ce lien « contredit » n'existe plus.")
+  const now = ctx.maintenant()
+  return [{ table: 'contradictions', fiche: { ...c, supprimeLe: now, modifieLe: modifieApres(c.modifieLe, now) } }]
 }
 
 /* ---------- Ranger une idée (CA-3) ---------- */

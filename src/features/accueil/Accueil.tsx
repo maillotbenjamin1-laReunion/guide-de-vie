@@ -5,6 +5,7 @@ import { Ecran } from '../../ui/Ecran'
 import { couper, surUneLigne } from '../../ui/texte'
 import { Icone } from '../../ui/Icone'
 import { useNavigation } from '../../ui/Navigation'
+import { BandeauContradictions } from '../contradictions/Marques'
 import { BandeauMiseAJour } from '../maj/BandeauMiseAJour'
 import { BandeauSafari, BandeauSauvegarde } from './Bandeaux'
 import { GrandesQuestions } from './GrandesQuestions'
@@ -29,6 +30,7 @@ export function Accueil() {
       {/* Ordre des bandeaux (Design D4) : Safari > Mise à jour > Contradictions > Sauvegarde. */}
       <BandeauSafari />
       <BandeauMiseAJour />
+      <BandeauContradictions />
       <BandeauSauvegarde />
       <SaisieExpress />
       <div className="carte">

@@ -182,7 +182,7 @@ details summary { min-height: 44px; display: flex; align-items: center; color: v
 .fv-q .espace { width: 20px; flex: none; }
 .fv-r { display: flex; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: 4px 4px 8px 26px; background: none; border: 0; text-align: left; color: var(--vert); font-weight: 600; }
 .fv-r.jsnp { color: var(--doux); font-weight: 400; }
-.fv-r .attention { margin-left: auto; padding-left: 8px; }
+.fv-r .attention { flex: none; margin-left: auto; padding-left: 8px; }
 .fv-enfants { margin-left: 9px; padding-left: 8px; border-left: 2px solid var(--vert-fil); }
 .fv-loin { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 4px 4px 4px 26px; background: none; border: 0; color: var(--accent); font-weight: 600; text-align: left; }
 .fv-vu { display: flex; align-items: flex-start; gap: 6px; padding: 2px 4px 8px 26px; color: var(--doux); font-size: .9375rem; font-weight: 400; }
@@ -190,7 +190,7 @@ details summary { min-height: 44px; display: flex; align-items: center; color: v
 .fv-renvoi { display: block; width: 100%; min-height: 44px; padding: 0; background: none; border: 0; text-align: left; color: var(--texte); }
 .fv-renvoi-q { display: block; padding: 10px 4px 2px 26px; font-weight: 600; }
 .fv-arbre { min-width: 0; }
-.fv-q > .texte-libre, .fv-r > span, .fv-loin > span { min-width: 0; }
+.fv-q > .texte-libre, .fv-r > span:not(.attention), .fv-loin > span { min-width: 0; }
 .fv-bilan { text-align: center; color: var(--doux); font-size: .875rem; }
 
 /* Astuces */
@@ -268,6 +268,17 @@ select.champ { min-height: 48px; }
 .alerte-titre { display: flex; gap: 8px; align-items: center; color: var(--alerte); }
 .citation-rep { padding: 10px 12px; border-radius: 12px; background: var(--surface2); }
 .citation-rep strong { display: block; }
+.alerte-titre .ico { flex: none; }
+/* Contradictions (étape 9) */
+.alerte-corps { display: flex; flex-direction: column; gap: 10px; }
+.liste-contra { display: flex; flex-direction: column; gap: 12px; }
+.contra-entre { padding: 0 16px; }
+.contra-actions { padding-top: 4px; }
+.liste-contredit { margin: 6px -12px 0 -16px; }
+.liste-contredit > li { display: flex; flex-direction: column; align-items: flex-start; padding-bottom: 4px; }
+.liste-contredit .ligne-lien { padding-bottom: 0; }
+.liste-contredit .btn-retirer-contra { margin-left: 12px; font-size: .9375rem; }
+.rep-meta .attention { white-space: normal; }
 
 /* Toast (D4 : durée variable, gérée en JS) */
 .toast { position: absolute; left: 16px; right: 16px; top: calc(52px + env(safe-area-inset-top)); z-index: 30; padding: 12px 16px; border-radius: 14px; background: var(--texte); color: var(--bg); font-weight: 600; text-align: center; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); opacity: 0; transform: translateY(-8px); transition: opacity .2s, transform .2s; pointer-events: none; }

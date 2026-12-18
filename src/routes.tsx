@@ -2,6 +2,7 @@ import { Route, Switch } from 'wouter'
 import { Accueil } from './features/accueil/Accueil'
 import { Bientot, Introuvable } from './features/bientot/Bientot'
 import { Chercher } from './features/chercher/Chercher'
+import { Contradictions } from './features/contradictions/Contradictions'
 import { BrancheFilVert, FilVert } from './features/filvert/FilVert'
 import { Idees } from './features/idees/Idees'
 import { Historique } from './features/question/Historique'
@@ -23,6 +24,7 @@ export function Routes() {
       <Route path="/q/:id">{(p) => <Question key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/r/:id">{(p) => <Reponse key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/filvert" component={FilVert} />
+      <Route path="/contradictions" component={Contradictions} />
       <Route path="/filvert/:id">{(p) => <BrancheFilVert key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/astuces">
         <Bientot
