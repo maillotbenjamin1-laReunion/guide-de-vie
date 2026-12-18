@@ -1,7 +1,8 @@
 /** Listes proposées par les sélecteurs (`Selecteur.tsx`), pures. */
 import { reponsesActives } from '../domain/classement'
 import type { Etat } from '../domain/etat'
-import { questionsPourRanger, reponsesFilVert } from '../domain/questions'
+import { reponsesFilVert } from '../domain/filVert'
+import { questionsPourRanger } from '../domain/questions'
 import { indexRecherche, jetons, type TypeResultat } from '../domain/recherche'
 import { versionCourante } from '../domain/reponses'
 

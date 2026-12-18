@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ecrire } from '../../db/ecrire'
-import { rangerIdeeEnQuestion, supprimerIdee } from '../../domain/actions'
+import { supprimerIdee } from '../../domain/actions'
 import { fmtIdee } from '../../domain/dates'
 import { ideesATrier } from '../../domain/idees'
 import { useDonnees } from '../../ui/Donnees'
@@ -8,9 +8,9 @@ import { Ecran } from '../../ui/Ecran'
 import { couper, surUneLigne } from '../../ui/texte'
 import { Feuille } from '../../ui/Feuille'
 import { useToast } from '../../ui/Toast'
-import { FormulaireQuestion } from '../question/FormulaireQuestion'
 import { FormulaireReponse } from '../question/FormulaireReponse'
 import { FormulaireIdee } from './FormulaireIdee'
+import { RangerEnQuestion } from './RangerEnQuestion'
 
 /** Écran « Idées à trier » : ranger une idée en question ou en réponse (CA-3) ; « ⋯ » → modifier, supprimer (CA-4). */
 export function Idees() {
@@ -118,15 +118,7 @@ export function Idees() {
       {ideeEdition && <FormulaireIdee idee={ideeEdition} onFermer={() => setEdition(null)} />}
 
       {ideeRangee && rangement?.type === 'question' && (
-        <FormulaireQuestion
-          titre="Ranger en question"
-          bouton="Ranger"
-          initial={ideeRangee.texte}
-          note="Elle s'ajoute en bas de tes grandes questions."
-          action={(e, t) => rangerIdeeEnQuestion(e, ideeRangee.id, t)}
-          messageOk="Idée rangée en question"
-          onFermer={() => setRangement(null)}
-        />
+        <RangerEnQuestion idee={ideeRangee} onFermer={() => setRangement(null)} />
       )}
       {ideeRangee && rangement?.type === 'reponse' && (
         <FormulaireReponse idee={ideeRangee} onFermer={() => setRangement(null)} />

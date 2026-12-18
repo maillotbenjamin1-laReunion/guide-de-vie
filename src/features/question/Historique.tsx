@@ -1,10 +1,13 @@
 import { fmtJourAnnee } from '../../domain/dates'
+import type { Etat } from '../../domain/etat'
 import { historiqueQuestion, type EntreeQuestion, type LigneHisto } from '../../domain/historique'
 import { questionActive } from '../../domain/questions'
+import { texteReponse } from '../../domain/reponses'
 import { useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
 import { couper, surUneLigne } from '../../ui/texte'
 import { Introuvable } from '../bientot/Bientot'
+import { EntreeSousQuestion } from './EntreeSousQuestion'
 import { rangsDe, titreClassement, VIA } from './libellesHistorique'
 
 /** Un classement passé : rangs numérotés (« ? » pour « Je ne sais pas encore »), la tête en gras. */
@@ -35,8 +38,10 @@ function ListeClassement({ titre, lignes }: { titre: string; lignes: LigneHisto[
   )
 }
 
-function Entree({ e }: { e: EntreeQuestion }) {
+function Entree({ e, etat }: { e: EntreeQuestion; etat: Etat }) {
   const date = <strong>{fmtJourAnnee(e.date)}</strong>
+  if (e.type === 'sousQuestion' || e.type === 'sousQuestionRetiree')
+    return <EntreeSousQuestion e={e} sous={texteReponse(etat, e.reponseId)} />
   if (e.type === 'ajoutee') {
     const via = e.via && VIA[e.via]
     return (
@@ -122,7 +127,7 @@ export function Historique({ id }: { id: string }) {
           <p className="petit doux">Du plus récent au plus ancien. Rien n'est jamais effacé.</p>
           <ul className="histo carte carte-pad">
             {entrees.map((e, i) => (
-              <Entree key={`${e.type}-${e.date}-${i}`} e={e} />
+              <Entree key={`${e.type}-${e.date}-${i}`} e={e} etat={etat} />
             ))}
           </ul>
         </>

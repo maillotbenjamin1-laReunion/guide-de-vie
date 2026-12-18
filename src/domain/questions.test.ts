@@ -7,7 +7,6 @@ import {
   grandesQuestions,
   ordreSuivantRacine,
   questionActive,
-  questionDansFilVert,
   questionsPourRanger,
 } from './questions'
 
@@ -39,7 +38,6 @@ describe('grandesQuestions', () => {
     expect(grandesQuestions(etat).map((g) => g.question.id)).toEqual(['c', 'b', 'a'])
     expect(estGrandeQuestion(etat, 'a')).toBe(true)
     expect(estGrandeQuestion(etat, 'e')).toBe(false)
-    expect(questionDansFilVert(etat, 'c')).toBe(true)
     expect(questionActive(etat, 'd')).toBeUndefined()
   })
 

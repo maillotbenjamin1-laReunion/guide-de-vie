@@ -3,7 +3,7 @@
  * (maquette `resultatsRecherche` / `listeChoix`). Textes sur une ligne, mots trouvés surlignés.
  */
 import type { Etat } from '../domain/etat'
-import { reponsesFilVert } from '../domain/questions'
+import { reponsesFilVert } from '../domain/filVert'
 import { contientTerme, extrait, rangsDe } from '../domain/recherche'
 import { versionCourante } from '../domain/reponses'
 import { LigneN1, Pastille } from './LigneN1'

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { ecrire } from '../../db/ecrire'
-import { creerGrandeQuestion, deplacerGrandeQuestion, renommerQuestion, supprimerQuestion } from '../../domain/actions'
-import { reponsesActives } from '../../domain/classement'
+import { RACINE } from '../../db/types'
+import { creerGrandeQuestion, deplacerGrandeQuestion, ErreurAction, estDernierEndroit, renommerQuestion } from '../../domain/actions'
 import { grandesQuestions } from '../../domain/questions'
 import { useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
@@ -12,18 +12,21 @@ import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { FormulaireQuestion } from '../question/FormulaireQuestion'
-import { phraseSuppression } from './textes'
+import { RangerAussiSous, SupprimerQuestion } from '../question/Rangements'
+import { useRetirerAilleurs } from '../question/useRangements'
 
 type Feuilles =
   | { type: 'nouvelle' }
   | { type: 'menu'; id: string }
   | { type: 'renommer'; id: string }
   | { type: 'supprimer'; id: string }
+  | { type: 'rangerAussi'; id: string }
   | null
 
 /**
  * « Mes grandes questions » sur l'Accueil (CA-14 à CA-16) : chacune avec sa n°1 ou « ? » ;
- * « ⋯ » → renommer, monter / descendre, supprimer ; « + Nouvelle grande question » (sans limite).
+ * « ⋯ » → renommer, monter / descendre, ranger aussi sous une réponse, retirer des grandes questions (si elle est
+ * rangée ailleurs), supprimer ; « + Nouvelle grande question » (sans limite).
  */
 export function GrandesQuestions() {
   const etat = useDonnees()
@@ -31,7 +34,8 @@ export function GrandesQuestions() {
   const toast = useToast()
   const liste = grandesQuestions(etat)
   const [feuille, setFeuille] = useState<Feuilles>(null)
-  const [echec, setEchec] = useState(false)
+  const [echec, setEchec] = useState<string | false>(false)
+  const retirerAilleurs = useRetirerAilleurs()
   const [annonce, setAnnonce] = useState('')
   const monter = useRef<HTMLButtonElement>(null)
   const descendre = useRef<HTMLButtonElement>(null)
@@ -54,17 +58,17 @@ export function GrandesQuestions() {
       if (nouvelle === 0) descendre.current?.focus()
       if (nouvelle === liste.length - 1) monter.current?.focus()
     } catch {
-      setEchec(true)
+      setEchec('Pas enregistré. Réessaie.')
     }
   }
 
-  async function supprimer(id: string) {
+  async function retirer(id: string) {
     try {
-      await ecrire(supprimerQuestion(etat, id))
+      const message = await retirerAilleurs(id, RACINE)
       fermer()
-      toast('Question supprimée')
-    } catch {
-      setEchec(true)
+      toast(message)
+    } catch (e) {
+      setEchec(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }
 
@@ -164,6 +168,14 @@ export function GrandesQuestions() {
               </button>
             </div>
           )}
+          <button type="button" className="btn btn-plein" onClick={() => setFeuille({ type: 'rangerAussi', id: cible.id })}>
+            Ranger aussi sous…
+          </button>
+          {!estDernierEndroit(etat, cible.id, RACINE) && (
+            <button type="button" className="btn btn-plein" onClick={() => void retirer(cible.id)}>
+              Retirer des grandes questions
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-plein btn-danger"
@@ -173,7 +185,7 @@ export function GrandesQuestions() {
           </button>
           {echec && (
             <p className="erreur-champ" role="alert">
-              Pas enregistré. Réessaie.
+              {echec}
             </p>
           )}
           <button type="button" className="btn-texte" onClick={fermer}>
@@ -182,24 +194,8 @@ export function GrandesQuestions() {
         </Feuille>
       )}
 
-      {feuille?.type === 'supprimer' && cible && (
-        <Feuille titre="Supprimer cette question ?" onFermer={fermer} centre>
-          <p>{phraseSuppression(cible.texte, reponsesActives(etat, cible.id).length)}</p>
-          {echec && (
-            <p className="erreur-champ" role="alert">
-              Pas enregistré. Réessaie.
-            </p>
-          )}
-          <div className="rangee-btn">
-            <button type="button" className="btn" data-focus onClick={fermer}>
-              Annuler
-            </button>
-            <button type="button" className="btn btn-principal btn-danger" onClick={() => void supprimer(cible.id)}>
-              Supprimer
-            </button>
-          </div>
-        </Feuille>
-      )}
+      {feuille?.type === 'supprimer' && cible && <SupprimerQuestion questionId={cible.id} onFermer={fermer} />}
+      {feuille?.type === 'rangerAussi' && cible && <RangerAussiSous questionId={cible.id} onFermer={fermer} />}
     </section>
   )
 }

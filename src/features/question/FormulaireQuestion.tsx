@@ -3,7 +3,7 @@ import { ecrire } from '../../db/ecrire'
 import { ErreurAction, nettoyerTexte } from '../../domain/actions'
 import type { Ecritures, Etat } from '../../domain/etat'
 import { ChampTexte } from '../../ui/ChampTexte'
-import { useDonnees } from '../../ui/Donnees'
+import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { useToast } from '../../ui/Toast'
 
@@ -22,6 +22,7 @@ interface Props {
 export function FormulaireQuestion({ titre, bouton, initial = '', note, action, messageOk, onFermer }: Props) {
   const etat = useDonnees()
   const toast = useToast()
+  const attendre = useAttendreEtat()
   const [texte, setTexte] = useState(initial)
   const [erreur, setErreur] = useState<string | undefined>()
   const [echec, setEchec] = useState(false)
@@ -38,7 +39,9 @@ export function FormulaireQuestion({ titre, bouton, initial = '', note, action, 
     }
     enCours.current = true
     try {
-      await ecrire(action(etat, texte))
+      const e = action(etat, texte)
+      await ecrire(e)
+      await attendre(e)
       onFermer()
       toast(messageOk)
     } catch (e) {

@@ -1,7 +1,7 @@
 /** Textes de la case « C'est ma réponse n°1 » et du message de confirmation (CA-19, Design D7). */
 import { classementEffectif, nombreClassees, sansReponse } from '../../domain/classement'
 import type { Etat } from '../../domain/etat'
-import { questionDansFilVert } from '../../domain/questions'
+import { questionDansFilVert } from '../../domain/filVert'
 import { texteReponse } from '../../domain/reponses'
 import { couper, surUneLigne } from '../../ui/texte'
 import { JSNP } from '../../db/types'

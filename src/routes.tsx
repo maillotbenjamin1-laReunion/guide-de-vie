@@ -16,6 +16,9 @@ export function Routes() {
       <Route path="/" component={Accueil} />
       <Route path="/idees" component={Idees} />
       <Route path="/q/:id/historique">{(p) => <Historique key={p.id} id={decoderId(p.id)} />}</Route>
+      <Route path="/q/:id/sous/:parent">
+        {(p) => <Question key={`${p.id}/${p.parent}`} id={decoderId(p.id)} parent={decoderId(p.parent)} />}
+      </Route>
       <Route path="/q/:id">{(p) => <Question key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/r/:id">{(p) => <Reponse key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/filvert">

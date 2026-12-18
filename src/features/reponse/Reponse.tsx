@@ -1,16 +1,27 @@
 import { useState } from 'react'
+import { ecrire } from '../../db/ecrire'
+import { sousQuestions } from '../../domain/arbre'
+import { ajouterSousQuestion, ecarterReponse, ErreurAction, suppressionReponse } from '../../domain/actions'
 import { estEcartee, rang as rangDe } from '../../domain/classement'
 import { fmtJourAnnee } from '../../domain/dates'
-import { questionActive, questionDansFilVert } from '../../domain/questions'
+import { questionDansFilVert } from '../../domain/filVert'
+import { questionActive } from '../../domain/questions'
 import { historiqueReponse, libelleRang, type EntreeReponse } from '../../domain/historique'
 import { versionCourante } from '../../domain/reponses'
-import { useDonnees } from '../../ui/Donnees'
+import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
+import { Feuille } from '../../ui/Feuille'
+import { Icone } from '../../ui/Icone'
+import { useToast } from '../../ui/Toast'
+import { avecPlacees, phraseOrphelins } from '../accueil/textes'
+import { FormulaireQuestion } from '../question/FormulaireQuestion'
+import { LignesSousQuestions } from '../question/SousQuestions'
 import { Ecran } from '../../ui/Ecran'
 import { cheminQuestion } from '../../ui/libelleEcran'
 import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne } from '../../ui/texte'
 import { Introuvable } from '../bientot/Bientot'
+import { EntreeSousQuestion } from '../question/EntreeSousQuestion'
 import { VIA } from '../question/libellesHistorique'
 import { etiquetteRang } from './etiquette'
 import { ModifierReponse } from './ModifierReponse'
@@ -18,6 +29,7 @@ import { ModifierReponse } from './ModifierReponse'
 const raisonDe = (e: { raison?: string }) => e.raison && <p className="citation texte-libre">« {e.raison} »</p>
 
 function Entree({ e }: { e: EntreeReponse }) {
+  if (e.type === 'sousQuestion' || e.type === 'sousQuestionRetiree') return <EntreeSousQuestion e={e} />
   if (e.type === 'rang' || e.type === 'ecartee' || e.type === 'retablie')
     return (
       <li>
@@ -64,15 +76,22 @@ function Entree({ e }: { e: EntreeReponse }) {
   )
 }
 
+type Feuilles = 'modifier' | 'sousQuestion' | 'supprimer' | null
+
 /**
- * Vue d'une réponse (CA-23, parties étapes 4 et 5) : rang, texte, « Pourquoi j'y crois », Modifier (CA-24)
- * et son historique (versions précédentes intactes, changements de rang, écartée, rétablie).
- * Science (étape 10), contradictions (9), astuces (12) et sous-questions (7) arrivent avec leurs étapes.
+ * Vue d'une réponse (CA-23, parties étapes 4, 5 et 7) : rang, texte, « Pourquoi j'y crois », Modifier (CA-24),
+ * « Sous-questions (N) » (CA-25), son historique (versions, rangs, sous-questions) et « Supprimer cette
+ * réponse… » avec « Écarter » proposé d'abord (CA-29).
+ * Science (étape 10), contradictions (9) et astuces (12) arrivent avec leurs étapes.
  */
 export function Reponse({ id }: { id: string }) {
   const etat = useDonnees()
-  const { aller } = useNavigation()
-  const [modifier, setModifier] = useState(false)
+  const nav = useNavigation()
+  const { aller } = nav
+  const toast = useToast()
+  const attendre = useAttendreEtat()
+  const [feuille, setFeuille] = useState<Feuilles>(null)
+  const [echec, setEchec] = useState<string | undefined>()
   const r = etat.reponses.get(id)
   const q = r && !r.supprimeLe ? questionActive(etat, r.questionId) : undefined
   const v = versionCourante(etat, id)
@@ -81,12 +100,51 @@ export function Reponse({ id }: { id: string }) {
   const rang = rangDe(etat, id)
   const filVert = rang === 1 && questionDansFilVert(etat, q.id)
   const histo = historiqueReponse(etat, id)
+  const sous = sousQuestions(etat, id)
+  const ecartee = estEcartee(etat, id)
+  const fermer = () => {
+    setFeuille(null)
+    setEchec(undefined)
+  }
+  const erreur = (e: unknown) => setEchec(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
+  let orphelins: string[] = []
+  if (feuille === 'supprimer')
+    try {
+      orphelins = suppressionReponse(etat, id).placees.map((q) => etat.questions.get(q)?.texte ?? '')
+    } catch {
+      // Réponse supprimée entre-temps : l'écran affiche « introuvable ».
+    }
+
+  async function ecarter() {
+    try {
+      const e = ecarterReponse(etat, id)
+      await ecrire(e)
+      await attendre(e)
+      fermer()
+      toast("Réponse écartée : elle reste dans l'historique")
+    } catch (e) {
+      erreur(e)
+    }
+  }
+
+  async function supprimer() {
+    try {
+      const r = suppressionReponse(etat, id)
+      await ecrire(r.ecritures)
+      await attendre(r.ecritures)
+      fermer()
+      nav.retour()
+      toast(avecPlacees('Réponse supprimée', r.placees.map((q) => etat.questions.get(q)?.texte ?? '')))
+    } catch (e) {
+      erreur(e)
+    }
+  }
 
   return (
     <Ecran titre={v.texte} titreEnPage>
       <p className={filVert ? 'etiquette vert' : 'etiquette'}>
         {filVert && <Pastille />}
-        {etiquetteRang(rang, estEcartee(etat, id), filVert)}
+        {etiquetteRang(rang, ecartee, filVert)}
       </p>
       <h1 className={filVert ? 'grand-texte n1 texte-libre' : 'grand-texte texte-libre'} id="titre-ecran" tabIndex={-1}>
         {v.texte}
@@ -100,10 +158,23 @@ export function Reponse({ id }: { id: string }) {
         </h2>
         <p className="texte-section texte-libre">{v.pourquoi ? v.pourquoi : <span className="doux">Pas encore écrit.</span>}</p>
         <div className="actions-section">
-          <button type="button" className="btn" onClick={() => setModifier(true)}>
+          <button type="button" className="btn" onClick={() => setFeuille('modifier')}>
             Modifier
           </button>
         </div>
+      </section>
+      <section className="carte carte-pad" aria-labelledby="t-sous">
+        <h2 id="t-sous" className="section-titre">
+          Sous-questions ({sous.length})
+        </h2>
+        {sous.length > 0 && (
+          <ul className="liste liste-sous-r">
+            <LignesSousQuestions reponseId={id} />
+          </ul>
+        )}
+        <button type="button" className="btn-texte" onClick={() => setFeuille('sousQuestion')}>
+          <Icone nom="plus" petite /> Sous-question
+        </button>
       </section>
       <section className="carte carte-pad" aria-labelledby="t-histo">
         <h2 id="t-histo" className="section-titre">
@@ -115,7 +186,49 @@ export function Reponse({ id }: { id: string }) {
           ))}
         </ul>
       </section>
-      {modifier && <ModifierReponse reponseId={id} onFermer={() => setModifier(false)} />}
+      <button type="button" className="btn-texte btn-danger" onClick={() => setFeuille('supprimer')}>
+        Supprimer cette réponse…
+      </button>
+      {feuille === 'modifier' && <ModifierReponse reponseId={id} onFermer={fermer} />}
+      {feuille === 'sousQuestion' && (
+        <FormulaireQuestion
+          titre="Nouvelle sous-question"
+          bouton="Ajouter"
+          note={`Sous « ${couper(surUneLigne(v.texte), 60)} »`}
+          action={(e, t) => ajouterSousQuestion(e, id, t)}
+          messageOk="Sous-question ajoutée"
+          onFermer={fermer}
+        />
+      )}
+      {feuille === 'supprimer' && (
+        <Feuille titre="Supprimer cette réponse ?" onFermer={fermer} centre>
+          <p>
+            « {couper(surUneLigne(v.texte), 80)} » sera masquée. Rien n'est effacé : elle reste dans tes sauvegardes.
+            {phraseOrphelins(orphelins)}
+          </p>
+          {!ecartee && (
+            <>
+              <p className="petit doux">Si elle ne te convainc plus, tu peux plutôt l'écarter : elle reste visible dans « Écartées ».</p>
+              <button type="button" className="btn btn-plein" onClick={() => void ecarter()}>
+                Écarter plutôt
+              </button>
+            </>
+          )}
+          {echec && (
+            <p className="erreur-champ" role="alert">
+              {echec}
+            </p>
+          )}
+          <div className="rangee-btn">
+            <button type="button" className="btn" data-focus onClick={fermer}>
+              Annuler
+            </button>
+            <button type="button" className="btn btn-principal btn-danger" onClick={() => void supprimer()}>
+              Supprimer
+            </button>
+          </div>
+        </Feuille>
+      )}
     </Ecran>
   )
 }

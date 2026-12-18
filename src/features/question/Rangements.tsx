@@ -1,0 +1,184 @@
+/**
+ * Feuilles partagées par la vue question et le menu d'une grande question (CA-26 à CA-29) :
+ * « Ranger aussi sous… », « Retirer d'ici » quand c'est le dernier endroit, « Supprimer la question ».
+ */
+import { useRef, useState } from 'react'
+import { ecrire } from '../../db/ecrire'
+import { RACINE } from '../../db/types'
+import { parents } from '../../domain/arbre'
+import { rangerAussiSous, retraitRangement, suppressionQuestion } from '../../domain/actions'
+import { reponsesActives } from '../../domain/classement'
+import { texteReponse } from '../../domain/reponses'
+import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
+import { Feuille } from '../../ui/Feuille'
+import { SelecteurReponse } from '../../ui/Selecteur'
+import { couper, surUneLigne } from '../../ui/texte'
+import { useToast } from '../../ui/Toast'
+import { phraseSuppression } from '../accueil/textes'
+
+import { messageErreur, textesDe, useEcrirePlacement } from './useRangements'
+
+/**
+ * « Ranger aussi sous… » (CA-26) : choix d'une réponse n'importe où (recherche). Une boucle est refusée avec un
+ * message clair (CA-27), puis on peut choisir une autre réponse.
+ */
+export function RangerAussiSous({ questionId, onFermer }: { questionId: string; onFermer: () => void }) {
+  const etat = useDonnees()
+  const toast = useToast()
+  const attendre = useAttendreEtat()
+  const [refus, setRefus] = useState<string | null>(null)
+  const enCours = useRef(false)
+  // Ses propres réponses (boucle évidente) et les réponses où elle est déjà rangée ne sont pas proposées.
+  const exclure = [...reponsesActives(etat, questionId).map((r) => r.id), ...parents(etat, questionId).map((r) => r.parentId)]
+
+  async function choisir(reponseId: string) {
+    if (enCours.current) return
+    enCours.current = true
+    try {
+      const e = rangerAussiSous(etat, questionId, reponseId)
+      await ecrire(e)
+      await attendre(e)
+      onFermer()
+      toast(`Rangée aussi sous « ${couper(surUneLigne(texteReponse(etat, reponseId)), 40)} »`)
+    } catch (err) {
+      setRefus(messageErreur(err))
+    } finally {
+      enCours.current = false
+    }
+  }
+
+  if (refus)
+    return (
+      <Feuille titre="Impossible de la ranger ici" onFermer={() => setRefus(null)} centre>
+        <p role="alert">{refus}</p>
+        <div className="rangee-btn">
+          <button type="button" className="btn" onClick={onFermer}>
+            Annuler
+          </button>
+          <button type="button" className="btn btn-principal" data-focus onClick={() => setRefus(null)}>
+            Choisir une autre réponse
+          </button>
+        </div>
+      </Feuille>
+    )
+  return <SelecteurReponse titre="Ranger aussi sous…" exclure={exclure} onChoisir={(id) => void choisir(id)} onFermer={onFermer} />
+}
+
+/** Confirmation de suppression d'une question (CA-29) : dit ce qui sera masqué et où iront ses sous-questions. */
+export function SupprimerQuestion({
+  questionId,
+  onFermer,
+  onSupprimee,
+}: {
+  questionId: string
+  onFermer: () => void
+  /** Après l'écriture (la vue question revient en arrière). */
+  onSupprimee?: () => void
+}) {
+  const etat = useDonnees()
+  const toast = useToast()
+  const ecrirePlacement = useEcrirePlacement()
+  const [echec, setEchec] = useState<string | undefined>()
+  const q = etat.questions.get(questionId)
+  if (!q) return null
+  let apercu: string[] = []
+  try {
+    apercu = textesDe(etat, suppressionQuestion(etat, questionId).placees)
+  } catch {
+    // Question supprimée entre-temps : la feuille se ferme au prochain rendu de l'écran.
+  }
+
+  async function supprimer() {
+    try {
+      const message = await ecrirePlacement(suppressionQuestion(etat, questionId), 'Question supprimée')
+      onFermer()
+      onSupprimee?.()
+      toast(message)
+    } catch (e) {
+      setEchec(messageErreur(e))
+    }
+  }
+
+  return (
+    <Feuille titre="Supprimer cette question ?" onFermer={onFermer} centre>
+      <p>{phraseSuppression(q.texte, reponsesActives(etat, questionId).length, apercu)}</p>
+      {echec && (
+        <p className="erreur-champ" role="alert">
+          {echec}
+        </p>
+      )}
+      <div className="rangee-btn">
+        <button type="button" className="btn" data-focus onClick={onFermer}>
+          Annuler
+        </button>
+        <button type="button" className="btn btn-principal btn-danger" onClick={() => void supprimer()}>
+          Supprimer
+        </button>
+      </div>
+    </Feuille>
+  )
+}
+
+/**
+ * « Retirer d'ici » (CA-28). Si la question est rangée ailleurs, le retrait est fait tout de suite. Sinon, c'était
+ * son dernier endroit : « La mettre dans les grandes questions » ou « Supprimer la question ».
+ */
+export function RetirerDIci({
+  questionId,
+  parentId,
+  onFermer,
+  onRetiree,
+}: {
+  questionId: string
+  parentId: string
+  onFermer: () => void
+  onRetiree: () => void
+}) {
+  const etat = useDonnees()
+  const toast = useToast()
+  const ecrirePlacement = useEcrirePlacement()
+  const [echec, setEchec] = useState<string | undefined>()
+  const [supprimer, setSupprimer] = useState(false)
+  const q = etat.questions.get(questionId)
+  if (!q) return null
+  if (supprimer) return <SupprimerQuestion questionId={questionId} onFermer={onFermer} onSupprimee={onRetiree} />
+
+  async function mettreEnGrandesQuestions() {
+    try {
+      const message = await ecrirePlacement(
+        retraitRangement(etat, questionId, parentId, 'grandesQuestions'),
+        "Retirée d'ici : elle est dans tes grandes questions",
+      )
+      onFermer()
+      onRetiree()
+      toast(message)
+    } catch (e) {
+      setEchec(messageErreur(e))
+    }
+  }
+
+  return (
+    <Feuille titre="C'est son dernier endroit" onFermer={onFermer} centre>
+      <p>
+        « {couper(surUneLigne(q.texte), 80)} » n'est rangée nulle part ailleurs
+        {parentId !== RACINE && <> que sous « {couper(surUneLigne(texteReponse(etat, parentId)), 60)} »</>}. Que veux-tu en
+        faire ?
+      </p>
+      {echec && (
+        <p className="erreur-champ" role="alert">
+          {echec}
+        </p>
+      )}
+      <button type="button" className="btn btn-principal btn-plein" data-focus onClick={() => void mettreEnGrandesQuestions()}>
+        La mettre dans les grandes questions
+      </button>
+      <button type="button" className="btn btn-plein btn-danger" onClick={() => setSupprimer(true)}>
+        Supprimer la question…
+      </button>
+      <button type="button" className="btn btn-plein" onClick={onFermer}>
+        Annuler
+      </button>
+    </Feuille>
+  )
+}
+

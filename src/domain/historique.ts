@@ -4,7 +4,8 @@
  * Aucune table « journal » : rien à tenir en double, rien ne peut diverger.
  *
  * Étape 5 : classements (avant → après, raison), réponses ajoutées / modifiées / écartées / rétablies.
- * Sous-questions (étape 7) et contradictions (étape 9) s'ajouteront ici.
+ * Étape 7 : sous-questions ajoutées (ou rangées aussi ici) et retirées, d'après les `Rattachement`.
+ * Les contradictions (étape 9) s'ajouteront ici.
  */
 import { JSNP, type ClassementVersion, type Reponse, type Via } from '../db/types'
 import { classementsDe, normaliser, type Classement } from './classement'
@@ -73,7 +74,33 @@ const memes = (a: readonly string[], b: readonly string[]): boolean => a.length 
 
 /* ---------- Historique d'une question (CA-30, partie étape 5) ---------- */
 
+/** Une sous-question rangée sous une réponse (ou retirée de là), d'après son `Rattachement`. */
+interface ChampsSousQuestion {
+  date: string
+  questionId: string
+  /** Texte actuel de la sous-question. */
+  texte: string
+  reponseId: string
+}
+export type EntreeSousQuestion =
+  | ({ type: 'sousQuestion' } & ChampsSousQuestion)
+  | ({ type: 'sousQuestionRetiree' } & ChampsSousQuestion)
+
+/** Sous-questions rangées sous une réponse, puis retirées, d'après les rattachements (y compris supprimés). */
+function entreesSousQuestions(etat: Etat, reponseId: string): EntreeSousQuestion[] {
+  const sortie: EntreeSousQuestion[] = []
+  for (const r of indexDe(etat).rattachementsParParent.get(reponseId) ?? []) {
+    const q = etat.questions.get(r.questionId)
+    if (!q) continue
+    const base = { questionId: q.id, texte: q.texte, reponseId }
+    sortie.push({ type: 'sousQuestion', date: r.creeLe, ...base })
+    if (r.supprimeLe) sortie.push({ type: 'sousQuestionRetiree', date: r.supprimeLe, ...base })
+  }
+  return sortie
+}
+
 export type EntreeQuestion =
+  | EntreeSousQuestion
   | { type: 'ajoutee'; date: string; reponseId: string; texte: string; enN1: boolean; via?: Via }
   | (Extract<EntreeVersion, { type: 'modifiee' }> & { reponseId: string })
   | {
@@ -104,7 +131,13 @@ function differences(e: EtapeClassement) {
 }
 
 /** Ordre stable à date égale : classement, puis modifications, puis ajouts (le plus récent en premier). */
-const POIDS: Record<EntreeQuestion['type'], number> = { classement: 0, modifiee: 1, ajoutee: 2 }
+const POIDS: Record<EntreeQuestion['type'], number> = {
+  classement: 0,
+  modifiee: 1,
+  sousQuestionRetiree: 2,
+  sousQuestion: 3,
+  ajoutee: 4,
+}
 
 /**
  * Historique d'une question, du plus récent au plus ancien. « Réponse ajoutée en n°1 » ne fait qu'une entrée
@@ -129,6 +162,7 @@ export function historiqueQuestion(etat: Etat, questionId: string): EntreeQuesti
         })
       else sortie.push({ ...e, reponseId: r.id, cle: `${r.id}:${e.date}` })
     }
+    for (const e of entreesSousQuestions(etat, r.id)) sortie.push({ ...e, cle: `${r.id}>${e.questionId}` })
   }
   for (const e of etapesClassement(etat, questionId)) {
     if (e.ajoutEnN1) continue
@@ -167,6 +201,7 @@ export interface Place {
 
 export type EntreeReponse =
   | EntreeVersion
+  | EntreeSousQuestion
   | { type: 'rang'; date: string; avant: Place; apres: Place; raison?: string }
   | { type: 'ecartee'; date: string; raison?: string }
   | { type: 'retablie'; date: string; raison?: string }
@@ -186,6 +221,8 @@ export function historiqueReponse(etat: Etat, reponseId: string): EntreeReponse[
   const r = etat.reponses.get(reponseId)
   if (!r) return []
   const sortie: EntreeReponse[] = [...historiqueVersions(etat, reponseId)]
+  // Plus anciennes d'abord : le tri final inverse l'ordre d'insertion à date égale.
+  sortie.push(...entreesSousQuestions(etat, reponseId).sort((a, b) => instant(a.date) - instant(b.date)))
   for (const e of etapesClassement(etat, r.questionId)) {
     if (e.ajoutEnN1 === reponseId) continue
     const raison = e.version.raison ? { raison: e.version.raison } : {}

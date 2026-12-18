@@ -8,6 +8,7 @@ import { useNavigation } from '../../ui/Navigation'
 import { BandeauMiseAJour } from '../maj/BandeauMiseAJour'
 import { BandeauSafari, BandeauSauvegarde } from './Bandeaux'
 import { GrandesQuestions } from './GrandesQuestions'
+import { SansPlace } from './SansPlace'
 import { SaisieExpress } from './SaisieExpress'
 
 export function Accueil() {
@@ -46,6 +47,7 @@ export function Accueil() {
         </button>
       </div>
       <GrandesQuestions />
+      <SansPlace />
     </Ecran>
   )
 }

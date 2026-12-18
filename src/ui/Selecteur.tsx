@@ -1,7 +1,7 @@
 /**
  * Sélecteurs réutilisables (Design D4 « Sélecteur ») : grande feuille avec un champ de recherche (focus),
  * 25 résultats au plus, même moteur que l'onglet Chercher (CA-51). Serviront à « Marquer une contradiction »,
- * « Soutenir une réponse » (réponse) et « Ranger aussi sous… » (question, puis réponse) aux étapes 7, 9 et 12.
+ * « Soutenir une réponse » (réponse) et « Ranger aussi sous… » et le rangement d'une idée en sous-question (réponse).
  */
 import { useDeferredValue, useId, useMemo, useState, type ReactNode } from 'react'
 import type { Etat } from '../domain/etat'
@@ -18,6 +18,8 @@ export interface PropsSelecteur {
   exclure?: readonly string[]
   onChoisir: (id: string) => void
   onFermer: () => void
+  /** Choix supplémentaire affiché au-dessus du champ (« Dans mes grandes questions »…). */
+  avant?: ReactNode
 }
 
 const AUCUN: readonly string[] = []
@@ -27,6 +29,7 @@ function Selecteur({
   exclure = AUCUN,
   onChoisir,
   onFermer,
+  avant,
   type,
   libelleChamp,
   aucun,
@@ -59,6 +62,7 @@ function Selecteur({
         </button>
       }
     >
+      {avant}
       <ChampRecherche
         id={`${id}-champ`}
         label={libelleChamp}

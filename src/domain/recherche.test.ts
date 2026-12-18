@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { JSNP, RACINE, type Idee, type Question, type Rattachement, type Reponse, type ReponseVersion } from '../db/types'
 import { appliquer, construireEtat, type Donnees, type Etat } from './etat'
-import { reponsesFilVert } from './questions'
+import { reponsesFilVert } from './filVert'
 import {
   contientTerme,
   documents,

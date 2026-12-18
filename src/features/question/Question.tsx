@@ -1,31 +1,101 @@
 import { useEffect, useRef, useState } from 'react'
 import { ecrire } from '../../db/ecrire'
-import { JSNP } from '../../db/types'
-import { ErreurAction, retablirReponse } from '../../domain/actions'
+import { JSNP, RACINE } from '../../db/types'
+import { parents, sousQuestions } from '../../domain/arbre'
+import {
+  ajouterSousQuestion,
+  ErreurAction,
+  estDernierEndroit,
+  mettreDansGrandesQuestions,
+  renommerQuestion,
+  retablirReponse,
+} from '../../domain/actions'
 import { classementEffectif, reponsesActives } from '../../domain/classement'
+import { questionDansFilVert } from '../../domain/filVert'
 import { historiqueQuestion } from '../../domain/historique'
-import { questionActive, questionDansFilVert } from '../../domain/questions'
+import { questionActive } from '../../domain/questions'
 import { texteReponse } from '../../domain/reponses'
-import { useDonnees } from '../../ui/Donnees'
+import { contexteQuestion, libellesAriane } from '../../ui/ariane'
+import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
+import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
-import { cheminHistorique, cheminReponse } from '../../ui/libelleEcran'
+import { cheminHistorique, cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { Introuvable } from '../bientot/Bientot'
 import { Reordonner } from '../classement/Reordonner'
+import { FormulaireQuestion } from './FormulaireQuestion'
 import { FormulaireReponse } from './FormulaireReponse'
+import { RangerAussiSous, RetirerDIci, SupprimerQuestion } from './Rangements'
+import { useRetirerAilleurs } from './useRangements'
+import { LignesSousQuestions } from './SousQuestions'
 
-/**
- * Vue d'une question (CA-17, parties étapes 4 et 5) : fil d'Ariane, texte, « Mes réponses » dans l'ordre effectif,
- * numérotées, « Je ne sais pas encore » à sa place, « Réordonner », « + Ajouter une réponse », « Écartées (N) »
- * repliée avec « Rétablir », « Historique ». Sous-questions et « Aussi sous » : étape 7.
- */
-export function Question({ id }: { id: string }) {
+type Feuilles =
+  | { type: 'menu' }
+  | { type: 'renommer' }
+  | { type: 'rangerAussi' }
+  | { type: 'dernier'; parentId: string }
+  | { type: 'supprimer' }
+  | { type: 'sousQuestion'; reponseId: string }
+  | null
+
+/** « ↔ Aussi sous » : les autres endroits où la question est rangée (CA-17, CA-26), chacun cliquable. */
+function AussiSous({ id, ici }: { id: string; ici: string | null }) {
   const etat = useDonnees()
   const { aller } = useNavigation()
+  const autres = parents(etat, id).filter((r) => r.parentId !== ici)
+  if (!autres.length) return null
+  return (
+    <ul className="liste-aussi">
+      {autres.map((r) => {
+        const rep = etat.reponses.get(r.parentId)
+        const q = rep && etat.questions.get(rep.questionId)
+        return (
+          <li key={r.id}>
+            {r.parentId === RACINE ? (
+              <button type="button" className="aussi" onClick={() => aller(cheminQuestion(id, RACINE))}>
+                <Icone nom="partage" />
+                <span className="corps">
+                  Aussi dans <strong>tes grandes questions</strong>
+                </span>
+                <Icone nom="droite" petite />
+              </button>
+            ) : (
+              <button type="button" className="aussi" onClick={() => aller(cheminReponse(r.parentId))}>
+                <Icone nom="partage" />
+                <span className="corps texte-libre">
+                  Aussi sous : « {couper(surUneLigne(q?.texte ?? ''), 60)} › <strong>{couper(surUneLigne(texteReponse(etat, r.parentId)), 60)}</strong> »
+                </span>
+                <Icone nom="droite" petite />
+              </button>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/**
+ * Vue d'une question (CA-17, CA-18) : fil d'Ariane du chemin d'arrivée (ou le plus court chemin), texte,
+ * « ↔ Aussi sous », « Mes réponses » dans l'ordre effectif, numérotées, « Je ne sais pas encore » à sa place,
+ * sous-questions dépliables (celles de la n°1 dépliées), « Réordonner », « + Ajouter une réponse »,
+ * « Écartées (N) » repliée avec « Rétablir », « Historique ». Menu « ⋯ » : renommer, ranger aussi sous…,
+ * retirer d'ici, supprimer (CA-26 à CA-29).
+ * `parent` : l'endroit par lequel on est arrivé (route `/q/:id/sous/:parent`).
+ */
+export function Question({ id, parent }: { id: string; parent?: string }) {
+  const etat = useDonnees()
+  const nav = useNavigation()
+  const { aller } = nav
   const toast = useToast()
+  const attendre = useAttendreEtat()
+  const retirerAilleurs = useRetirerAilleurs()
+  const [feuille, setFeuille] = useState<Feuilles>(null)
+  const [echecMenu, setEchecMenu] = useState<string | undefined>()
+  const [deplies, setDeplies] = useState<Record<string, boolean>>({})
   const [ajout, setAjout] = useState(false)
   const [reordonner, setReordonner] = useState(false)
   const [ecartOuvert, setEcartOuvert] = useState(false)
@@ -49,6 +119,40 @@ export function Question({ id }: { id: string }) {
   const aucune = reponsesActives(etat, id).length === 0
   const classees = ordre.filter((x) => x !== JSNP)
   const changements = historiqueQuestion(etat, id).length
+  // Le sommet de la pile est cet écran ; `parent` y est déjà (route) : le contexte en tient compte.
+  const ctx = contexteQuestion(etat, nav.pile) ?? { chemin: [id], ici: parent ?? null }
+  const ariane = libellesAriane(etat, ctx.chemin)
+  const ici = ctx.ici
+  const retirable = ici !== null && !(ici === RACINE && estDernierEndroit(etat, id, RACINE))
+  const fermer = () => {
+    setFeuille(null)
+    setEchecMenu(undefined)
+  }
+
+  async function retirer() {
+    if (ici === null) return
+    if (estDernierEndroit(etat, id, ici)) return setFeuille({ type: 'dernier', parentId: ici })
+    try {
+      const message = await retirerAilleurs(id, ici)
+      fermer()
+      nav.retour()
+      toast(message)
+    } catch (e) {
+      setEchecMenu(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
+    }
+  }
+
+  async function mettreEnGrandesQuestions() {
+    try {
+      const e = mettreDansGrandesQuestions(etat, id)
+      await ecrire(e)
+      await attendre(e)
+      fermer()
+      toast('Elle est dans tes grandes questions')
+    } catch (e) {
+      setEchecMenu(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
+    }
+  }
 
   async function retablir(rid: string) {
     try {
@@ -64,16 +168,41 @@ export function Question({ id }: { id: string }) {
   }
 
   return (
-    <Ecran titre={q.texte} titreEnPage>
+    <Ecran
+      titre={q.texte}
+      titreEnPage
+      droite={
+        <button
+          type="button"
+          className="btn-icone btn-menu-q"
+          aria-label="Actions pour cette question"
+          onClick={() => setFeuille({ type: 'menu' })}
+        >
+          ⋯
+        </button>
+      }
+    >
       <nav className="ariane" aria-label="Fil d'Ariane">
         <ol>
-          <li>Accueil</li>
-          <li aria-current="page">{couper(surUneLigne(q.texte), 30)}</li>
+          {ariane.map((a, i) => (
+            <li key={i} aria-current={i === ariane.length - 1 ? 'page' : undefined}>
+              {a}
+            </li>
+          ))}
         </ol>
       </nav>
       <h1 className="titre-page texte-libre" id="titre-ecran" tabIndex={-1}>
         {q.texte}
       </h1>
+      {ici === null && (
+        <div className="note">
+          <p>Cette question n'est rangée nulle part (cela peut arriver après une fusion de deux appareils).</p>
+          <button type="button" className="btn" onClick={() => void mettreEnGrandesQuestions()}>
+            La mettre dans les grandes questions
+          </button>
+        </div>
+      )}
+      <AussiSous id={id} ici={ici} />
       <section aria-labelledby="t-rep">
         <div className="titre-section">
           <div>
@@ -109,6 +238,8 @@ export function Question({ id }: { id: string }) {
               )
             const rang = classees.indexOf(x) + 1
             const vert = tete && filVert
+            const ouvert = deplies[x] ?? tete
+            const nbSous = sousQuestions(etat, x).length
             return (
               <li key={x} className={vert ? 'rep est-n1' : 'rep'}>
                 <div className="rep-ligne">
@@ -120,6 +251,31 @@ export function Question({ id }: { id: string }) {
                       <span className="sr">{`Réponse n°${rang}${vert ? ', dans ton fil vert' : ''} :`}</span>{' '}
                       <span className="texte-libre">{texteReponse(etat, x)}</span>
                     </button>
+                    <button
+                      type="button"
+                      className="btn-deplier"
+                      aria-expanded={ouvert}
+                      aria-controls={`sous-${i}`}
+                      aria-label={`Sous-questions (${nbSous}) de la réponse n°${rang}`}
+                      onClick={() => setDeplies((d) => ({ ...d, [x]: !ouvert }))}
+                    >
+                      <Icone nom={ouvert ? 'bas' : 'droite'} petite /> Sous-questions ({nbSous})
+                    </button>
+                    {ouvert && (
+                      <ul className="sousq" id={`sous-${i}`}>
+                        <LignesSousQuestions reponseId={x} />
+                        <li>
+                          <button
+                            type="button"
+                            className="btn-texte btn-sous-q"
+                            aria-label={`Sous-question sous la réponse n°${rang}`}
+                            onClick={() => setFeuille({ type: 'sousQuestion', reponseId: x })}
+                          >
+                            <Icone nom="plus" petite /> Sous-question
+                          </button>
+                        </li>
+                      </ul>
+                    )}
                   </div>
                 </div>
               </li>
@@ -192,6 +348,64 @@ export function Question({ id }: { id: string }) {
         </button>
       </div>
       {ajout && <FormulaireReponse questionId={id} onFermer={() => setAjout(false)} />}
+      {feuille?.type === 'menu' && (
+        <Feuille titre="Cette question" onFermer={fermer}>
+          <p className="apercu-idee texte-libre">{q.texte}</p>
+          <button type="button" className="btn btn-plein" data-focus onClick={() => setFeuille({ type: 'renommer' })}>
+            Renommer
+          </button>
+          <button type="button" className="btn btn-plein" onClick={() => setFeuille({ type: 'rangerAussi' })}>
+            Ranger aussi sous…
+          </button>
+          {retirable && (
+            <>
+              <button type="button" className="btn btn-plein" onClick={() => void retirer()}>
+                {ici === RACINE ? 'Retirer des grandes questions' : "Retirer d'ici"}
+              </button>
+              {ici !== RACINE && (
+                <p className="petit doux texte-libre">Ici : sous « {couper(surUneLigne(texteReponse(etat, ici)), 60)} »</p>
+              )}
+            </>
+          )}
+          <button type="button" className="btn btn-plein btn-danger" onClick={() => setFeuille({ type: 'supprimer' })}>
+            Supprimer la question…
+          </button>
+          {echecMenu && (
+            <p className="erreur-champ" role="alert">
+              {echecMenu}
+            </p>
+          )}
+          <button type="button" className="btn-texte" onClick={fermer}>
+            Fermer
+          </button>
+        </Feuille>
+      )}
+      {feuille?.type === 'renommer' && (
+        <FormulaireQuestion
+          titre="Renommer la question"
+          bouton="Enregistrer"
+          initial={q.texte}
+          note={parents(etat, id).length > 1 ? 'Elle change à tous ses endroits.' : undefined}
+          action={(e, t) => renommerQuestion(e, id, t)}
+          messageOk="Question renommée"
+          onFermer={fermer}
+        />
+      )}
+      {feuille?.type === 'rangerAussi' && <RangerAussiSous questionId={id} onFermer={fermer} />}
+      {feuille?.type === 'dernier' && (
+        <RetirerDIci questionId={id} parentId={feuille.parentId} onFermer={fermer} onRetiree={nav.retour} />
+      )}
+      {feuille?.type === 'supprimer' && <SupprimerQuestion questionId={id} onFermer={fermer} onSupprimee={nav.retour} />}
+      {feuille?.type === 'sousQuestion' && (
+        <FormulaireQuestion
+          titre="Nouvelle sous-question"
+          bouton="Ajouter"
+          note={`Sous « ${couper(surUneLigne(texteReponse(etat, feuille.reponseId)), 60)} »`}
+          action={(e, t) => ajouterSousQuestion(e, feuille.reponseId, t)}
+          messageOk="Sous-question ajoutée"
+          onFermer={fermer}
+        />
+      )}
       {reordonner && <Reordonner questionId={id} onFermer={() => setReordonner(false)} />}
     </Ecran>
   )

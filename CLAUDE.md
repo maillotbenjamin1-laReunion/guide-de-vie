@@ -73,11 +73,15 @@ scripts/       icones.mjs (génération des PNG)
 src/navigation.ts  piles d'écrans par onglet (pur, testé) ; ui/Navigation.tsx la relie au hash
 src/domain/    logique pure testée : ids, etat, index (index en mémoire mis en cache par Etat), seed (grandes questions
                de départ), classement, questions (grandes questions), reponses (versions), historique (question et
-               réponse, reconstruit), actions, sauvegarde, recherche (MiniSearch) ; à venir : arbre, filVert,
-               contradictions, science, approfondir/
+               réponse, reconstruit), actions, sauvegarde, recherche (MiniSearch), arbre (graphe : parents,
+               sous-questions, boucles, plus court chemin, sans place, orphelins), filVert (emplacement canonique :
+               questions et réponses du fil vert ; l'arbre affiché viendra à l'étape 8) ; à venir : contradictions,
+               science, approfondir/
 src/features/  un dossier par écran
 src/ui/        composants partagés (Selecteur : SelecteurReponse/SelecteurQuestion, ChampRecherche, Surligne, Resultats,
-               feuilles, alertes…), plateforme.ts (iOS, installée, tactile), session.ts (textes en sessionStorage)
+               feuilles, alertes…), plateforme.ts (iOS, installée, tactile), session.ts (textes en sessionStorage),
+               ariane.ts (fil d'Ariane et endroit courant d'une question, depuis la pile d'écrans)
+src/test/      utilitaires de test (graphe.ts : état décrit en quelques lignes)
 src/styles/    tokens.css, base.css
 tests/e2e/     Playwright
 maquette/      référence validée (ne pas modifier, non déployée)
@@ -93,7 +97,8 @@ maquette/      référence validée (ne pas modifier, non déployée)
 - Réponses : ajouter une réponse n'écrit pas de classement (elle arrive en dernier) ; avec « C'est ma réponse n°1 », réponse, version et `ClassementVersion` portent la **même date** : c'est ainsi que l'historique reconnaît « réponse ajoutée en n°1 » (une seule entrée, `ajouteeEnN1` dans `domain/reponses.ts`). Versions et classements prennent `modifieApres(précédent.creeLe, maintenant)` pour rester les plus récents.
 - Classement (étape 5) : « Réordonner » → `enregistrerClassement` (brouillon normalisé, rien d'écrit si inchangé), « Rétablir » → `retablirReponse` ; toujours un **nouveau** `ClassementVersion` daté `modifieApres(précédent.creeLe, maintenant)`, jamais de modification. Classement courant = le plus récent par (`creeLe`, puis id) : après fusion de deux classements concurrents, tous les appareils retiennent le même. Brouillon de la feuille : `features/classement/brouillon.ts` (pur).
 - Historique (`domain/historique.ts`) : reconstruit à chaque affichage depuis les tables en ajout seul ; chaque classement est comparé au classement effectif juste avant (classement précédent + réponses existant à cette date, textes de l'époque). Toute nouvelle sorte d'événement (sous-questions, contradictions, science) s'ajoute ici, pas dans une table « journal ».
-- Routes de données : `cheminQuestion(id)` / `cheminReponse(id)` / `cheminHistorique(questionId)` (`ui/libelleEcran.ts`, ids encodés) ; le libellé du bouton retour vient de `libelleEcran` (texte de la question ou de la réponse).
+- Routes de données : `cheminQuestion(id, parent?)` / `cheminReponse(id)` / `cheminHistorique(questionId)` (`ui/libelleEcran.ts`, ids encodés, `lireChemin` pour les relire) ; le libellé du bouton retour vient de `libelleEcran` (texte de la question ou de la réponse). Une question touchée sous une réponse s'ouvre en `/q/:id/sous/:parent` : `ui/ariane.ts` en déduit, depuis la pile d'écrans, le fil d'Ariane et « ici » (pour « ↔ Aussi sous » et « Retirer d'ici ») ; sans parent (recherche, Accueil, rechargement), le plus court chemin (`cheminLePlusCourt`).
+- Sous-questions (étape 7) : rangement = `Rattachement` à id déterministe ; un rangement retiré puis refait reprend la même fiche (sans `supprimeLe`, daté de maintenant). Toute action qui peut laisser une question sans place (supprimer une question / une réponse, retirer un rangement) renvoie `AvecPlacement` (`ecritures` + `placees`) : les questions qui perdent leur dernier endroit sont placées en bas des grandes questions (haut de branche seulement, `orphelinsAPlacer`) et le message les nomme. « Dans le fil vert » = `domain/filVert.ts` (`questionDansFilVert`, `reponsesFilVert`), jamais « est une grande question ».
 - Recherche (`domain/recherche.ts`) : un seul index MiniSearch partagé (`indexRecherche(etat)`), **incrémental** (compare chaque document à sa dernière version indexée). Normalisation `normaliser` (minuscules, sans accents, œ → oe), préfixe, fautes tolérées selon la longueur (0 jusqu'à 3 lettres, 1 jusqu'à 6, puis 2) + variantes à lettres voisines inversées. Un nouveau type cherchable = un extracteur dans `EXTRACTEURS` (astuces : étape 12, groupe déjà prévu dans `ORDRE_GROUPES`). Surlignage par `segmenter` → `<Surligne>` (jamais d'`innerHTML`). Les sélecteurs (`ui/Selecteur.tsx`) utilisent le même index.
 - Fermer une feuille après une écriture qui change ce qu'il y a derrière : `await ecrire(e); await attendreEtat(e); onFermer()` (`useAttendreEtat`, `ui/Donnees.tsx`) — sinon l'ancien état s'affiche un instant (l'état est relu après la transaction).
 - Graphe : tout parcours de questions tient un ensemble « déjà vu » (les boucles sont interdites à la création mais possibles après fusion).

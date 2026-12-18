@@ -2,11 +2,21 @@
  * Actions utilisateur : `(Etat, paramètres) → Ecritures`, pures.
  * Les composants appellent ces fonctions puis `ecrire()` (db/ecrire.ts).
  */
-import { JSNP, RACINE, type ClassementVersion, type Idee, type Question, type Reponse, type Via } from '../db/types'
+import {
+  JSNP,
+  RACINE,
+  type ClassementVersion,
+  type Idee,
+  type Question,
+  type Rattachement,
+  type Reponse,
+  type Via,
+} from '../db/types'
+import { creeraitUneBoucle, ordreSuivant, orphelinsAPlacer, parents } from './arbre'
 import { classementEffectif, dernierClassement, reponsesActives, type Classement } from './classement'
-import type { Ecritures, Etat } from './etat'
+import { appliquer, type Ecriture, type Ecritures, type Etat } from './etat'
 import { idRattachement, nouvelId } from './ids'
-import { grandesQuestions, ordreSuivantRacine } from './questions'
+import { grandesQuestions } from './questions'
 import { versionCourante } from './reponses'
 
 /** Horloge et générateur d'ids injectables (tests). */
@@ -98,26 +108,35 @@ function marquerRangee(i: Idee, type: 'question' | 'reponse', id: string, now: s
 
 /* ---------- Grandes questions (CA-16) ---------- */
 
-/** Nouvelle grande question, en bas de la liste (pas de limite). */
-export function creerGrandeQuestion(etat: Etat, texte: string, ctx: Contexte = contexteParDefaut): Ecritures {
+/**
+ * Range `questionId` sous `parentId` (en bas de la liste). L'id est déterministe (`parent>question`) : un ancien
+ * rangement retiré est repris (sans `supprimeLe`, daté de maintenant) au lieu d'en créer un second.
+ */
+function rattacher(etat: Etat, parentId: string, questionId: string, ordre: number, now: string): Ecriture {
+  const id = idRattachement(parentId, questionId)
+  const ancien = etat.rattachements.get(id)
+  if (ancien) {
+    const { supprimeLe: _retire, ...reste } = ancien
+    return { table: 'rattachements', fiche: { ...reste, ordre, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) } }
+  }
+  return { table: 'rattachements', fiche: { id, questionId, parentId, ordre, creeLe: now, modifieLe: now } }
+}
+
+/** Nouvelle question rangée sous `parentId` (`'racine'` ou réponse), en bas de la liste. */
+function creerQuestionSous(etat: Etat, parentId: string, texte: string, ctx: Contexte): Ecritures {
   const t = nettoyerTexte(texte)
   if (!t) throw new ErreurAction('À remplir.')
   const now = ctx.maintenant()
   const id = ctx.nouvelId()
   return [
     { table: 'questions', fiche: { id, texte: t, creeLe: now, modifieLe: now } },
-    {
-      table: 'rattachements',
-      fiche: {
-        id: idRattachement(RACINE, id),
-        questionId: id,
-        parentId: RACINE,
-        ordre: ordreSuivantRacine(etat),
-        creeLe: now,
-        modifieLe: now,
-      },
-    },
+    rattacher(etat, parentId, id, ordreSuivant(etat, parentId), now),
   ]
+}
+
+/** Nouvelle grande question, en bas de la liste (pas de limite). */
+export function creerGrandeQuestion(etat: Etat, texte: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  return creerQuestionSous(etat, RACINE, texte, ctx)
 }
 
 export function renommerQuestion(etat: Etat, id: string, texte: string, ctx: Contexte = contexteParDefaut): Ecritures {
@@ -153,16 +172,115 @@ export function deplacerGrandeQuestion(
   return ecritures
 }
 
+/* ---------- Sous-questions et ponts (CA-25 à CA-29) ---------- */
+
+/** Écritures d'une action qui peut laisser des questions sans place, et les questions placées d'office. */
+export interface AvecPlacement {
+  ecritures: Ecritures
+  /** Questions qui n'avaient plus aucun endroit, placées dans les grandes questions (CA-29), dans l'ordre. */
+  placees: string[]
+}
+
 /**
- * Suppression logique d'une question : elle disparaît de l'affichage, avec ses réponses, mais rien n'est
- * effacé de la base (elle reste dans les sauvegardes). Étape 4 : une grande question n'a pas encore de
- * sous-questions ; le placement des sous-questions orphelines (CA-29) arrive à l'étape 7.
+ * Complète `ecritures` : les questions qui perdent leur dernier endroit sont placées en bas des grandes questions
+ * (seulement le haut de chaque branche, ses sous-questions la suivent).
  */
-export function supprimerQuestion(etat: Etat, id: string, ctx: Contexte = contexteParDefaut): Ecritures {
+function avecPlacement(etat: Etat, ecritures: Ecritures, now: string): AvecPlacement {
+  const apres = appliquer(ecritures, etat)
+  const placees = orphelinsAPlacer(etat, apres)
+  let ordre = ordreSuivant(apres, RACINE)
+  return { ecritures: [...ecritures, ...placees.map((q) => rattacher(apres, RACINE, q, ordre++, now))], placees }
+}
+
+/** « + Sous-question » sous une réponse (CA-25). */
+export function ajouterSousQuestion(etat: Etat, reponseId: string, texte: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  reponseOuErreur(etat, reponseId)
+  return creerQuestionSous(etat, reponseId, texte, ctx)
+}
+
+/** Message de refus d'un rangement qui ferait une boucle (CA-27). */
+export const MESSAGE_BOUCLE = 'Cette question contient déjà cette réponse plus bas : la ranger ici ferait une boucle.'
+
+/**
+ * « Ranger aussi sous… » une réponse (CA-26) : la MÊME question (mêmes réponses, même classement) apparaît aussi
+ * à cet endroit. Refusé si la question est déjà au-dessus de la réponse, par n'importe laquelle de ses réponses
+ * (CA-27), ou si elle y est déjà.
+ */
+export function rangerAussiSous(etat: Etat, questionId: string, reponseId: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  questionOuErreur(etat, questionId)
+  reponseOuErreur(etat, reponseId)
+  if (parents(etat, questionId).some((r) => r.parentId === reponseId)) throw new ErreurAction('Elle est déjà rangée sous cette réponse.')
+  if (creeraitUneBoucle(etat, questionId, reponseId)) throw new ErreurAction(MESSAGE_BOUCLE)
+  return [rattacher(etat, reponseId, questionId, ordreSuivant(etat, reponseId), ctx.maintenant())]
+}
+
+/** Est-ce le dernier endroit de la question (CA-28) ? */
+export const estDernierEndroit = (etat: Etat, questionId: string, parentId: string): boolean =>
+  parents(etat, questionId).every((r) => r.parentId === parentId)
+
+/** Rangement actif de `questionId` sous `parentId`, sinon erreur. */
+function rangementOuErreur(etat: Etat, questionId: string, parentId: string): Rattachement {
+  const r = parents(etat, questionId).find((x) => x.parentId === parentId)
+  if (!r) throw new ErreurAction("Elle n'est plus rangée ici.")
+  return r
+}
+
+/**
+ * « Retirer d'ici » (CA-28) : seul ce rangement disparaît (suppression logique). Si c'était son dernier endroit,
+ * il faut choisir : `'grandesQuestions'` la met dans les grandes questions (sinon refus ; « Supprimer la question »
+ * passe par `suppressionQuestion`). Les sous-questions qui perdraient leur place sont placées d'office.
+ */
+export function retraitRangement(
+  etat: Etat,
+  questionId: string,
+  parentId: string,
+  puis: 'rien' | 'grandesQuestions' = 'rien',
+  ctx: Contexte = contexteParDefaut,
+): AvecPlacement {
+  questionOuErreur(etat, questionId)
+  const r = rangementOuErreur(etat, questionId, parentId)
+  const dernier = estDernierEndroit(etat, questionId, parentId)
+  if (dernier && (puis === 'rien' || parentId === RACINE))
+    throw new ErreurAction("C'est son dernier endroit : mets-la dans les grandes questions ou supprime-la.")
+  const now = ctx.maintenant()
+  const ecritures: Ecritures = [{ table: 'rattachements', fiche: { ...r, supprimeLe: now, modifieLe: modifieApres(r.modifieLe, now) } }]
+  if (dernier) ecritures.push(rattacher(etat, RACINE, questionId, ordreSuivant(etat, RACINE), now))
+  return avecPlacement(etat, ecritures, now)
+}
+
+/** Question sans place (après une fusion) : la mettre dans les grandes questions. */
+export function mettreDansGrandesQuestions(etat: Etat, questionId: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  questionOuErreur(etat, questionId)
+  if (parents(etat, questionId).some((r) => r.parentId === RACINE)) throw new ErreurAction('Elle est déjà dans tes grandes questions.')
+  return [rattacher(etat, RACINE, questionId, ordreSuivant(etat, RACINE), ctx.maintenant())]
+}
+
+/**
+ * Suppression logique d'une question (CA-29) : elle disparaît de partout, avec ses réponses, mais rien n'est
+ * effacé de la base (elle reste dans les sauvegardes). Ses sous-questions qui n'ont plus aucun endroit sont
+ * placées dans les grandes questions.
+ */
+export function suppressionQuestion(etat: Etat, id: string, ctx: Contexte = contexteParDefaut): AvecPlacement {
   const q = questionOuErreur(etat, id)
   const now = ctx.maintenant()
-  return [{ table: 'questions', fiche: { ...q, supprimeLe: now, modifieLe: modifieApres(q.modifieLe, now) } }]
+  return avecPlacement(etat, [{ table: 'questions', fiche: { ...q, supprimeLe: now, modifieLe: modifieApres(q.modifieLe, now) } }], now)
 }
+
+export const supprimerQuestion = (etat: Etat, id: string, ctx: Contexte = contexteParDefaut): Ecritures =>
+  suppressionQuestion(etat, id, ctx).ecritures
+
+/**
+ * Suppression logique d'une réponse (CA-29) : elle quitte le classement (le classement effectif l'ignore), ses
+ * sous-questions sans autre endroit sont placées dans les grandes questions. Rien n'est effacé de la base.
+ */
+export function suppressionReponse(etat: Etat, id: string, ctx: Contexte = contexteParDefaut): AvecPlacement {
+  const r = reponseOuErreur(etat, id)
+  const now = ctx.maintenant()
+  return avecPlacement(etat, [{ table: 'reponses', fiche: { ...r, supprimeLe: now, modifieLe: modifieApres(r.modifieLe, now) } }], now)
+}
+
+export const supprimerReponse = (etat: Etat, id: string, ctx: Contexte = contexteParDefaut): Ecritures =>
+  suppressionReponse(etat, id, ctx).ecritures
 
 /* ---------- Réponses (CA-19, CA-24) ---------- */
 
@@ -327,12 +445,33 @@ export function retablirReponse(etat: Etat, reponseId: string, ctx: Contexte = c
   )
 }
 
+/** « Écarter plutôt » (alternative à la suppression d'une réponse, CA-29) : nouveau classement daté. */
+export function ecarterReponse(etat: Etat, reponseId: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  const r = reponseOuErreur(etat, reponseId)
+  const actuel = classementEffectif(etat, r.questionId)
+  if (actuel.ecartees.includes(reponseId)) throw new ErreurAction('Cette réponse est déjà écartée.')
+  return versionClassement(
+    etat,
+    r.questionId,
+    { ordre: actuel.ordre.filter((x) => x !== reponseId), ecartees: [...actuel.ecartees, reponseId] },
+    '',
+    ctx,
+  )
+}
+
 /* ---------- Ranger une idée (CA-3) ---------- */
 
-/** Ranger une idée en grande question (étape 4 ; « sous une réponse » arrive à l'étape 7). */
-export function rangerIdeeEnQuestion(etat: Etat, ideeId: string, texte: string, ctx: Contexte = contexteParDefaut): Ecritures {
+/** Ranger une idée en question : dans les grandes questions (`'racine'`) ou en sous-question d'une réponse. */
+export function rangerIdeeEnQuestion(
+  etat: Etat,
+  ideeId: string,
+  texte: string,
+  ctx: Contexte = contexteParDefaut,
+  parentId: string = RACINE,
+): Ecritures {
   const i = ideeARanger(etat, ideeId)
-  const creation = creerGrandeQuestion(etat, texte, ctx)
+  if (parentId !== RACINE) reponseOuErreur(etat, parentId)
+  const creation = creerQuestionSous(etat, parentId, texte, ctx)
   const questionId = creation[0].fiche.id
   return [...creation, ...marquerRangee(i, 'question', questionId, creation[0].fiche.creeLe)]
 }

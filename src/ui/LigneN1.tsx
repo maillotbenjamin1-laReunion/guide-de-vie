@@ -1,6 +1,6 @@
 import { n1 } from '../domain/classement'
 import type { Etat } from '../domain/etat'
-import { questionDansFilVert } from '../domain/questions'
+import { questionDansFilVert } from '../domain/filVert'
 import { texteReponse } from '../domain/reponses'
 
 /** Pastille du fil vert (Design D4) : disque vert + « Fil vert : » pour VoiceOver. */

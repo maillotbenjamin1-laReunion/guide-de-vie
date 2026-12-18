@@ -3,6 +3,7 @@ import { useLocation } from 'wouter'
 import {
   basculer,
   navInitiale,
+  pileCourante,
   precedent,
   racineDe,
   sommet,
@@ -18,6 +19,8 @@ interface ContexteNav {
   mouvement: Mouvement
   /** Écran précédent dans la pile de l'onglet (pour le bouton retour). */
   precedent: string | undefined
+  /** Pile d'écrans de l'onglet courant, de sa racine à l'écran affiché (fil d'Ariane). */
+  pile: readonly string[]
   aller: (chemin: string) => void
   retour: () => void
   allerOnglet: (o: Onglet) => void
@@ -61,6 +64,7 @@ export function FournisseurNavigation({ children }: { children: ReactNode }) {
       onglet: navCourante.onglet,
       mouvement: navCourante.mouvement,
       precedent: precedent(navCourante),
+      pile: pileCourante(navCourante),
       aller,
       retour,
       allerOnglet,
