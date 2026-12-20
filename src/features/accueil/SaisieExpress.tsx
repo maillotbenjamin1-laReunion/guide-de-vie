@@ -20,6 +20,12 @@ export function SaisieExpress() {
   const [echec, setEchec] = useState(false)
   const champ = useRef<HTMLTextAreaElement>(null)
   const enCours = useRef(false)
+  // Verrou relâché seulement après l'affichage qui suit l'envoi (champ vidé) : un 2e tap traité avant ce rendu
+  // lirait encore l'ancien texte et ajouterait la même idée deux fois.
+  const [envois, setEnvois] = useState(0)
+  useEffect(() => {
+    enCours.current = false
+  }, [envois])
   const id = useId()
 
   useEffect(() => brouillon.ecrire(texte), [texte])
@@ -44,12 +50,13 @@ export function SaisieExpress() {
         setTexte('')
       }
       setEchec(false)
+      setEnvois((n) => n + 1)
       toast('Ajoutée dans « Idées à trier »')
     } catch {
       // Le texte est conservé pour réessayer.
+      enCours.current = false
       setEchec(true)
     } finally {
-      enCours.current = false
       champ.current?.focus()
     }
   }

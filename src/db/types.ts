@@ -30,6 +30,8 @@ export interface Rattachement extends Modifiable {
   /** `'racine'` ou id d'une Reponse (jamais `null` : IndexedDB n'indexe pas `null`). */
   parentId: string
   ordre: number
+  /** Question créée là par Approfondir (« via Approfondir » dans l'historique, CA-45). Absent : saisie. */
+  via?: Via
 }
 
 /** Une réponse appartient à UNE question ; son texte est dans ReponseVersion. */
@@ -136,6 +138,8 @@ export interface Proposition {
   niveau?: NiveauScience
   justification?: string
   sources?: Source[]
+  /** Science : niveau écrit par l'IA quand il n'a pas été reconnu (la carte demande de choisir). */
+  niveauTexte?: string
   existeDeja?: boolean
   decision: null | 'acceptee' | 'rejetee'
   modifiee: boolean
@@ -155,6 +159,13 @@ export interface SessionApprofondir {
   }
   inclureFilVert: boolean
   texteCopie?: string
+  /**
+   * Numéros des réponses (`numeros[k - 1]` = réponse n°k) et codes du fil vert (`filVert[k - 1]` = code `Fk`) du
+   * texte copié : l'analyse relit la réponse de l'IA avec les mêmes, même si l'arbre a changé entre-temps.
+   */
+  references?: { numeros: string[]; filVert: string[] }
+  /** Résultat de la dernière analyse : lignes non reconnues, propositions au-delà de 50. */
+  analyse?: { ignorees: number; auDela: number }
   texteColle: string
   propositions: Proposition[]
   creeLe: string

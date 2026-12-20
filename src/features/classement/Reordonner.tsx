@@ -102,9 +102,9 @@ export function Reordonner({ questionId, onFermer }: { questionId: string; onFer
       onFermer()
       if (issue === 'ecrit') toast('Classement enregistré')
     } catch (e) {
-      setErreur(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
-    } finally {
+      // Verrou gardé après un succès : la feuille se ferme, un 2e tap avant le nouvel affichage ne doit rien refaire.
       enCours.current = false
+      setErreur(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }
 

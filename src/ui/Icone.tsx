@@ -52,6 +52,12 @@ const CHEMINS = {
   ),
   plus: <path d="M12 5v14M5 12h14" />,
   croix: <path d="M6 6l12 12M18 6L6 18" />,
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </>
+  ),
 } as const
 
 export type NomIcone = keyof typeof CHEMINS

@@ -45,10 +45,10 @@ export function FormulaireQuestion({ titre, bouton, initial = '', note, action, 
       onFermer()
       toast(messageOk)
     } catch (e) {
+      // Verrou gardé après un succès : la feuille se ferme, un 2e tap avant le nouvel affichage ne doit rien refaire.
+      enCours.current = false
       if (e instanceof ErreurAction) setErreur(e.message)
       else setEchec(true)
-    } finally {
-      enCours.current = false
     }
   }
 

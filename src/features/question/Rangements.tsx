@@ -17,6 +17,7 @@ import { phraseSuppression } from '../accueil/textes'
 import { useEcritureControlee } from '../contradictions/ecritureControlee'
 
 import { messageErreur, textesDe, useEcrirePlacement } from './useRangements'
+import { useVerrou } from '../../ui/verrou'
 
 /**
  * « Ranger aussi sous… » (CA-26) : choix d'une réponse n'importe où (recherche). Une boucle est refusée avec un
@@ -42,9 +43,9 @@ export function RangerAussiSous({ questionId, onFermer }: { questionId: string; 
       onFermer()
       if (issue === 'ecrit') toast(message)
     } catch (err) {
-      setRefus(messageErreur(err))
-    } finally {
+      // Verrou gardé après un succès : la feuille se ferme, un 2e tap avant le nouvel affichage ne doit rien refaire.
       enCours.current = false
+      setRefus(messageErreur(err))
     }
   }
 
@@ -80,6 +81,7 @@ export function SupprimerQuestion({
   const toast = useToast()
   const ecrirePlacement = useEcrirePlacement()
   const [echec, setEchec] = useState<string | undefined>()
+  const verrou = useVerrou()
   const q = etat.questions.get(questionId)
   if (!q) return null
   let apercu: string[] = []
@@ -90,6 +92,7 @@ export function SupprimerQuestion({
   }
 
   async function supprimer() {
+    if (!verrou.prendre()) return // la feuille se ferme : verrou gardé après le succès (double tap)
     try {
       const { issue, message } = await ecrirePlacement(suppressionQuestion(etat, questionId), 'Question supprimée')
       onFermer()
@@ -97,6 +100,7 @@ export function SupprimerQuestion({
       if (issue === 'ecrit' || issue === 'averti' || issue === 'garde') onSupprimee?.()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
+      verrou.relacher()
       setEchec(messageErreur(e))
     }
   }
@@ -141,11 +145,13 @@ export function RetirerDIci({
   const ecrirePlacement = useEcrirePlacement()
   const [echec, setEchec] = useState<string | undefined>()
   const [supprimer, setSupprimer] = useState(false)
+  const verrou = useVerrou()
   const q = etat.questions.get(questionId)
   if (!q) return null
   if (supprimer) return <SupprimerQuestion questionId={questionId} onFermer={onFermer} onSupprimee={onRetiree} />
 
   async function mettreEnGrandesQuestions() {
+    if (!verrou.prendre()) return // la feuille se ferme : verrou gardé après le succès (double tap)
     try {
       const { issue, message } = await ecrirePlacement(
         retraitRangement(etat, questionId, parentId, 'grandesQuestions'),
@@ -155,6 +161,7 @@ export function RetirerDIci({
       if (issue === 'ecrit' || issue === 'averti' || issue === 'garde') onRetiree()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
+      verrou.relacher()
       setEchec(messageErreur(e))
     }
   }

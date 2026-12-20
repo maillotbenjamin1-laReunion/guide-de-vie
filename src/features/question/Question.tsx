@@ -27,6 +27,7 @@ import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { Introuvable } from '../bientot/Bientot'
+import { BoutonApprofondir } from '../approfondir/BoutonApprofondir'
 import { Reordonner } from '../classement/Reordonner'
 import { useEcritureControlee } from '../contradictions/ecritureControlee'
 import { Attention } from '../contradictions/Marques'
@@ -35,6 +36,7 @@ import { FormulaireReponse } from './FormulaireReponse'
 import { RangerAussiSous, RetirerDIci, SupprimerQuestion } from './Rangements'
 import { useRetirerAilleurs } from './useRangements'
 import { LignesSousQuestions } from './SousQuestions'
+import { useVerrou } from '../../ui/verrou'
 
 type Feuilles =
   | { type: 'menu' }
@@ -97,6 +99,8 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
   const toast = useToast()
   const ecrireControle = useEcritureControlee()
   const retirerAilleurs = useRetirerAilleurs()
+  // L'écran reste monté : verrou relâché après l'affichage qui suit le succès (double tap).
+  const verrou = useVerrou()
   const [feuille, setFeuille] = useState<Feuilles>(null)
   const [echecMenu, setEchecMenu] = useState<string | undefined>()
   const [deplies, setDeplies] = useState<Record<string, boolean>>({})
@@ -136,29 +140,36 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
   async function retirer() {
     if (ici === null) return
     if (estDernierEndroit(etat, id, ici)) return setFeuille({ type: 'dernier', parentId: ici })
+    if (!verrou.prendre()) return
     try {
       const { issue, message } = await retirerAilleurs(id, ici)
       fermer()
+      verrou.relacherApresAffichage()
       if (issue === 'ecrit' || issue === 'averti' || issue === 'garde') nav.retour()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
+      verrou.relacher()
       setEchecMenu(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }
 
   async function mettreEnGrandesQuestions() {
+    if (!verrou.prendre()) return
     try {
       const message = 'Elle est dans tes grandes questions'
       // Sa n°1 entre dans le fil vert : simulée d'abord (CA-37).
       const issue = await ecrireControle(mettreDansGrandesQuestions(etat, id), { origine: { type: 'changement' }, message })
       fermer()
+      verrou.relacherApresAffichage()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
+      verrou.relacher()
       setEchecMenu(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }
 
   async function retablir(rid: string) {
+    if (!verrou.prendre()) return
     try {
       const ecritures = retablirReponse(etat, rid)
       retablie.current = rid
@@ -166,8 +177,10 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
       const issue = await ecrireControle(ecritures, { origine: { type: 'changement', questionId: id }, message })
       if (issue === 'annule') retablie.current = null
       setErreurRetablir(undefined)
+      verrou.relacherApresAffichage()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
+      verrou.relacher()
       retablie.current = null
       setErreurRetablir(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
@@ -178,14 +191,17 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
       titre={q.texte}
       titreEnPage
       droite={
-        <button
-          type="button"
-          className="btn-icone btn-menu-q"
-          aria-label="Actions pour cette question"
-          onClick={() => setFeuille({ type: 'menu' })}
-        >
-          ⋯
-        </button>
+        <>
+          <BoutonApprofondir cible={{ type: 'question', id }} />
+          <button
+            type="button"
+            className="btn-icone btn-menu-q"
+            aria-label="Actions pour cette question"
+            onClick={() => setFeuille({ type: 'menu' })}
+          >
+            ⋯
+          </button>
+        </>
       }
     >
       <nav className="ariane" aria-label="Fil d'Ariane">

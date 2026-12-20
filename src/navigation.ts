@@ -92,6 +92,7 @@ export function nomEcran(chemin: string): string {
     '/chercher': 'Chercher',
     '/sauvegarde': 'Sauvegarde',
     '/contradictions': 'Contradictions',
+    '/approfondir': 'Approfondir',
   }
   return noms[chemin] ?? 'Retour'
 }

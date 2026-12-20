@@ -45,9 +45,9 @@ export function RangerEnQuestion({ idee, onFermer }: { idee: Idee; onFermer: () 
       onFermer()
       toast(lieu === RACINE ? 'Idée rangée en question' : 'Idée rangée en sous-question')
     } catch (e) {
-      setEchec(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
-    } finally {
+      // Verrou gardé après un succès : la feuille se ferme, un 2e tap avant le nouvel affichage ne doit rien refaire.
       enCours.current = false
+      setEchec(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }
 

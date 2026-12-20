@@ -65,6 +65,8 @@ export function FournisseurControle({ children }: { children: ReactNode }) {
         return 'averti'
       }
       return new Promise<Issue>((resoudre) => {
+        // Le fournisseur reste monté : le verrou gardé après la décision précédente est relâché pour cette alerte.
+        enCours.current = false
         setEchec(undefined)
         setAlerte({ ecritures, avant, apres, nouvelles: n, origine: options.origine ?? { type: 'changement' }, message: options.message, resoudre })
       })
@@ -91,10 +93,11 @@ export function FournisseurControle({ children }: { children: ReactNode }) {
       }
       if (revoir) aller(cheminQuestion(revoir))
     } catch {
+      // Verrou gardé après une décision (l'alerte se ferme ; il est relâché à la prochaine alerte) : un 2e tap
+      // avant le nouvel affichage ne doit ni réécrire ni résoudre deux fois.
+      enCours.current = false
       // La fenêtre reste ouverte : on peut réessayer ou annuler.
       setEchec(ECHEC)
-    } finally {
-      enCours.current = false
     }
   }
 

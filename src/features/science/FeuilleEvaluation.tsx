@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { ecrire } from '../../db/ecrire'
-import type { EvaluationScience } from '../../db/types'
-import { ErreurAction, ErreurSource, evaluerScience } from '../../domain/actions'
+import type { EvaluationScience, NiveauScience, Source } from '../../db/types'
+import { ErreurAction, ErreurSource, evaluerScience, nettoyerSources, nettoyerTexte } from '../../domain/actions'
 import { appliquer } from '../../domain/etat'
 import { evaluationCourante, NIVEAUX, urlVerification } from '../../domain/science'
 import { ChampTexte } from '../../ui/ChampTexte'
@@ -11,7 +11,7 @@ import { Icone } from '../../ui/Icone'
 import { GlypheScience } from '../../ui/IndicateurScience'
 import { couper, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
-import { brouillonInitial, memeBrouillon, sourcesSaisies, type Brouillon } from './brouillon'
+import { brouillonInitial, memeBrouillon, sourcesSaisies, type Brouillon, type Depart } from './brouillon'
 import { messageApresEvaluation } from './messages'
 
 interface Props {
@@ -20,6 +20,11 @@ interface Props {
   /** Texte évalué, rappelé en haut (2 lignes max). */
   texte: string
   onFermer: () => void
+  /**
+   * Mode « proposition » (Approfondir, carte SCIENCE, D9.5) : la feuille part de cet avis et RIEN n'est écrit ;
+   * la saisie validée est rendue à `onValider` (l'écriture se fera à « Terminer », origine `ia_modifiee`).
+   */
+  proposition?: { depart: Depart; onValider: (saisie: { niveau: NiveauScience; justification: string; sources: Source[] }) => void }
 }
 
 /**
@@ -28,12 +33,12 @@ interface Props {
  * radio natifs, justification, sources (lien http(s) seulement, « Vérifier » sur Google Scholar).
  * Enregistrer = une nouvelle évaluation datée (ajout seul).
  */
-export function FeuilleEvaluation({ cible, cibleId, texte, onFermer }: Props) {
+export function FeuilleEvaluation({ cible, cibleId, texte, onFermer, proposition }: Props) {
   const etat = useDonnees()
   const toast = useToast()
   const attendre = useAttendreEtat()
   const id = useId()
-  const [initial] = useState(() => brouillonInitial(evaluationCourante(etat, cibleId)))
+  const [initial] = useState(() => brouillonInitial(proposition ? proposition.depart : evaluationCourante(etat, cibleId)))
   const [b, setB] = useState<Brouillon>(initial)
   const [erreurs, setErreurs] = useState<Record<number, string>>({})
   const [echec, setEchec] = useState<string | undefined>()
@@ -66,6 +71,12 @@ export function FeuilleEvaluation({ cible, cibleId, texte, onFermer }: Props) {
     if (enCours.current || !b.niveau) return
     enCours.current = true
     try {
+      if (proposition) {
+        const sources = nettoyerSources(sourcesSaisies(b.sources))
+        proposition.onValider({ niveau: b.niveau, justification: nettoyerTexte(b.justification), sources })
+        onFermer()
+        return
+      }
       const ecritures = evaluerScience(etat, cible, cibleId, { niveau: b.niveau, justification: b.justification, sources: sourcesSaisies(b.sources) })
       const message = messageApresEvaluation(etat, ecritures.length ? appliquer(ecritures, etat) : etat)
       if (ecritures.length) {
@@ -75,6 +86,8 @@ export function FeuilleEvaluation({ cible, cibleId, texte, onFermer }: Props) {
       onFermer()
       if (ecritures.length) toast(message.texte, message.duree ? { duree: message.duree } : undefined)
     } catch (e) {
+      // Verrou gardé après un succès : la feuille se ferme, un 2e tap avant le nouvel affichage ne doit rien refaire.
+      enCours.current = false
       if (e instanceof ErreurSource) {
         const ligne = b.sources[e.index]
         if (ligne) {
@@ -82,8 +95,6 @@ export function FeuilleEvaluation({ cible, cibleId, texte, onFermer }: Props) {
           champsUrl.current.get(ligne.cle)?.focus()
         }
       } else setEchec(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
-    } finally {
-      enCours.current = false
     }
   }
 
@@ -106,13 +117,13 @@ export function FeuilleEvaluation({ cible, cibleId, texte, onFermer }: Props) {
           aria-describedby={b.niveau ? undefined : `${id}-choisir`}
           onClick={() => void enregistrer()}
         >
-          Enregistrer
+          {proposition ? 'Valider' : 'Enregistrer'}
         </button>
       }
     >
       {!b.niveau && (
         <p className="petit doux sc-choisir" id={`${id}-choisir`}>
-          Choisis un niveau pour enregistrer.
+          {proposition ? 'Choisis un niveau pour valider.' : 'Choisis un niveau pour enregistrer.'}
         </p>
       )}
       <p className="citation texte-libre sc-rappel">« {couper(surUneLigne(texte), 140)} »</p>
@@ -228,7 +239,11 @@ export function FeuilleEvaluation({ cible, cibleId, texte, onFermer }: Props) {
             <Icone nom="plus" petite /> Ajouter une source
           </button>
         </fieldset>
-        <p className="petit doux">Ton évaluation est datée. L'ancienne reste dans l'historique.</p>
+        <p className="petit doux">
+          {proposition
+            ? 'Rien n’est enregistré ici : ton avis modifié le sera si tu acceptes la carte puis touches « Terminer ».'
+            : "Ton évaluation est datée. L'ancienne reste dans l'historique."}
+        </p>
         {echec && (
           <p className="erreur-champ" role="alert">
             {echec}

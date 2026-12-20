@@ -31,7 +31,9 @@ async function ouvrirQuestion(page: Page, texte = QUESTION) {
 async function versAccueil(page: Page) {
   const nav = page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Accueil' })
   await nav.click()
-  if (!(await page.getByRole('heading', { level: 1, name: 'Guide de vie' }).isVisible())) await nav.click()
+  // Pas de isVisible() : il ne patiente pas. On attend un instant la racine ; si elle n'est pas là (le premier tap n'a fait
+  // que changer d'onglet) on retape. Un tap de plus sur la racine est sans effet : le résultat ne dépend pas du délai.
+  await page.getByRole('heading', { level: 1, name: 'Guide de vie' }).waitFor({ state: 'visible', timeout: 600 }).catch(() => nav.click())
   await expect(page.getByRole('heading', { level: 1, name: 'Guide de vie' })).toBeVisible()
 }
 

@@ -11,6 +11,7 @@ import { useToast } from '../../ui/Toast'
 import { FormulaireReponse } from '../question/FormulaireReponse'
 import { FormulaireIdee } from './FormulaireIdee'
 import { RangerEnQuestion } from './RangerEnQuestion'
+import { useVerrou } from '../../ui/verrou'
 
 /** Écran « Idées à trier » : ranger une idée en question ou en réponse (CA-3) ; « ⋯ » → modifier, supprimer (CA-4). */
 export function Idees() {
@@ -21,6 +22,7 @@ export function Idees() {
   const [edition, setEdition] = useState<string | null>(null)
   const [rangement, setRangement] = useState<{ id: string; type: 'question' | 'reponse' } | null>(null)
   const [echec, setEchec] = useState(false)
+  const verrou = useVerrou() // l'écran reste : relâché après l'affichage qui suit le succès (double tap)
 
   const ideeMenu = menu ? etat.idees.get(menu) : undefined
   const ideeEdition = edition ? etat.idees.get(edition) : undefined
@@ -32,11 +34,14 @@ export function Idees() {
   }
 
   async function supprimer(id: string) {
+    if (!verrou.prendre()) return
     try {
       await ecrire(supprimerIdee(etat, id))
       fermerMenu()
+      verrou.relacherApresAffichage()
       toast('Idée supprimée')
     } catch {
+      verrou.relacher()
       setEchec(true)
     }
   }

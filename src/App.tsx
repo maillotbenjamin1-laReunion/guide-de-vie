@@ -4,6 +4,7 @@ import { useHashLocation } from 'wouter/use-hash-location'
 import { useEtat } from './db/etat'
 import { causeProbable, ouvrirEtPreparer } from './db/ouvrir'
 import { demanderStockagePersistant } from './db/stockage'
+import { RepriseAuDemarrage } from './features/approfondir/Reprise'
 import { FournisseurControle } from './features/contradictions/Controle'
 import { ErreurDonnees } from './features/demarrage/ErreurDonnees'
 import { Routes } from './routes'
@@ -34,6 +35,8 @@ function Coquille() {
     <FournisseurEtat instantane={instantane}>
       {/* Simulation avant écriture + alerte de contradiction (CA-37), partagée par tous les écrans. */}
       <FournisseurControle>
+        {/* Session Approfondir restée ouverte (iOS a fermé l'appli pendant Safari) : on la reprend (CA-42). */}
+        <RepriseAuDemarrage />
         <div className="vue" id="vue">
           <Routes />
           <Onglets />

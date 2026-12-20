@@ -30,9 +30,9 @@ export function FormulaireIdee({ idee, onFermer }: { idee: Idee; onFermer: () =>
       onFermer()
       toast('Idée modifiée')
     } catch {
-      setEchec(true)
-    } finally {
+      // Verrou gardé après un succès : la feuille se ferme, un 2e tap avant le nouvel affichage ne doit rien refaire.
       enCours.current = false
+      setEchec(true)
     }
   }
 

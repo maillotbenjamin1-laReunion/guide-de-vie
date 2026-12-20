@@ -1,0 +1,53 @@
+/** Textes de l'écran Approfondir (purs, testés). */
+import type { TypeProposition } from '../../db/types'
+import type { Cible } from '../../domain/approfondir/prompt'
+import type { Application } from '../../domain/approfondir/propositions'
+import type { Etat } from '../../domain/etat'
+import { questionActive } from '../../domain/questions'
+import { texteReponse } from '../../domain/reponses'
+
+/** Texte de la cible (question ou réponse), ou `null` si elle n'existe plus. */
+export function sujetDe(etat: Etat, cible: Cible): string | null {
+  if (cible.type === 'question') return questionActive(etat, cible.id)?.texte ?? null
+  const r = etat.reponses.get(cible.id)
+  if (!r || r.supprimeLe || !questionActive(etat, r.questionId)) return null
+  return texteReponse(etat, cible.id)
+}
+
+const pluriel = (n: number, mot: string, pl = `${mot}s`): string => `${n} ${n > 1 ? pl : mot}`
+
+/** Entête des cartes (Design D4 « Cartes Accepter / Rejeter »). */
+export const TYPES: Record<TypeProposition, string> = {
+  question: 'Question ouverte',
+  reponse: 'Autre réponse',
+  objection: 'Objection',
+  contradiction: 'Contradiction avec ton fil vert',
+  science: 'Ce qu’en dit la science',
+}
+
+/** « 7 propositions · 2 acceptées ». */
+export const texteCompte = (total: number, acceptees: number): string =>
+  `${pluriel(total, 'proposition')} · ${pluriel(acceptees, 'acceptée')}`
+
+/** « 2 lignes non reconnues » (CA-43) ; « 10 propositions de plus ignorées (50 au plus) ». */
+export function texteIgnorees(ignorees: number, auDela: number): string[] {
+  const l: string[] = []
+  if (ignorees > 0) l.push(`${pluriel(ignorees, 'ligne non reconnue', 'lignes non reconnues')}.`)
+  if (auDela > 0) l.push(`${pluriel(auDela, 'proposition de plus ignorée', 'propositions de plus ignorées')} (50 au plus).`)
+  return l
+}
+
+/** « Terminer (2 acceptées) ». */
+export const texteTerminer = (acceptees: number): string => `Terminer (${pluriel(acceptees, 'acceptée')})`
+
+/** Confirmation de « Terminer » avec des cartes non traitées (CA-45). */
+export const texteNonTraitees = (n: number): string =>
+  `${pluriel(n, 'proposition non traitée', 'propositions non traitées')} ${n > 1 ? 'seront abandonnées' : 'sera abandonnée'}.`
+
+/** Message après « Terminer » : ce qui a été ajouté, et ce qui n'a pas pu l'être. */
+export function messageFin(app: Pick<Application, 'appliquees' | 'ignorees'>): string {
+  const debut = app.appliquees ? `${pluriel(app.appliquees, 'ajout')} dans ton arbre` : 'Rien ajouté'
+  if (!app.ignorees.length) return debut
+  const n = app.ignorees.length
+  return `${debut}. ${pluriel(n, 'proposition non appliquée', 'propositions non appliquées')} : ${app.ignorees[0].raison.replace(/\.$/, '')}`
+}

@@ -83,6 +83,8 @@ interface ChampsSousQuestion {
   /** Texte actuel de la sous-question. */
   texte: string
   reponseId: string
+  /** Sous-question créée par Approfondir (CA-45). */
+  via?: Via
 }
 export type EntreeSousQuestion =
   | ({ type: 'sousQuestion' } & ChampsSousQuestion)
@@ -95,7 +97,7 @@ function entreesSousQuestions(etat: Etat, reponseId: string): EntreeSousQuestion
     const q = etat.questions.get(r.questionId)
     if (!q) continue
     const base = { questionId: q.id, texte: q.texte, reponseId }
-    sortie.push({ type: 'sousQuestion', date: r.creeLe, ...base })
+    sortie.push({ type: 'sousQuestion', date: r.creeLe, ...base, ...(r.via && r.via !== 'saisie' ? { via: r.via } : {}) })
     if (r.supprimeLe) sortie.push({ type: 'sousQuestionRetiree', date: r.supprimeLe, ...base })
   }
   return sortie

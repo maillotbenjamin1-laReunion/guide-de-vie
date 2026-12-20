@@ -117,31 +117,32 @@ function marquerRangee(i: Idee, type: 'question' | 'reponse', id: string, now: s
  * Range `questionId` sous `parentId` (en bas de la liste). L'id est déterministe (`parent>question`) : un ancien
  * rangement retiré est repris (sans `supprimeLe`, daté de maintenant) au lieu d'en créer un second.
  */
-function rattacher(etat: Etat, parentId: string, questionId: string, ordre: number, now: string): Ecriture {
+function rattacher(etat: Etat, parentId: string, questionId: string, ordre: number, now: string, via: Via = 'saisie'): Ecriture {
   const id = idRattachement(parentId, questionId)
   const ancien = etat.rattachements.get(id)
+  const origine = via !== 'saisie' ? { via } : {}
   if (ancien) {
-    const { supprimeLe: _retire, ...reste } = ancien
-    return { table: 'rattachements', fiche: { ...reste, ordre, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) } }
+    const { supprimeLe: _retire, via: _ancienne, ...reste } = ancien
+    return { table: 'rattachements', fiche: { ...reste, ordre, ...origine, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) } }
   }
-  return { table: 'rattachements', fiche: { id, questionId, parentId, ordre, creeLe: now, modifieLe: now } }
+  return { table: 'rattachements', fiche: { id, questionId, parentId, ordre, ...origine, creeLe: now, modifieLe: now } }
 }
 
 /** Nouvelle question rangée sous `parentId` (`'racine'` ou réponse), en bas de la liste. */
-function creerQuestionSous(etat: Etat, parentId: string, texte: string, ctx: Contexte): Ecritures {
+function creerQuestionSous(etat: Etat, parentId: string, texte: string, ctx: Contexte, via: Via = 'saisie'): Ecritures {
   const t = nettoyerTexte(texte)
   if (!t) throw new ErreurAction('À remplir.')
   const now = ctx.maintenant()
   const id = ctx.nouvelId()
   return [
     { table: 'questions', fiche: { id, texte: t, creeLe: now, modifieLe: now } },
-    rattacher(etat, parentId, id, ordreSuivant(etat, parentId), now),
+    rattacher(etat, parentId, id, ordreSuivant(etat, parentId), now, via),
   ]
 }
 
-/** Nouvelle grande question, en bas de la liste (pas de limite). */
-export function creerGrandeQuestion(etat: Etat, texte: string, ctx: Contexte = contexteParDefaut): Ecritures {
-  return creerQuestionSous(etat, RACINE, texte, ctx)
+/** Nouvelle grande question, en bas de la liste (pas de limite). `via` : `'approfondir'` pour une proposition acceptée. */
+export function creerGrandeQuestion(etat: Etat, texte: string, ctx: Contexte = contexteParDefaut, via: Via = 'saisie'): Ecritures {
+  return creerQuestionSous(etat, RACINE, texte, ctx, via)
 }
 
 export function renommerQuestion(etat: Etat, id: string, texte: string, ctx: Contexte = contexteParDefaut): Ecritures {
@@ -197,10 +198,16 @@ function avecPlacement(etat: Etat, ecritures: Ecritures, now: string): AvecPlace
   return { ecritures: [...ecritures, ...placees.map((q) => rattacher(apres, RACINE, q, ordre++, now))], placees }
 }
 
-/** « + Sous-question » sous une réponse (CA-25). */
-export function ajouterSousQuestion(etat: Etat, reponseId: string, texte: string, ctx: Contexte = contexteParDefaut): Ecritures {
+/** « + Sous-question » sous une réponse (CA-25). `via` : `'approfondir'` pour une proposition acceptée. */
+export function ajouterSousQuestion(
+  etat: Etat,
+  reponseId: string,
+  texte: string,
+  ctx: Contexte = contexteParDefaut,
+  via: Via = 'saisie',
+): Ecritures {
   reponseOuErreur(etat, reponseId)
-  return creerQuestionSous(etat, reponseId, texte, ctx)
+  return creerQuestionSous(etat, reponseId, texte, ctx, via)
 }
 
 /** Message de refus d'un rangement qui ferait une boucle (CA-27). */
@@ -331,14 +338,18 @@ function ecrituresNouvelleReponse(
   return { ecritures, reponseId, date }
 }
 
-/** « + Ajouter une réponse » : en n°1 si la case est cochée, en dernier du classement sinon (CA-19). */
+/**
+ * « + Ajouter une réponse » : en n°1 si la case est cochée, en dernier du classement sinon (CA-19).
+ * `via` : `'approfondir'` pour une proposition acceptée (toujours en dernier : l'IA ne touche pas au classement).
+ */
 export function ajouterReponse(
   etat: Etat,
   questionId: string,
   p: NouvelleReponse,
   ctx: Contexte = contexteParDefaut,
+  via: Via = 'saisie',
 ): Ecritures {
-  return ecrituresNouvelleReponse(etat, questionId, p, 'saisie', ctx).ecritures
+  return ecrituresNouvelleReponse(etat, questionId, p, via, ctx).ecritures
 }
 
 export interface ModificationReponse {

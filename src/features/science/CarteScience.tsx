@@ -21,6 +21,7 @@ import { IndicateurScience } from '../../ui/IndicateurScience'
 import { couper, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { FeuilleEvaluation } from './FeuilleEvaluation'
+import { useVerrou } from '../../ui/verrou'
 
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -108,6 +109,7 @@ export function CarteScience({ cible, cibleId, texte, titre = "Ce qu'en dit la s
   const [feuille, setFeuille] = useState(false)
   const [histoOuvert, setHistoOuvert] = useState(false)
   const [echec, setEchec] = useState<string | undefined>()
+  const verrou = useVerrou() // la carte reste : relâché après l'affichage qui suit le succès (double tap)
   const courante = evaluationCourante(etat, cibleId)
   const evals = evaluationsDe(etat, cibleId)
   const niveau = courante?.niveau ?? 'non_evalue'
@@ -117,13 +119,16 @@ export function CarteScience({ cible, cibleId, texte, titre = "Ce qu'en dit la s
   const sources = courante && !nonEvalue ? sourcesAffichables(courante.sources) : []
 
   async function verifier(index: number) {
+    if (!verrou.prendre()) return
     try {
       const e = marquerSourceVerifiee(etat, cibleId, index)
       await ecrire(e)
       await attendre(e)
+      verrou.relacherApresAffichage()
       setEchec(undefined)
       if (e.length) toast('Source marquée vérifiée')
     } catch (e) {
+      verrou.relacher()
       setEchec(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }

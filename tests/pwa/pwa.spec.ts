@@ -169,6 +169,39 @@ test('la CSP est active (meta, script en ligne refusé) et un parcours complet n
   expect(violations).toEqual([])
 })
 
+test('Approfondir sur le build de production : l\'écran (chargé à la demande) marche hors connexion, analyse et écriture sans violation de CSP', async ({ context, page }) => {
+  const violations: string[] = []
+  await surveiller(context, violations)
+  await ouvrirControlee(page)
+  await expect(page.getByRole('region', { name: 'Mes grandes questions' })).toBeVisible()
+  await context.setOffline(true)
+  try {
+    await page.evaluate(() => (location.hash = '#/q/seed-mort'))
+    await expect(page.getByRole('heading', { level: 1, name: 'Que penser de la mort ?' })).toBeVisible()
+    await page.getByRole('button', { name: 'Approfondir', exact: true }).click()
+    await expect(page.locator('.entete .etape')).toHaveAttribute('aria-label', 'Étape 1 sur 3')
+    await expect(page.getByRole('heading', { level: 1, name: '« Que penser de la mort ? »' })).toBeVisible()
+    await page.getByRole('button', { name: 'Voir le texte qui sera copié' }).click()
+    await expect(page.locator('pre.prompt')).toContainText('Question : « Que penser de la mort ? »')
+    await page.getByRole('button', { name: 'J’ai la réponse de l’IA → étape 2' }).click()
+    await page.getByRole('textbox', { name: 'Réponse de l’IA' }).fill('```\n### QUESTIONS\n- Une question de test sur la mort ?\n```')
+    await page.getByRole('button', { name: 'Analyser', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Trier les propositions' })).toBeVisible()
+    await page.locator('ul.liste-props > li').getByRole('button', { name: 'Accepter', exact: true }).click()
+    await page.getByRole('button', { name: 'Terminer (1 acceptée)' }).click()
+    await expect(page.getByRole('status').filter({ hasText: '1 ajout dans ton arbre' })).toBeVisible()
+    // La session est close, la question créée est en base ; rien n'a violé la CSP (analyse locale, aucun réseau).
+    await page.reload()
+    await expect(page.getByRole('alertdialog', { name: 'Reprendre ton approfondissement ?' })).toHaveCount(0)
+    await page.evaluate(() => (location.hash = '#/'))
+    await expect(page.getByRole('region', { name: 'Mes grandes questions' }).getByText('Une question de test sur la mort ?')).toBeVisible()
+    expect(await violationsPage(page)).toEqual([])
+    expect(violations).toEqual([])
+  } finally {
+    await context.setOffline(false)
+  }
+})
+
 test('mise à jour v1 → v2 : bandeau sans rechargement forcé, puis v2 chargée et IndexedDB intacte', async ({ context, page }) => {
   const violations: string[] = []
   await surveiller(context, violations)

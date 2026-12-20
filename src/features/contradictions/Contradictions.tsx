@@ -11,6 +11,7 @@ import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { CorpsLien } from './Marques'
+import { useVerrou } from '../../ui/verrou'
 
 /**
  * Écran Contradictions (CA-38, `#/contradictions`) : les paires de réponses du fil vert marquées « contredit »,
@@ -22,19 +23,23 @@ export function Contradictions() {
   const toast = useToast()
   const attendre = useAttendreEtat()
   const [echec, setEchec] = useState<string | undefined>()
+  const verrou = useVerrou() // l'écran reste : relâché après l'affichage qui suit le succès (double tap)
   const paires = contradictionsActives(etat)
   const court = (id: string) => couper(surUneLigne(texteReponse(etat, id)), 40)
 
   async function retirer(id: string) {
+    if (!verrou.prendre()) return
     try {
       const e = retirerContradiction(etat, id)
       await ecrire(e)
       await attendre(e)
+      verrou.relacherApresAffichage()
       setEchec(undefined)
       // La carte disparaît : le focus revient sur le titre de l'écran.
       document.getElementById('titre-ecran')?.focus()
       toast('Lien « contredit » retiré')
     } catch (e) {
+      verrou.relacher()
       setEchec(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }

@@ -10,6 +10,8 @@ import { useNavigation } from './Navigation'
  */
 export function Onglets() {
   const nav = useNavigation()
+  // Approfondir : plein écran avec retour, sans onglets (Design D2).
+  if (nav.chemin === '/approfondir') return null
   return (
     <nav className="onglets" aria-label="Navigation principale">
       {ONGLETS.map((o) => (

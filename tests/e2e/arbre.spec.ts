@@ -127,7 +127,9 @@ async function sansNom(page: Page) {
 async function versAccueil(page: Page) {
   const bouton = nav(page).getByRole('button', { name: 'Accueil' })
   await bouton.click()
-  if (!(await page.getByRole('heading', { level: 1, name: 'Guide de vie' }).isVisible())) await bouton.click()
+  // Pas de isVisible() : il ne patiente pas. On attend un instant la racine ; si elle n'est pas là (le premier tap n'a fait
+  // que changer d'onglet) on retape. Un tap de plus sur la racine est sans effet : le résultat ne dépend pas du délai.
+  await page.getByRole('heading', { level: 1, name: 'Guide de vie' }).waitFor({ state: 'visible', timeout: 600 }).catch(() => bouton.click())
   await expect(page.getByRole('heading', { level: 1, name: 'Guide de vie' })).toBeVisible()
 }
 
@@ -152,7 +154,10 @@ async function ajouterReponse(page: Page, texte: string, o: { pourquoi?: string;
 /** Vue question : ajoute une sous-question sous la réponse de rang `rang` (dépliée si besoin). */
 async function ajouterSousQuestion(page: Page, rang: number, texte: string) {
   const bouton = page.getByRole('button', { name: `Sous-question sous la réponse n°${rang}`, exact: true })
-  if (!(await bouton.isVisible())) await page.getByRole('button', { name: new RegExp(`^Sous-questions \\(\\d+\\) de la réponse n°${rang}$`) }).click()
+  // Attendre l'un ou l'autre (isVisible ne patiente pas) : le bouton d'ajout, ou le bouton « Sous-questions (n) » replié.
+  const replie = page.getByRole('button', { name: new RegExp(`^Sous-questions \\(\\d+\\) de la réponse n°${rang}$`), expanded: false })
+  await expect(bouton.or(replie)).toBeVisible()
+  if (!(await bouton.isVisible())) await replie.click()
   await bouton.click()
   const d = page.getByRole('dialog', { name: 'Nouvelle sous-question' })
   await expect(d).toBeVisible()
@@ -1343,9 +1348,11 @@ test.describe('Deux appareils : rangements qui, combinés, font une boucle (CA-8
     await b.page.goto('/#/sauvegarde')
     const [chooser] = await Promise.all([b.page.waitForEvent('filechooser'), b.page.getByRole('button', { name: 'Tout remplacer' }).click()])
     await chooser.setFiles({ name: f.nom, mimeType: 'application/json', buffer: Buffer.from(f.texte) })
-    // Confirmation éventuelle.
-    const conf = b.page.getByRole('alertdialog')
-    if (await conf.isVisible().catch(() => false)) await conf.getByRole('button', { name: /Remplacer/ }).click()
+    // La confirmation est toujours demandée (CA-10) : l'attendre au lieu de tester sa présence à l'instant
+    // (isVisible n'attend pas : sur un runner lent, elle n'était pas encore affichée et le test la sautait).
+    const conf = b.page.getByRole('alertdialog', { name: 'Tout remplacer ?' })
+    await expect(conf).toBeVisible()
+    await conf.getByRole('button', { name: 'Remplacer sans exporter' }).click()
     await expect(b.page.locator('.sv-message')).toBeVisible()
     await b.page.goto('/#/')
     await expect(b.page.getByRole('region', { name: '2 questions sans place' })).toBeVisible()
@@ -1710,5 +1717,81 @@ test.describe('Texte hostile dans les sous-questions et les ponts (XSS)', () => 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Retour/ })).toBeVisible()
     await expect(titre(page, 'Question pourcent')).toBeVisible()
+  })
+})
+
+/* ------------------------------------------------------------------ double tap sur les feuilles de rangement */
+
+/** Deux clics dans le même instant (avant tout nouvel affichage) sur un bouton. */
+const doubleClic = (b: import('@playwright/test').Locator) =>
+  b.evaluate((el: HTMLElement) => {
+    el.click()
+    el.click()
+  })
+
+test.describe('Double tap sur les feuilles de rangement : une seule écriture, aucune erreur', () => {
+  test('« Ranger aussi sous… » : un seul rangement, une seule modification, pas d\'alerte d\'erreur', async ({ page }) => {
+    await branche(page)
+    await ajouterH1(page)
+    await allerPar(page, G, 'Question B', 'Question C')
+    const avant = await modifs(page)
+    const m = await menuQuestion(page)
+    await m.getByRole('button', { name: 'Ranger aussi sous…' }).click()
+    const d = page.getByRole('dialog', { name: 'Ranger aussi sous…' })
+    await expect(d).toBeVisible()
+    await d.getByLabel('Chercher une réponse').fill('Rép H1')
+    await doubleClic(d.locator('.ligne-lien').filter({ hasText: 'Rép H1' }).first())
+    await expect(toast(page, 'Rangée aussi sous « Rép H1 »')).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Impossible de la ranger ici' })).toHaveCount(0)
+    const db = await dump(page)
+    const idC = idQ(db, 'Question C')
+    expect(rattActifs(db, idC)).toHaveLength(2)
+    expect(await modifs(page)).toBe(avant + 1)
+  })
+
+  test('« Supprimer la question » (dernier endroit) : double tap sur « Supprimer » = une seule suppression, pas d\'erreur', async ({ page }) => {
+    await branche(page)
+    const avant = await modifs(page)
+    const m = await menuQuestion(page)
+    await m.getByRole('button', { name: "Retirer d'ici" }).click()
+    await page.getByRole('alertdialog', { name: "C'est son dernier endroit" }).getByRole('button', { name: 'Supprimer la question…' }).click()
+    const c = page.getByRole('alertdialog', { name: 'Supprimer cette question ?' })
+    await expect(c).toBeVisible()
+    await doubleClic(c.getByRole('button', { name: 'Supprimer', exact: true }))
+    await expect(toast(page, 'Question supprimée')).toBeVisible()
+    await expect(titre(page, 'Question B')).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    const db = await dump(page)
+    expect(db.questions.filter((q) => q.texte === 'Question C')).toHaveLength(1)
+    expect(await modifs(page)).toBe(avant + 1)
+  })
+
+  test('« La mettre dans les grandes questions » : double tap = une seule place à l\'Accueil, une seule modification', async ({ page }) => {
+    await branche(page)
+    const avant = await modifs(page)
+    const m = await menuQuestion(page)
+    await m.getByRole('button', { name: "Retirer d'ici" }).click()
+    await doubleClic(page.getByRole('alertdialog', { name: "C'est son dernier endroit" }).getByRole('button', { name: 'La mettre dans les grandes questions' }))
+    await expect(toast(page, 'elle est dans tes grandes questions')).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    const db = await dump(page)
+    expect(rattActifs(db, idQ(db, 'Question C')).map((r) => r.parentId)).toEqual(['racine'])
+    expect(await modifs(page)).toBe(avant + 1)
+  })
+
+  test('« Retirer d\'ici » (rangée à deux endroits) : double tap = un seul retrait, une seule modification', async ({ page }) => {
+    await branche(page)
+    await ajouterH1(page)
+    await allerPar(page, G, 'Question B', 'Question C')
+    await rangerAussiSous(page, 'Rép H1')
+    await expect(toast(page, 'Rangée aussi sous')).toBeVisible()
+    const avant = await modifs(page)
+    const m = await menuQuestion(page)
+    await doubleClic(m.getByRole('button', { name: "Retirer d'ici" }))
+    await expect(toast(page, "Retirée d'ici")).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    const db = await dump(page)
+    expect(rattActifs(db, idQ(db, 'Question C'))).toHaveLength(1)
+    expect(await modifs(page)).toBe(avant + 1)
   })
 })

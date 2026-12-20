@@ -248,6 +248,10 @@ pre.prompt { white-space: pre-wrap; word-break: break-word; font-size: .8125rem;
 .feuille h2 { font-size: 1.25rem; }
 .feuille h2:focus { outline: none; }
 .feuille-entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* Le titre rétrécit (coupure du mot en dernier recours) plutôt que de pousser « Enregistrer » hors de l'écran à 320 px. */
+.feuille-entete > h2 { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.feuille-entete > button { flex: none; }
+.feuille-entete > .btn { padding-left: 12px; padding-right: 12px; }
 .feuille form { display: flex; flex-direction: column; gap: 14px; }
 .lab { display: block; font-weight: 600; margin-bottom: 6px; }
 .erreur-champ { color: var(--danger); font-size: .875rem; margin-top: 4px; }
@@ -374,3 +378,24 @@ input.champ { min-height: 48px; }
   .sc-barre-pointille, .sc-bulle, .sc-croix { stroke: CanvasText; }
 }
 
+
+/* Approfondir (étape 11) */
+.entete .btn-approfondir { flex: none; padding: 8px 12px; white-space: nowrap; }
+.btn-retour { flex-shrink: 1; min-width: 44px; }
+.copie-manuelle { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.rangee-services > .btn { flex: 1 1 9rem; }
+.alerte-colle { flex-wrap: wrap; }
+.alerte-colle p { flex: 1 1 12rem; }
+.champ-colle { font-size: max(16px, 1rem); }
+.liste-props > li + li { margin-top: 10px; }
+.prop > * + * { margin-top: 8px; }
+.prop-actions { margin-top: 10px; }
+.prop-empeche { color: var(--danger); }
+.prop-faite .btn-texte { flex: none; }
+.sc-compare { margin: 0; display: grid; gap: 4px; }
+.sc-compare > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.sc-compare dt { color: var(--doux); min-width: 4.5rem; }
+.sc-compare dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.note-ia { color: var(--texte); }
+.note-ia .ico { vertical-align: -.2em; color: var(--accent); }
+.prop .btn:disabled, .btn-texte:disabled { opacity: .35; cursor: default; }

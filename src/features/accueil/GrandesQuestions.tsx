@@ -3,7 +3,7 @@ import { ecrire } from '../../db/ecrire'
 import { RACINE } from '../../db/types'
 import { creerGrandeQuestion, deplacerGrandeQuestion, ErreurAction, estDernierEndroit, renommerQuestion } from '../../domain/actions'
 import { grandesQuestions } from '../../domain/questions'
-import { useDonnees } from '../../ui/Donnees'
+import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
 import { cheminQuestion } from '../../ui/libelleEcran'
@@ -14,6 +14,7 @@ import { useToast } from '../../ui/Toast'
 import { FormulaireQuestion } from '../question/FormulaireQuestion'
 import { RangerAussiSous, SupprimerQuestion } from '../question/Rangements'
 import { useRetirerAilleurs } from '../question/useRangements'
+import { useVerrou } from '../../ui/verrou'
 
 type Feuilles =
   | { type: 'nouvelle' }
@@ -36,6 +37,8 @@ export function GrandesQuestions() {
   const [feuille, setFeuille] = useState<Feuilles>(null)
   const [echec, setEchec] = useState<string | false>(false)
   const retirerAilleurs = useRetirerAilleurs()
+  const attendre = useAttendreEtat()
+  const verrou = useVerrou() // l'Accueil reste : relâché après l'affichage qui suit le succès (double tap)
   const [annonce, setAnnonce] = useState('')
   const monter = useRef<HTMLButtonElement>(null)
   const descendre = useRef<HTMLButtonElement>(null)
@@ -49,8 +52,13 @@ export function GrandesQuestions() {
   const position = cible ? liste.findIndex((g) => g.question.id === cible.id) : -1
 
   async function deplacer(id: string, sens: -1 | 1) {
+    if (!verrou.prendre()) return
     try {
-      await ecrire(deplacerGrandeQuestion(etat, id, sens))
+      const e = deplacerGrandeQuestion(etat, id, sens)
+      await ecrire(e)
+      // Chaque tap déplace d'une place depuis l'ordre AFFICHÉ : on attend le nouvel ordre avant le tap suivant.
+      await attendre(e)
+      verrou.relacherApresAffichage()
       setEchec(false)
       const nouvelle = position + sens
       setAnnonce(`Maintenant en position ${nouvelle + 1} sur ${liste.length}.`)
@@ -58,16 +66,20 @@ export function GrandesQuestions() {
       if (nouvelle === 0) descendre.current?.focus()
       if (nouvelle === liste.length - 1) monter.current?.focus()
     } catch {
+      verrou.relacher()
       setEchec('Pas enregistré. Réessaie.')
     }
   }
 
   async function retirer(id: string) {
+    if (!verrou.prendre()) return
     try {
       const { issue, message } = await retirerAilleurs(id, RACINE)
       fermer()
+      verrou.relacherApresAffichage()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
+      verrou.relacher()
       setEchec(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }

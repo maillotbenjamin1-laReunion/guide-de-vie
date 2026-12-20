@@ -106,9 +106,12 @@ async function versSauvegarde(page: Page) {
 
 async function versAccueil(page: Page) {
   await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Accueil' }).click()
-  // Retap sur l'onglet actif : racine de la pile.
-  if (!(await page.getByRole('heading', { level: 1, name: 'Guide de vie' }).isVisible()))
-    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Accueil' }).click()
+  // Retap sur l'onglet actif : racine de la pile. Pas de isVisible() : il ne patiente pas. On attend un instant la racine ; si elle n'est pas là (le premier tap n'a fait
+  // que changer d'onglet) on retape. Un tap de plus sur la racine est sans effet : le résultat ne dépend pas du délai.
+  await page
+    .getByRole('heading', { level: 1, name: 'Guide de vie' })
+    .waitFor({ state: 'visible', timeout: 600 })
+    .catch(() => page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Accueil' }).click())
   await expect(page.getByRole('heading', { level: 1, name: 'Guide de vie' })).toBeVisible()
 }
 

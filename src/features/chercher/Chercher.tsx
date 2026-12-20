@@ -47,6 +47,12 @@ export function Chercher() {
   const [erreur, setErreur] = useState<string | undefined>()
   const champ = useRef<HTMLInputElement>(null)
   const enCours = useRef(false)
+  // Le verrou n'est relâché qu'après l'affichage qui suit l'ajout (champ vidé) : un 2e tap traité avant ce rendu
+  // lirait encore l'ancienne requête et ajouterait la même idée une deuxième fois.
+  const [ajouts, setAjouts] = useState(0)
+  useEffect(() => {
+    enCours.current = false
+  }, [ajouts])
 
   useEffect(() => requeteGardee.ecrire(requete), [requete])
 
@@ -68,12 +74,12 @@ export function Chercher() {
       await ecrire(ajouterIdee(etat, requete))
       setErreur(undefined)
       setRequete('')
+      setAjouts((n) => n + 1)
       toast('Ajoutée dans « Idées à trier »')
       champ.current?.focus()
     } catch (e) {
-      setErreur(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
-    } finally {
       enCours.current = false
+      setErreur(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }
 

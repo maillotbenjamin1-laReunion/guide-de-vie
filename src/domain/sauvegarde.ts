@@ -96,6 +96,7 @@ const schemaRattachement: z.ZodType<Rattachement> = z
     questionId: id,
     parentId: id,
     ordre: z.number().finite(),
+    via: via.optional(),
     ...modifiable,
   })
   .refine(...idAttendu<Rattachement>((f) => idRattachement(f.parentId, f.questionId)))

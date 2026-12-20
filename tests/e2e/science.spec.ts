@@ -176,6 +176,9 @@ async function evaluer(page: Page, reponseId: string, libelle: string, saisie: S
     if (s.url) await feuille(page).getByLabel('Lien', { exact: false }).nth(i).fill(s.url)
   }
   await enregistrer(page).click()
+  // La feuille ne se ferme qu'après l'écriture (et la relecture de l'état) : sans cette attente, un rechargement
+  // immédiat sur une machine lente (CI) peut interrompre la transaction IndexedDB.
+  await expect(feuille(page)).toHaveCount(0)
 }
 
 /** Couleurs calculées (r, g, b) -> « est du vert » : le canal vert domine nettement. */
@@ -336,6 +339,44 @@ test.describe('Les 7 niveaux (CA-S1, CA-S2, CA-S7)', () => {
 })
 
 /* ------------------------------------------------------------------ feuille */
+
+test.describe('Double tap sur « Enregistrer » (feuille d\'évaluation)', () => {
+  test('deux clics dans le même instant : une seule évaluation écrite', async ({ page }) => {
+    await injecter(page, base(), `/#/r/${ID.l1}`)
+    await carte(page).getByRole('button', { name: 'Évaluer', exact: true }).click()
+    await radio(page, 'Hypothèse').check()
+    await enregistrer(page).evaluate((b: HTMLElement) => {
+      b.click()
+      b.click()
+    })
+    await expect(feuille(page)).toHaveCount(0)
+    await expect(alerteBloquante(page)).toHaveCount(0)
+    expect(await evalsDe(page, ID.l1)).toHaveLength(1)
+  })
+
+  test('clics répétés toutes les 15 ms jusqu\'à la fermeture : une seule évaluation écrite', async ({ page }) => {
+    await injecter(page, base(), `/#/r/${ID.l1}`)
+    await carte(page).getByRole('button', { name: 'Évaluer', exact: true }).click()
+    await radio(page, 'Hypothèse').check()
+    await enregistrer(page).evaluate(
+      (b: HTMLElement) =>
+        new Promise<void>((fin) => {
+          const t = setInterval(() => {
+            if (!b.isConnected) {
+              clearInterval(t)
+              fin()
+            } else b.click()
+          }, 15)
+          setTimeout(() => {
+            clearInterval(t)
+            fin()
+          }, 3000)
+        }),
+    )
+    await expect(feuille(page)).toHaveCount(0)
+    expect(await evalsDe(page, ID.l1)).toHaveLength(1)
+  })
+})
 
 test.describe('Feuille d\'évaluation (CA-S2)', () => {
   test('« Enregistrer » est désactivé tant qu\'aucun niveau n\'est choisi, et la raison est dite', async ({ page }) => {
@@ -756,7 +797,17 @@ test.describe('« À revoir » après modification du texte (CA-S3)', () => {
 /* ------------------------------------------------------------------ CA-S4 */
 
 test.describe('Le niveau n\'influe jamais sur le classement ni sur le fil vert (CA-S4)', () => {
-  const ordreReponses = (page: Page) => page.locator('main').getByRole('listitem').filter({ hasText: /Nous sommes libres|Tout est déterminé/ }).allInnerTexts()
+  // `allInnerTexts()` ne patiente pas : sans cette attente on peut lire l'écran PRÉCÉDENT (la fiche réponse et son historique
+  // contiennent aussi « Nous sommes libres ») pendant que la navigation par le hash n'est pas finie.
+  const ordreReponses = async (page: Page) => {
+    await expect(page.getByRole('heading', { level: 1, name: 'Avons-nous un libre arbitre ?' })).toBeVisible()
+    await expect(page.locator('ol.liste-rep > li').first()).toBeVisible()
+    return page.locator('main').getByRole('listitem').filter({ hasText: /Nous sommes libres|Tout est déterminé/ }).allInnerTexts()
+  }
+  const textesFilVert = async (page: Page) => {
+    await expect(page.locator('button.fv-r').first()).toBeVisible()
+    return page.locator('button.fv-r .texte-libre').evaluateAll((els) => els.map((e) => (e.firstChild?.textContent ?? '') + (e.textContent ?? '').split('Science')[0]))
+  }
 
   test('n°1 « Débattu », n°2 « Établi » (puis n°1 « Contredit ») : ordre, classements écrits et fil vert inchangés', async ({ page }) => {
     await injecter(page, base())
@@ -767,7 +818,7 @@ test.describe('Le niveau n\'influe jamais sur le classement ni sur le fil vert (
     const texteFilVertAvant = await page.evaluate(() => 0)
     void texteFilVertAvant
     await aller(page, '/filvert')
-    const fvAvant = await page.locator('button.fv-r .texte-libre').evaluateAll((els) => els.map((e) => (e.firstChild?.textContent ?? '') + (e.textContent ?? '').split('Science')[0]))
+    const fvAvant = await textesFilVert(page)
 
     await evaluer(page, ID.l1, 'Débattu')
     await evaluer(page, ID.l2, 'Établi')
@@ -779,7 +830,7 @@ test.describe('Le niveau n\'influe jamais sur le classement ni sur le fil vert (
     expect(ordreApres[0]).toContain('Nous sommes libres')
     expect((await dump(page)).classementVersions).toEqual(classAvant) // aucun classement écrit
     await aller(page, '/filvert')
-    const fvApres = await page.locator('button.fv-r .texte-libre').evaluateAll((els) => els.map((e) => (e.firstChild?.textContent ?? '') + (e.textContent ?? '').split('Science')[0]))
+    const fvApres = await textesFilVert(page)
     expect(fvApres).toEqual(fvAvant)
     await expect(page.locator('button.fv-r', { hasText: TXT.l1 })).toBeVisible() // toujours dans le fil vert
     await expect(page.locator('button.fv-r', { hasText: TXT.l2 })).toHaveCount(0) // la n°2 « Établi » n'y entre pas
@@ -1200,6 +1251,15 @@ test.describe('Accessibilité et mobile (CA-54)', () => {
   for (const mode of ['light', 'dark'] as const) {
     test(`320 px, mode ${mode} : textes très longs, aucun défilement horizontal (fiche, feuille, historique, fil vert, vue question)`, async ({ browser, baseURL }, testInfo) => {
       const ctx = await browser.newContext({ ...testInfo.project.use, baseURL, colorScheme: mode })
+      // Police large (celle du runner Ubuntu de la CI, plus large que la police par défaut locale) : un débordement
+      // qui n'apparaît qu'avec elle est réel (titre de feuille qui poussait « Enregistrer » hors de l'écran).
+      await ctx.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          const style = document.createElement('style')
+          style.textContent = '* { font-family: "DejaVu Sans", "Liberation Sans", sans-serif !important; }'
+          document.head.appendChild(style)
+        })
+      })
       const page = await ctx.newPage()
       await page.setViewportSize({ width: 320, height: 640 })
       const long = 'Supercalifragilisticexpialidocious'.repeat(4)

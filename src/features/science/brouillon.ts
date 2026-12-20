@@ -16,8 +16,11 @@ export interface Brouillon {
   sources: LigneSource[]
 }
 
+/** Ce qui pré-remplit la feuille : l'évaluation courante, ou un avis proposé par l'IA (Approfondir). */
+export type Depart = Pick<EvaluationScience, 'niveau' | 'justification' | 'sources'>
+
 /** Point de départ de la feuille : l'évaluation courante (sans niveau présélectionné si non évaluée). */
-export function brouillonInitial(courante: EvaluationScience | undefined): Brouillon {
+export function brouillonInitial(courante: Depart | EvaluationScience | undefined): Brouillon {
   if (!courante) return { niveau: null, justification: '', sources: [] }
   return {
     niveau: courante.niveau === 'non_evalue' ? null : courante.niveau,

@@ -30,6 +30,7 @@ import { useNavigation } from '../../ui/Navigation'
 import { SelecteurReponse } from '../../ui/Selecteur'
 import { couper, surUneLigne } from '../../ui/texte'
 import { Introuvable } from '../bientot/Bientot'
+import { BoutonApprofondir } from '../approfondir/BoutonApprofondir'
 import { useEcritureControlee } from '../contradictions/ecritureControlee'
 import { Attention, CorpsLien } from '../contradictions/Marques'
 import { EntreeContradiction } from '../question/EntreeContradiction'
@@ -39,6 +40,7 @@ import { EntreeSousQuestion } from '../question/EntreeSousQuestion'
 import { VIA } from '../question/libellesHistorique'
 import { etiquetteRang } from './etiquette'
 import { ModifierReponse } from './ModifierReponse'
+import { useVerrou } from '../../ui/verrou'
 
 const raisonDe = (e: { raison?: string }) => e.raison && <p className="citation texte-libre">« {e.raison} »</p>
 
@@ -108,6 +110,8 @@ export function Reponse({ id }: { id: string }) {
   const toast = useToast()
   const attendre = useAttendreEtat()
   const ecrireControle = useEcritureControlee()
+  // L'écran reste monté : verrou relâché après l'affichage qui suit le succès (double tap).
+  const verrou = useVerrou()
   const [feuille, setFeuille] = useState<Feuilles>(null)
   const [echec, setEchec] = useState<string | undefined>()
   const [echecLien, setEchecLien] = useState<string | undefined>()
@@ -138,59 +142,71 @@ export function Reponse({ id }: { id: string }) {
     }
 
   async function ecarter() {
+    if (!verrou.prendre()) return
     try {
       const message = "Réponse écartée : elle reste dans l'historique"
       const issue = await ecrireControle(ecarterReponse(etat, id), { origine: { type: 'changement', questionId: q!.id }, message })
       fermer()
+      verrou.relacherApresAffichage()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
+      verrou.relacher()
       erreur(e)
     }
   }
 
   /** « Marquer une contradiction » (CA-36) : simulé d'abord, l'alerte s'affiche si le lien devient actif (CA-37). */
   async function marquer(autre: string) {
+    if (!verrou.prendre()) return
     try {
       const message = 'Contradiction marquée des deux côtés'
       const issue = await ecrireControle(marquerContradiction(etat, id, autre), { origine: { type: 'lien', reponseId: id }, message })
       fermer()
+      verrou.relacherApresAffichage()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
+      verrou.relacher()
       fermer()
       toast(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }
 
   async function retirerLien(lienId: string) {
+    if (!verrou.prendre()) return
     try {
       const e = retirerContradiction(etat, lienId)
       await ecrire(e)
       await attendre(e)
+      verrou.relacherApresAffichage()
       setEchecLien(undefined)
       // La ligne disparaît : le focus passe sur « Marquer une contradiction ».
       boutonMarquer.current?.focus()
       toast('Lien « contredit » retiré')
     } catch (e) {
+      verrou.relacher()
       setEchecLien(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }
 
   async function supprimer() {
+    if (!verrou.prendre()) return
     try {
       const r = suppressionReponse(etat, id)
       const message = avecPlacees('Réponse supprimée', r.placees.map((q) => etat.questions.get(q)?.texte ?? ''))
       const issue = await ecrireControle(r.ecritures, { origine: { type: 'changement', questionId: q!.id }, message })
       fermer()
+      verrou.relacherApresAffichage()
       // « Revoir » a déjà ouvert l'autre question ; « Annuler » laisse la réponse : on reste ici.
       if (issue === 'ecrit' || issue === 'averti' || issue === 'garde') nav.retour()
       if (issue === 'ecrit') toast(message)
     } catch (e) {
+      verrou.relacher()
       erreur(e)
     }
   }
 
   return (
-    <Ecran titre={v.texte} titreEnPage>
+    <Ecran titre={v.texte} titreEnPage droite={<BoutonApprofondir cible={{ type: 'reponse', id }} />}>
       <p className={filVert ? 'etiquette vert' : 'etiquette'}>
         {filVert && <Pastille />}
         {etiquetteRang(rang, ecartee, filVert)}

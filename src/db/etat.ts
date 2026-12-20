@@ -5,7 +5,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { construireEtat, TABLES, type Donnees, type Etat } from '../domain/etat'
 import { lireSuivi, type SuiviSauvegarde } from '../domain/sauvegarde'
+import { ID_SESSION } from '../domain/approfondir/session'
 import { db, type BaseGuide } from './schema'
+import type { SessionApprofondir } from './types'
 
 export async function chargerDonnees(base: BaseGuide = db): Promise<Donnees> {
   const tables = TABLES.map((nom) => base.table(nom))
@@ -39,4 +41,15 @@ export function useEtat(): Instantane | undefined {
 /** Suivi des sauvegardes (table `meta`), mis à jour à chaque écriture. `undefined` pendant le chargement. */
 export function useSuiviSauvegarde(): SuiviSauvegarde | undefined {
   return useLiveQuery(async () => lireSuivi(await db.meta.toArray()), [])
+}
+
+/* ---------- Session Approfondir (locale) ---------- */
+
+/** Session Approfondir en cours, ou `null`. Une lecture impossible compte comme « pas de session » (rien de perdu). */
+export async function lireSession(base: BaseGuide = db): Promise<SessionApprofondir | null> {
+  try {
+    return (await base.sessions.get(ID_SESSION)) ?? null
+  } catch {
+    return null
+  }
 }

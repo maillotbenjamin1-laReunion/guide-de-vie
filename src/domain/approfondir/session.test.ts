@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import { construireExport, donneesDepuisEtat, lireFichier, serialiser } from '../sauvegarde'
+import { appliquer } from '../etat'
+import { creerGrandeQuestion } from '../actions'
+import { etatApprofondir } from '../../test/approfondir'
+import { acceptees, aDuContenu, decider, memeCible, nonTraitees, nouvelleSession, remplacer } from './session'
+
+describe('session Approfondir', () => {
+  it('nouvelle : étape 1, tout coché, fil vert NON inclus (CA-40)', () => {
+    const s = nouvelleSession({ type: 'question', id: 'q' }, '2026-12-18T10:00:00.000Z')
+    expect(s).toMatchObject({ id: 'courante', etape: 1, inclureFilVert: false, texteColle: '', propositions: [] })
+    expect(Object.values(s.options).every(Boolean)).toBe(true)
+    expect(aDuContenu(s)).toBe(false)
+    expect(aDuContenu({ ...s, texteColle: '  ' })).toBe(false)
+    expect(aDuContenu({ ...s, texteColle: 'x' })).toBe(true)
+  })
+
+  it('décider, remplacer, compter', () => {
+    const base = nouvelleSession({ type: 'question', id: 'q' }, '2026-12-18T10:00:00.000Z')
+    const p = { id: 'p1', type: 'question' as const, texte: 'A ?', decision: null, modifiee: false }
+    const s = { ...base, propositions: [p, { ...p, id: 'p2' }] }
+    expect(nonTraitees(s)).toBe(2)
+    const d = decider(s, 'p1', 'acceptee')
+    expect(acceptees(d)).toBe(1)
+    expect(nonTraitees(d)).toBe(1)
+    expect(decider(d, 'p1', null).propositions[0].decision).toBeNull()
+    expect(remplacer(d, { ...p, id: 'p2', texte: 'B ?' }).propositions[1].texte).toBe('B ?')
+    expect(memeCible({ type: 'question', id: 'q' }, { type: 'reponse', id: 'q' })).toBe(false)
+  })
+
+  it('« via Approfondir » d’un rangement survit à l’export et à l’import (zod)', () => {
+    let n = 0
+    const e = etatApprofondir()
+    const apres = appliquer(creerGrandeQuestion(e, 'Nouvelle ?', { maintenant: () => '2026-12-18T10:00:00.000Z', nouvelId: () => `x${++n}` }, 'approfondir'), e)
+    const l = lireFichier(serialiser(construireExport(donneesDepuisEtat(apres), '2026-12-18T10:00:00.000Z')), new Date('2026-12-18T11:00:00.000Z'))
+    expect(l.ok).toBe(true)
+    if (l.ok) expect(l.fichier.donnees.rattachements.find((r) => r.questionId === 'x1')?.via).toBe('approfondir')
+  })
+})

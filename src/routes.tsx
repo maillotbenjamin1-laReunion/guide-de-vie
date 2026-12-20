@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Route, Switch } from 'wouter'
 import { Accueil } from './features/accueil/Accueil'
 import { Bientot, Introuvable } from './features/bientot/Bientot'
@@ -9,7 +10,11 @@ import { Historique } from './features/question/Historique'
 import { Question } from './features/question/Question'
 import { Reponse } from './features/reponse/Reponse'
 import { Sauvegarde } from './features/sauvegarde/Sauvegarde'
+import { Chargement } from './ui/Chargement'
 import { decoderId } from './ui/libelleEcran'
+
+/** Approfondir (parseur, cartes) : chargé à la première ouverture, pour garder un démarrage léger (SPEC §6 « Perf mobile »). */
+const Approfondir = lazy(() => import('./features/approfondir/Approfondir').then((m) => ({ default: m.Approfondir })))
 
 /** Routes (hash). Les écrans des étapes suivantes affichent « Bientôt ». */
 export function Routes() {
@@ -35,6 +40,11 @@ export function Routes() {
       </Route>
       <Route path="/chercher" component={Chercher} />
       <Route path="/sauvegarde" component={Sauvegarde} />
+      <Route path="/approfondir">
+        <Suspense fallback={<Chargement />}>
+          <Approfondir />
+        </Suspense>
+      </Route>
       <Route>
         <Introuvable />
       </Route>

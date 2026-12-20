@@ -6,8 +6,10 @@
 import type { Table } from 'dexie'
 import { TABLES, TABLES_AJOUT_SEUL, type Ecritures, type NomTable } from '../domain/etat'
 import { CLES_META, fusionner, lireSuivi, type BilanFusion, type FichierExport } from '../domain/sauvegarde'
+import { ID_SESSION } from '../domain/approfondir/session'
 import { chargerDonnees } from './etat'
 import { db, type BaseGuide } from './schema'
+import type { SessionApprofondir } from './types'
 
 const maintenant = () => new Date().toISOString()
 
@@ -99,4 +101,19 @@ export async function remplacerTout(fichier: FichierExport, base: BaseGuide = db
 /** Note qu'on a déjà demandé le stockage persistant sur cet appareil (CA-12). */
 export async function marquerPersistanceDemandee(base: BaseGuide = db): Promise<void> {
   await base.meta.put({ cle: CLES_META.persistanceDemandee, valeur: maintenant() })
+}
+
+/* ---------- Session Approfondir (locale, non exportée, SPEC §4) ---------- */
+
+/**
+ * Enregistre la session Approfondir en cours (une seule, id `'courante'`). Ce n'est pas une donnée sauvegardée :
+ * elle ne compte pas comme modification (bandeau CA-11) et n'est jamais exportée.
+ */
+export async function enregistrerSession(session: SessionApprofondir, base: BaseGuide = db): Promise<void> {
+  await base.sessions.put(session)
+}
+
+/** « Terminer » ou « Abandonner » : la session disparaît. */
+export async function supprimerSession(base: BaseGuide = db): Promise<void> {
+  await base.sessions.delete(ID_SESSION)
 }

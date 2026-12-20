@@ -145,7 +145,9 @@ async function noter(page: Page, texte: string) {
 async function versAccueil(page: Page) {
   const nav = page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Accueil' })
   await nav.click()
-  if (!(await page.getByRole('heading', { level: 1, name: 'Guide de vie' }).isVisible())) await nav.click()
+  // Pas de isVisible() : il ne patiente pas. On attend un instant la racine ; si elle n'est pas là (le premier tap n'a fait
+  // que changer d'onglet) on retape. Un tap de plus sur la racine est sans effet : le résultat ne dépend pas du délai.
+  await page.getByRole('heading', { level: 1, name: 'Guide de vie' }).waitFor({ state: 'visible', timeout: 600 }).catch(() => nav.click())
   await expect(page.getByRole('heading', { level: 1, name: 'Guide de vie' })).toBeVisible()
 }
 
@@ -648,7 +650,53 @@ test.describe('Vue question et ajout de réponse (CA-17, CA-19)', () => {
     await d.getByRole('textbox', { name: 'Réponse', exact: true }).fill('Une seule fois')
     const bouton = d.getByRole('button', { name: 'Ajouter', exact: true })
     await bouton.dblclick({ noWaitAfter: true }).catch(() => {})
+    // On attend que la réponse s'affiche (donc que l'écriture soit finie) avant de compter. Sous charge, la feuille peut se
+    // fermer entre les deux clics : le second tombe alors sur la page derrière (qui peut ouvrir une nouvelle feuille vide),
+    // ce qui ne dit rien sur le garde-fou : on ne vérifie donc pas la fermeture de la feuille, seulement ce qui est écrit.
+    await expect(page.locator('ol.liste-rep').getByText('Une seule fois', { exact: true })).toHaveCount(1)
+    const db = await dump(page)
+    expect(db.reponses).toHaveLength(1)
+    expect(db.reponseVersions).toHaveLength(1)
+  })
+
+  test('double validation instantanée (deux clics dans le même instant, avant tout nouvel affichage) : une seule réponse créée', async ({ page }) => {
+    await ouvrir(page)
+    await ouvrirQuestion(page, 'Que penser de la mort ?')
+    await page.getByRole('button', { name: 'Écrire ta première réponse' }).click()
+    const d = page.getByRole('dialog', { name: 'Nouvelle réponse' })
+    await d.getByRole('textbox', { name: 'Réponse', exact: true }).fill('Une seule fois')
+    await d.getByRole('button', { name: 'Ajouter', exact: true }).evaluate((b: HTMLElement) => {
+      b.click()
+      b.click()
+    })
     await expect(d).toHaveCount(0)
+    await expect(page.locator('ol.liste-rep').getByText('Une seule fois', { exact: true })).toHaveCount(1)
+    const db = await dump(page)
+    expect(db.reponses).toHaveLength(1)
+    expect(db.reponseVersions).toHaveLength(1)
+  })
+
+  test('tapes répétées pendant toute l\'écriture et la fermeture de la feuille : une seule réponse créée', async ({ page }) => {
+    await ouvrir(page)
+    await ouvrirQuestion(page, 'Que penser de la mort ?')
+    await page.getByRole('button', { name: 'Écrire ta première réponse' }).click()
+    const d = page.getByRole('dialog', { name: 'Nouvelle réponse' })
+    await d.getByRole('textbox', { name: 'Réponse', exact: true }).fill('Une seule fois')
+    // Un doigt qui rebondit : un clic toutes les 15 ms (un tap très rapproché) tant que le bouton est encore dans la page (donc aussi entre la fin
+    // de l'écriture et la disparition de la feuille).
+    await d.getByRole('button', { name: 'Ajouter', exact: true }).evaluate(
+      (b: HTMLElement) =>
+        new Promise<void>((fin) => {
+          const t = setInterval(() => {
+            if (b.isConnected) b.click()
+          }, 15)
+          setTimeout(() => {
+            clearInterval(t)
+            fin()
+          }, 600)
+        }),
+    )
+    await expect(page.locator('ol.liste-rep').getByText('Une seule fois', { exact: true })).toHaveCount(1)
     const db = await dump(page)
     expect(db.reponses).toHaveLength(1)
     expect(db.reponseVersions).toHaveLength(1)
