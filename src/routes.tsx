@@ -1,7 +1,9 @@
 import { lazy, Suspense } from 'react'
 import { Route, Switch } from 'wouter'
 import { Accueil } from './features/accueil/Accueil'
-import { Bientot, Introuvable } from './features/bientot/Bientot'
+import { Astuce } from './features/astuces/Astuce'
+import { Astuces } from './features/astuces/Astuces'
+import { Introuvable } from './features/bientot/Bientot'
 import { Chercher } from './features/chercher/Chercher'
 import { Contradictions } from './features/contradictions/Contradictions'
 import { BrancheFilVert, FilVert } from './features/filvert/FilVert'
@@ -16,7 +18,7 @@ import { decoderId } from './ui/libelleEcran'
 /** Approfondir (parseur, cartes) : chargé à la première ouverture, pour garder un démarrage léger (SPEC §6 « Perf mobile »). */
 const Approfondir = lazy(() => import('./features/approfondir/Approfondir').then((m) => ({ default: m.Approfondir })))
 
-/** Routes (hash). Les écrans des étapes suivantes affichent « Bientôt ». */
+/** Routes (hash). */
 export function Routes() {
   return (
     <Switch>
@@ -31,13 +33,8 @@ export function Routes() {
       <Route path="/filvert" component={FilVert} />
       <Route path="/contradictions" component={Contradictions} />
       <Route path="/filvert/:id">{(p) => <BrancheFilVert key={p.id} id={decoderId(p.id)} />}</Route>
-      <Route path="/astuces">
-        <Bientot
-          key="astuces"
-          titre="Astuces"
-          texte="Tes astuces (situation, astuce, pourquoi ça marche), accrochées à tes réponses."
-        />
-      </Route>
+      <Route path="/astuces" component={Astuces} />
+      <Route path="/a/:id">{(p) => <Astuce key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/chercher" component={Chercher} />
       <Route path="/sauvegarde" component={Sauvegarde} />
       <Route path="/approfondir">

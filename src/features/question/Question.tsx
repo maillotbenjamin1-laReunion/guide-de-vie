@@ -10,6 +10,7 @@ import {
   retablirReponse,
 } from '../../domain/actions'
 import { classementEffectif, reponsesActives } from '../../domain/classement'
+import { soutiensDeLaReponse } from '../../domain/astuces'
 import { liensDe } from '../../domain/contradictions'
 import { questionDansFilVert } from '../../domain/filVert'
 import { historiqueQuestion } from '../../domain/historique'
@@ -265,6 +266,9 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
             const liens = liensDe(etat, x)
             const actives = liens.filter((l) => l.active).length
             const niveau = niveauCourant(etat, x)
+            const nbAstuces = soutiensDeLaReponse(etat, x).length
+            const metas = [nbAstuces > 0, liens.length > 0, niveau !== 'non_evalue']
+            const point = (k: number) => metas[k] && metas.slice(0, k).some(Boolean) && <span aria-hidden="true"> · </span>
             return (
               <li key={x} className={vert ? 'rep est-n1' : 'rep'}>
                 <div className="rep-ligne">
@@ -276,17 +280,20 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
                       <span className="sr">{`Réponse n°${rang}${vert ? ', dans ton fil vert' : ''} :`}</span>{' '}
                       <span className="texte-libre">{texteReponse(etat, x)}</span>
                     </button>
-                    {(liens.length > 0 || niveau !== 'non_evalue') && (
-                      // Contradictions (CA-38, CA-39) : triangle orange si au moins une est active, sinon « (hors fil vert) ».
-                      // Puis l'indicateur science compact (CA-S7, D9.2), séparé par « · » ; rien si non évaluée.
+                    {metas.some(Boolean) && (
+                      // Astuces qui la soutiennent (CA-47), puis contradictions (CA-38, CA-39) : triangle orange si au
+                      // moins une est active, sinon « (hors fil vert) ». Puis l'indicateur science compact (CA-S7, D9.2),
+                      // séparés par « · » ; rien de ce qui est à zéro ou non évalué.
                       <p className="rep-meta">
+                        {nbAstuces > 0 && `${nbAstuces} astuce${nbAstuces > 1 ? 's' : ''}`}
+                        {point(1)}
                         {liens.length > 0 &&
                           (actives > 0 ? (
                             <Attention texte={`${liens.length} contradiction${liens.length > 1 ? 's' : ''}`} />
                           ) : (
                             `${liens.length} contradiction${liens.length > 1 ? 's' : ''} (hors fil vert)`
                           ))}
-                        {liens.length > 0 && niveau !== 'non_evalue' && <span aria-hidden="true"> · </span>}
+                        {point(2)}
                         <IndicateurScience niveau={niveau} />
                       </p>
                     )}

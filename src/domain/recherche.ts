@@ -7,8 +7,7 @@
  * - L'index est **incrémental** : `IndexRecherche.synchroniser(etat)` compare chaque document à sa dernière
  *   version indexée et n'ajoute / remplace / retire que ce qui a changé. Comme chaque écriture produit un nouvel
  *   `Etat`, l'index suit chaque écriture sans être reconstruit.
- * - Extensible : chaque type de résultat a son extracteur (`EXTRACTEURS`). Les astuces (étape 12) n'en ont pas
- *   encore : leur groupe est prévu (`ORDRE_GROUPES`) mais n'est ni indexé ni affiché.
+ * - Extensible : chaque type de résultat a son extracteur (`EXTRACTEURS`).
  */
 import MiniSearch, { type Query, type SearchResult } from 'minisearch'
 import { JSNP } from '../db/types'
@@ -45,11 +44,16 @@ const doc = (type: TypeResultat, ref: string, texte: string, secondaire = '', mo
 })
 
 /**
- * Ce qui est cherché (CA-51). Questions non supprimées ; réponses non supprimées d'une question non supprimée
- * (texte et « pourquoi » de la version courante ; écartées incluses, l'affichage les marque) ; idées non rangées.
- * Étape 12 : ajouter `astuce` (situation, astuce et pourquoi ; déclencheurs dans `motsCles`).
+ * Ce qui est cherché (CA-51). Astuces non supprimées (tous les champs : situation et astuce en texte principal,
+ * « pourquoi ça marche » en secondaire, déclencheurs en mots-clés, pondérés comme le texte, CA-49) ; questions non
+ * supprimées ; réponses non supprimées d'une question non supprimée (texte et « pourquoi » de la version courante ;
+ * écartées incluses, l'affichage les marque) ; idées non rangées.
  */
 export const EXTRACTEURS: Partial<Record<TypeResultat, Extracteur>> = {
+  *astuce(etat) {
+    for (const a of etat.astuces.values())
+      if (!a.supprimeLe) yield doc('astuce', a.id, `${a.situation}\n${a.astuce}`, a.pourquoi, a.declencheurs.join('\n'))
+  },
   *question(etat) {
     for (const q of etat.questions.values()) if (!q.supprimeLe) yield doc('question', q.id, q.texte)
   },

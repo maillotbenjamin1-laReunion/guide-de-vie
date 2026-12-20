@@ -7,9 +7,9 @@ import { ChampRecherche } from '../../ui/ChampRecherche'
 import { useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
 import { Icone } from '../../ui/Icone'
-import { cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
+import { cheminAstuce, cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
-import { CorpsQuestion, CorpsReponse } from '../../ui/Resultats'
+import { CorpsAstuce, CorpsQuestion, CorpsReponse } from '../../ui/Resultats'
 import { Surligne } from '../../ui/Surligne'
 import { surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
@@ -18,9 +18,9 @@ import { requeteGardee } from './requete'
 /** Au-delà, un groupe est coupé (« … et N autres ») : la liste reste légère sur iPhone. */
 export const MAX_PAR_GROUPE = 50
 
-/** Écran ouvert par un résultat. Astuces : écran `#/a/:id` à l'étape 12. */
+/** Écran ouvert par un résultat. */
 const CHEMINS: Record<TypeResultat, (id: string) => string> = {
-  astuce: (id) => `/a/${encodeURIComponent(id)}`,
+  astuce: cheminAstuce,
   question: cheminQuestion,
   reponse: cheminReponse,
   idee: () => '/idees',
@@ -109,7 +109,7 @@ export function Chercher() {
       </p>
       {!groupes ? (
         <p className="note">
-          Cherche dans tes questions, réponses et idées. Les fautes de frappe et les accents sont tolérés : essaie
+          Cherche dans tes questions, réponses, astuces et idées. Les fautes de frappe et les accents sont tolérés : essaie
           « tranhcer ».
         </p>
       ) : total === 0 ? (
@@ -188,7 +188,6 @@ function Corps({ type, t, etat, rang }: { type: TypeResultat; t: Trouve; etat: E
         </span>
       )
     case 'astuce':
-      // Étape 12 : situation, astuce et déclencheurs trouvés (les astuces ne sont pas encore indexées).
-      return null
+      return <CorpsAstuce etat={etat} id={t.id} termes={t.termes} />
   }
 }

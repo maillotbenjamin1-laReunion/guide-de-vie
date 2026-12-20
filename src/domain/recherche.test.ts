@@ -145,7 +145,7 @@ describe('recherche tolérante (CA-49)', () => {
 })
 
 describe('ce qui est cherché (CA-51)', () => {
-  it('questions, réponses (texte et pourquoi courants) et idées à trier ; pas les astuces (étape 12)', () => {
+  it('astuces (étape 12), questions, réponses (texte et pourquoi courants) et idées à trier', () => {
     const etat = base({
       astuces: [
         {
@@ -159,8 +159,8 @@ describe('ce qui est cherché (CA-51)', () => {
         },
       ],
     })
-    expect([...documents(etat)].map((d) => d.id).sort()).toEqual(['idee:i1', 'question:q1', 'question:q2', 'reponse:r1', 'reponse:r2'])
-    expect(TYPES_INDEXES).toEqual(['question', 'reponse', 'idee'])
+    expect([...documents(etat)].map((d) => d.id).sort()).toEqual(['astuce:a1', 'idee:i1', 'question:q1', 'question:q2', 'reponse:r1', 'reponse:r2'])
+    expect(TYPES_INDEXES).toEqual(['astuce', 'question', 'reponse', 'idee'])
     expect(ORDRE_GROUPES).toEqual(['astuce', 'question', 'reponse', 'idee'])
   })
 
@@ -242,7 +242,7 @@ describe('index incrémental (mis à jour à chaque écriture)', () => {
 describe('grouper', () => {
   it('un groupe par type indexé, dans l’ordre d’affichage, même vide', () => {
     const g = grouper(chercher(base(), 'raison'))
-    expect([...g.keys()]).toEqual(['question', 'reponse', 'idee'])
+    expect([...g.keys()]).toEqual(['astuce', 'question', 'reponse', 'idee'])
     expect(g.get('question')!.map((t) => t.id)).toEqual(['q1'])
     expect(g.get('reponse')!.map((t) => t.id).sort()).toEqual(['r1', 'r2'])
     expect(g.get('idee')).toEqual([])

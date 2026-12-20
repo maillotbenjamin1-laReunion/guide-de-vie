@@ -7,8 +7,11 @@ import {
   ErreurAction,
   marquerContradiction,
   retirerContradiction,
+  retirerSoutien,
+  soutenirReponse,
   suppressionReponse,
 } from '../../domain/actions'
+import { soutiensDeLaReponse } from '../../domain/astuces'
 import { estEcartee, rang as rangDe } from '../../domain/classement'
 import { liensDe } from '../../domain/contradictions'
 import { fmtJourAnnee } from '../../domain/dates'
@@ -24,10 +27,12 @@ import { avecPlacees, phraseOrphelins } from '../accueil/textes'
 import { FormulaireQuestion } from '../question/FormulaireQuestion'
 import { LignesSousQuestions } from '../question/SousQuestions'
 import { Ecran } from '../../ui/Ecran'
-import { cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
+import { cheminAstuce, cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
 import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
-import { SelecteurReponse } from '../../ui/Selecteur'
+import { CorpsAstuce } from '../../ui/Resultats'
+import { SelecteurAstuce, SelecteurReponse } from '../../ui/Selecteur'
+import { MESSAGE_SOUTIEN } from '../astuces/textes'
 import { couper, surUneLigne } from '../../ui/texte'
 import { Introuvable } from '../bientot/Bientot'
 import { BoutonApprofondir } from '../approfondir/BoutonApprofondir'
@@ -94,14 +99,15 @@ function Entree({ e }: { e: EntreeReponse }) {
   )
 }
 
-type Feuilles = 'modifier' | 'sousQuestion' | 'supprimer' | 'marquer' | null
+type Feuilles = 'modifier' | 'sousQuestion' | 'supprimer' | 'marquer' | 'accrocher' | null
 
 /**
  * Vue d'une réponse (CA-23, parties étapes 4, 5, 7 et 9) : rang, texte, « Pourquoi j'y crois », Modifier (CA-24),
  * « Contredit (N) » avec « Marquer une contradiction » (CA-36, CA-39), « Sous-questions (N) » (CA-25), son
  * historique (versions, rangs, sous-questions, contradictions) et « Supprimer cette réponse… » avec « Écarter »
  * proposé d'abord (CA-29). Écarter ou supprimer la n°1 fait monter la suivante : simulé d'abord (CA-37).
- * « Ce qu'en dit la science » juste après « Pourquoi j'y crois » (CA-S1, étape 10). Astuces : étape 12.
+ * « Ce qu'en dit la science » juste après « Pourquoi j'y crois » (CA-S1, étape 10). « Soutenue par (N astuces) » avec
+ * « Accrocher une astuce » et « Retirer » par lien (CA-47, étape 12 ; ne touche ni au classement ni au fil vert).
  */
 export function Reponse({ id }: { id: string }) {
   const etat = useDonnees()
@@ -115,7 +121,9 @@ export function Reponse({ id }: { id: string }) {
   const [feuille, setFeuille] = useState<Feuilles>(null)
   const [echec, setEchec] = useState<string | undefined>()
   const [echecLien, setEchecLien] = useState<string | undefined>()
+  const [echecSoutien, setEchecSoutien] = useState<string | undefined>()
   const boutonMarquer = useRef<HTMLButtonElement>(null)
+  const boutonAccrocher = useRef<HTMLButtonElement>(null)
   const r = etat.reponses.get(id)
   const q = r && !r.supprimeLe ? questionActive(etat, r.questionId) : undefined
   const v = versionCourante(etat, id)
@@ -128,6 +136,7 @@ export function Reponse({ id }: { id: string }) {
   const ecartee = estEcartee(etat, id)
   const liens = liensDe(etat, id)
   const actives = liens.some((l) => l.active)
+  const soutiens = soutiensDeLaReponse(etat, id)
   const fermer = () => {
     setFeuille(null)
     setEchec(undefined)
@@ -185,6 +194,40 @@ export function Reponse({ id }: { id: string }) {
     } catch (e) {
       verrou.relacher()
       setEchecLien(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
+    }
+  }
+
+  /** « Accrocher une astuce » (CA-47) : ne change ni le classement ni le fil vert, écriture directe. */
+  async function accrocher(astuceId: string) {
+    if (!verrou.prendre()) return
+    try {
+      const e = soutenirReponse(etat, astuceId, id)
+      await ecrire(e)
+      await attendre(e)
+      fermer()
+      verrou.relacherApresAffichage()
+      toast(MESSAGE_SOUTIEN)
+    } catch (e) {
+      verrou.relacher()
+      fermer()
+      toast(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
+    }
+  }
+
+  async function retirerAstuce(soutienId: string) {
+    if (!verrou.prendre()) return
+    try {
+      const e = retirerSoutien(etat, soutienId)
+      await ecrire(e)
+      await attendre(e)
+      verrou.relacherApresAffichage()
+      setEchecSoutien(undefined)
+      // La ligne disparaît : le focus passe sur « Accrocher une astuce ».
+      boutonAccrocher.current?.focus()
+      toast('Lien « soutient » retiré')
+    } catch (e) {
+      verrou.relacher()
+      setEchecSoutien(e instanceof ErreurAction ? e.message : 'Pas enregistré. Réessaie.')
     }
   }
 
@@ -264,6 +307,42 @@ export function Reponse({ id }: { id: string }) {
           <Icone nom="plus" petite /> Marquer une contradiction
         </button>
       </section>
+      <section className="carte carte-pad" aria-labelledby="t-soutenue">
+        <h2 id="t-soutenue" className="section-titre">
+          Soutenue par ({soutiens.length} astuce{soutiens.length > 1 ? 's' : ''})
+        </h2>
+        {soutiens.length > 0 && (
+          <ul className="liste liste-contredit">
+            {soutiens.map((s) => {
+              const astuce = etat.astuces.get(s.astuceId)
+              return (
+                <li key={s.id}>
+                  <button type="button" className="ligne-lien" onClick={() => aller(cheminAstuce(s.astuceId))}>
+                    <CorpsAstuce etat={etat} id={s.astuceId} termes={[]} />
+                    <Icone nom="droite" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-texte btn-retirer-contra"
+                    aria-label={`Retirer le lien avec l'astuce « ${couper(surUneLigne(astuce?.situation ?? ''), 40)} »`}
+                    onClick={() => void retirerAstuce(s.id)}
+                  >
+                    Retirer
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {echecSoutien && (
+          <p className="erreur-champ" role="alert">
+            {echecSoutien}
+          </p>
+        )}
+        <button ref={boutonAccrocher} type="button" className="btn-texte" onClick={() => setFeuille('accrocher')}>
+          <Icone nom="plus" petite /> Accrocher une astuce
+        </button>
+      </section>
       <section className="carte carte-pad" aria-labelledby="t-sous">
         <h2 id="t-sous" className="section-titre">
           Sous-questions ({sous.length})
@@ -296,6 +375,14 @@ export function Reponse({ id }: { id: string }) {
           titre="Contredit quelle réponse ?"
           exclure={[id, ...liens.map((l) => l.autre)]}
           onChoisir={(autre) => void marquer(autre)}
+          onFermer={fermer}
+        />
+      )}
+      {feuille === 'accrocher' && (
+        <SelecteurAstuce
+          titre="Accrocher quelle astuce ?"
+          exclure={soutiens.map((s) => s.astuceId)}
+          onChoisir={(a) => void accrocher(a)}
           onFermer={fermer}
         />
       )}

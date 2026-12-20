@@ -1,4 +1,5 @@
 /** Listes proposées par les sélecteurs (`Selecteur.tsx`), pures. */
+import { astucesTriees } from '../domain/astuces'
 import { reponsesActives } from '../domain/classement'
 import type { Etat } from '../domain/etat'
 import { reponsesFilVert } from '../domain/filVert'
@@ -32,9 +33,7 @@ export function choixPour(etat: Etat, type: TypeResultat, requete: string, exclu
     const ids =
       type === 'reponse'
         ? reponsesSansRequete(etat, exclure)
-        : questionsPourRanger(etat)
-            .map((q) => q.id)
-            .filter((id) => !exclure.has(id))
+        : (type === 'astuce' ? astucesTriees(etat) : questionsPourRanger(etat)).map((x) => x.id).filter((id) => !exclure.has(id))
     return ids.slice(0, MAX_CHOIX).map((id) => ({ id, termes: [] }))
   }
   let trouves = indexRecherche(etat).chercher(requete, { types: [type], exclure })

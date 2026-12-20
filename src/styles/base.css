@@ -197,6 +197,12 @@ details summary { min-height: 44px; display: flex; align-items: center; color: v
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--surface2); font-size: .875rem; }
 .ast-fleche { color: var(--doux); }
+/* Déclencheurs, « soutient N » et indicateur science sur une ligne qui passe à la ligne (320 px). */
+.tags-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.tags-ligne .tag { padding: 2px 8px; font-size: .8125rem; color: var(--texte); max-width: 100%; }
+.tag { overflow-wrap: anywhere; }
+.titre-astuce { margin-top: 4px; }
+.texte-astuce { font-size: 1.0625rem; }
 
 /* Recherche */
 .champ-recherche { flex: 1; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px 0 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--bord-champ); }

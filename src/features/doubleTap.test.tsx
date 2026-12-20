@@ -299,3 +299,89 @@ describe('double tap sur les actions qui écrivent sans formulaire : une seule �
     await waitFor(async () => expect(await modifs()).toBe(avant + 2))
   })
 })
+
+/* ---------- Astuces (étape 12) ---------- */
+
+/** Données de base + astuce a1 qui soutient r1, astuce a2 sans lien. */
+async function ouvrirAvecAstuces(hash: string, titre: RegExp | string) {
+  await donnees()
+  await db.astuces.bulkAdd([
+    { id: 'a1', situation: 'Quand je bloque', astuce: 'Marcher', pourquoi: '', declencheurs: ['bloqué'], creeLe: J(5), modifieLe: J(5) },
+    { id: 'a2', situation: 'Quand je doute', astuce: 'Écrire', pourquoi: '', declencheurs: [], creeLe: J(5), modifieLe: J(5) },
+  ])
+  await db.soutiens.add({ id: 'a1>r1', astuceId: 'a1', reponseId: 'r1', creeLe: J(5), modifieLe: J(5) })
+  const avant = await modifs()
+  const u = await demarrer(hash)
+  await screen.findByRole('heading', { level: 1, name: titre })
+  return { u, avant }
+}
+
+describe('double tap sur les astuces : une seule écriture', () => {
+  it('« Créer » une astuce (FormulaireAstuce)', async () => {
+    const { u, avant } = await ouvrirAvecAstuces('#/astuces', /^Astuces/)
+    await u.click(screen.getByRole('button', { name: 'Nouvelle astuce' }))
+    const f = screen.getByRole('dialog', { name: 'Nouvelle astuce' })
+    await u.type(within(f).getByRole('textbox', { name: 'Situation' }), 'Quand je panique')
+    await u.type(within(f).getByRole('textbox', { name: 'Astuce' }), 'Respirer')
+    await doubleTap(u, within(f).getByRole('button', { name: 'Créer' }))
+    await uneSeuleEcriture(avant)
+    expect((await db.astuces.toArray()).filter((a) => a.situation === 'Quand je panique')).toHaveLength(1)
+  })
+
+  it('« Enregistrer » une astuce modifiée', async () => {
+    const { u, avant } = await ouvrirAvecAstuces('#/a/a2', 'Quand je doute')
+    await u.click(screen.getByRole('button', { name: 'Modifier' }))
+    const f = screen.getByRole('dialog', { name: "Modifier l'astuce" })
+    await u.type(within(f).getByRole('textbox', { name: 'Astuce' }), ' encore')
+    await tapsRepetes(within(f).getByRole('button', { name: 'Enregistrer' }))
+    await uneSeuleEcriture(avant)
+  })
+
+  it('« Ranger » une idée en astuce', async () => {
+    const { u, avant } = await ouvrirAvecAstuces('#/idees', /^Idées à trier/)
+    await u.click(within(screen.getByRole('group', { name: /^Ranger « Une idée à jeter »/ })).getByRole('button', { name: 'Astuce' }))
+    const f = screen.getByRole('dialog', { name: 'Ranger en astuce' })
+    await u.type(within(f).getByRole('textbox', { name: 'Situation' }), 'Quand je range')
+    await tapsRepetes(within(f).getByRole('button', { name: 'Ranger' }))
+    await uneSeuleEcriture(avant)
+    expect(await db.astuces.count()).toBe(3)
+  })
+
+  it('« Soutenir une réponse » (choix dans le sélecteur)', async () => {
+    const { u, avant } = await ouvrirAvecAstuces('#/a/a2', 'Quand je doute')
+    await u.click(screen.getByRole('button', { name: 'Soutenir une réponse' }))
+    const sel = screen.getByRole('dialog', { name: 'Soutenir quelle réponse ?' })
+    await tapsRepetes(within(sel).getByRole('button', { name: /Réponse Trois/ }))
+    await uneSeuleEcriture(avant)
+    expect(await db.soutiens.get('a2>r3')).toBeTruthy()
+  })
+
+  it('« Accrocher une astuce » depuis une réponse', async () => {
+    const { u, avant } = await ouvrirAvecAstuces('#/r/r1', 'Réponse Un')
+    await u.click(screen.getByRole('button', { name: 'Accrocher une astuce' }))
+    const sel = screen.getByRole('dialog', { name: 'Accrocher quelle astuce ?' })
+    await tapsRepetes(within(sel).getByRole('button', { name: /Quand je doute/ }))
+    await uneSeuleEcriture(avant)
+  })
+
+  it('« Retirer » un lien « soutient » depuis la réponse puis depuis l’astuce (l’écran reste utilisable)', async () => {
+    const { avant } = await ouvrirAvecAstuces('#/r/r1', 'Réponse Un')
+    await tapsRepetes(screen.getByRole('button', { name: "Retirer le lien avec l'astuce « Quand je bloque »" }))
+    await uneSeuleEcriture(avant)
+    expect((await db.soutiens.get('a1>r1'))?.supprimeLe).toBeTruthy()
+  })
+
+  it('« Retirer » un lien depuis la fiche astuce', async () => {
+    const { avant } = await ouvrirAvecAstuces('#/a/a1', 'Quand je bloque')
+    await tapsRepetes(screen.getByRole('button', { name: 'Retirer le lien avec « Réponse Un »' }))
+    await uneSeuleEcriture(avant)
+  })
+
+  it('« Supprimer » une astuce', async () => {
+    const { u, avant } = await ouvrirAvecAstuces('#/a/a2', 'Quand je doute')
+    await u.click(screen.getByRole('button', { name: 'Supprimer cette astuce…' }))
+    const c = await screen.findByRole('alertdialog', { name: 'Supprimer cette astuce ?' })
+    await tapsRepetes(within(c).getByRole('button', { name: /^Supprimer$/ }))
+    await uneSeuleEcriture(avant)
+  })
+})

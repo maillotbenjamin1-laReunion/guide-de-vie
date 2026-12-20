@@ -10,6 +10,44 @@ import { LigneN1, Pastille } from './LigneN1'
 import { Surligne } from './Surligne'
 import { couper, surUneLigne } from './texte'
 
+/**
+ * Astuce : situation (600), « → astuce », extrait du « pourquoi ça marche » s'il contient un mot trouvé absent des
+ * deux premiers, puis les déclencheurs trouvés en étiquettes (schémas §8c « déclencheur : [trancher] »).
+ */
+export function CorpsAstuce({ etat, id, termes }: { etat: Etat; id: string; termes: readonly string[] }) {
+  const a = etat.astuces.get(id)
+  if (!a) return null
+  const situation = surUneLigne(a.situation)
+  const astuce = couper(surUneLigne(a.astuce), 160)
+  const ailleurs = (t: string) => termes.length > 0 && !contientTerme(situation, termes) && !contientTerme(astuce, termes) && contientTerme(t, termes)
+  const declencheurs = termes.length > 0 ? a.declencheurs.filter((d) => contientTerme(d, termes)) : []
+  return (
+    <span className="corps">
+      <span className="lq texte-libre">
+        <Surligne texte={situation} termes={termes} />
+      </span>
+      <span className="ast-fleche texte-libre">
+        → <Surligne texte={astuce} termes={termes} />
+      </span>
+      {ailleurs(a.pourquoi) && (
+        <span className="petit doux texte-libre">
+          Pourquoi : <Surligne texte={extrait(a.pourquoi, termes)} termes={termes} />
+        </span>
+      )}
+      {declencheurs.length > 0 && (
+        <span className="petit doux tags-ligne">
+          {declencheurs.length > 1 ? 'déclencheurs :' : 'déclencheur :'}{' '}
+          {declencheurs.map((d) => (
+            <span key={d} className="tag texte-libre">
+              <Surligne texte={d} termes={termes} />
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  )
+}
+
 /** Question : texte (600), puis sa n°1 ou « ? Je ne sais pas encore ». */
 export function CorpsQuestion({ etat, id, termes }: { etat: Etat; id: string; termes: readonly string[] }) {
   const q = etat.questions.get(id)

@@ -74,8 +74,9 @@ describe('onglet Chercher (CA-48 à CA-51)', () => {
     expect(within(reponses).getByRole('button')).toHaveTextContent('écartée')
     expect(within(groupe(/^Idées à trier \(1\)/)).getByRole('button').querySelector('mark')).toHaveTextContent('Trancher')
 
-    // Ordre des groupes (CA-48), pas de groupe Astuces avant l'étape 12.
+    // Ordre des groupes (CA-48) ; groupe Astuces vide affiché « (0) » depuis l'étape 12 (comme les autres groupes).
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Astuces (0)',
       'Questions (1)',
       'Réponses (1)',
       'Idées à trier (1)',

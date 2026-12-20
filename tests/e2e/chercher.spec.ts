@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
  * Tests d'acceptation de l'étape 6 : recherche (CA-48 à CA-51, CA-54 sur l'onglet Chercher).
  * Chaque test a un contexte neuf, donc une base IndexedDB vide. Les données de recherche sont injectées
  * directement dans IndexedDB (puis rechargement) ; les modifications « en direct » passent par l'interface.
- * Les astuces ne sont pas encore indexées (étape 12) : CA-49 est vérifié sur question / réponse / idée.
+ * CA-49 est vérifié ici sur question / réponse / idée (les astuces sont indexées depuis l'étape 12).
  */
 
 const J = (j: number) => `2026-12-${String(j).padStart(2, '0')}T10:00:00.000Z`
@@ -242,7 +242,8 @@ test.describe('Résultats groupés (CA-48)', () => {
   test('groupes dans l\'ordre, avec leurs nombres, mots surlignés, annonce « N résultats »', async ({ page }) => {
     await injecter(page, DONNEES, '/#/chercher')
     await chercher(page, 'trancher')
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Questions (1)', 'Réponses (2)', 'Idées à trier (1)'])
+    // Étape 12 : groupe Astuces en tête, affiché « (0) » quand il est vide (comme les autres groupes).
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Astuces (0)', 'Questions (1)', 'Réponses (2)', 'Idées à trier (1)'])
     const q = groupe(page, /^Questions/)
     await expect(q.locator('mark')).toHaveText(['trancher'])
     await expect(q).toContainText('Les émotions savent souvent avant la raison') // sa n°1

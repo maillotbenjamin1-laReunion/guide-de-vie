@@ -272,9 +272,9 @@ test.describe('Onglets et piles de navigation', () => {
         await expect(page.getByRole('searchbox', { name: 'Chercher' })).toBeFocused()
       } else {
         await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible()
-        // Étape 8 : le Fil vert n'est plus « Bientôt ».
+        // Étape 8 : le Fil vert n'est plus « Bientôt » ; étape 12 : les Astuces non plus (état vide).
         if (nom === 'Fil vert') await expect(page.getByRole('list', { name: 'Ton fil vert' })).toBeVisible()
-        else await expect(page.getByText('Bientôt.')).toBeVisible()
+        else await expect(page.getByText("Pas encore d'astuce.", { exact: false })).toBeVisible()
       }
       await expect(nav.getByRole('button', { name: nom })).toHaveAttribute('aria-current', 'page')
       await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)

@@ -1,7 +1,8 @@
 /**
  * Sélecteurs réutilisables (Design D4 « Sélecteur ») : grande feuille avec un champ de recherche (focus),
- * 25 résultats au plus, même moteur que l'onglet Chercher (CA-51). Serviront à « Marquer une contradiction »,
- * « Soutenir une réponse » (réponse) et « Ranger aussi sous… » et le rangement d'une idée en sous-question (réponse).
+ * 25 résultats au plus, même moteur que l'onglet Chercher (CA-51) : « Marquer une contradiction », « Soutenir une
+ * réponse », « Ranger aussi sous… » et le rangement d'une idée en sous-question (réponse) ; « Accrocher une astuce »
+ * (astuce, les plus récentes d'abord quand le champ est vide).
  */
 import { useDeferredValue, useId, useMemo, useState, type ReactNode } from 'react'
 import type { Etat } from '../domain/etat'
@@ -10,7 +11,7 @@ import { ChampRecherche } from './ChampRecherche'
 import { choixPour, type Choix } from './choix'
 import { useDonnees } from './Donnees'
 import { Feuille } from './Feuille'
-import { CorpsQuestion, CorpsReponse } from './Resultats'
+import { CorpsAstuce, CorpsQuestion, CorpsReponse } from './Resultats'
 
 export interface PropsSelecteur {
   titre: string
@@ -110,6 +111,19 @@ export function SelecteurQuestion(props: PropsSelecteur) {
       libelleChamp="Chercher une question"
       aucun="Aucune question trouvée."
       corps={(etat, c) => <CorpsQuestion etat={etat} id={c.id} termes={c.termes} />}
+    />
+  )
+}
+
+/** Choisir une astuce (« Accrocher une astuce » depuis une réponse). */
+export function SelecteurAstuce(props: PropsSelecteur) {
+  return (
+    <Selecteur
+      {...props}
+      type="astuce"
+      libelleChamp="Chercher une astuce"
+      aucun="Aucune astuce trouvée."
+      corps={(etat, c) => <CorpsAstuce etat={etat} id={c.id} termes={c.termes} />}
     />
   )
 }

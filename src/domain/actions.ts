@@ -5,6 +5,7 @@
 import {
   JSNP,
   RACINE,
+  type Astuce,
   type ClassementVersion,
   type EvaluationScience,
   type Idee,
@@ -13,12 +14,14 @@ import {
   type Rattachement,
   type Reponse,
   type Source,
+  type TypeRangement,
   type Via,
 } from '../db/types'
 import { creeraitUneBoucle, ordreSuivant, orphelinsAPlacer, parents } from './arbre'
 import { classementEffectif, dernierClassement, reponsesActives, type Classement } from './classement'
+import { astuceActive, lireDeclencheurs } from './astuces'
 import { appliquer, type Ecriture, type Ecritures, type Etat } from './etat'
-import { idContradiction, idRattachement, nouvelId } from './ids'
+import { idContradiction, idRattachement, idSoutien, nouvelId } from './ids'
 import { grandesQuestions } from './questions'
 import { versionCourante } from './reponses'
 import { evaluationCourante, NIVEAUX } from './science'
@@ -82,6 +85,12 @@ function reponseOuErreur(etat: Etat, id: string): Reponse {
   return r
 }
 
+function astuceOuErreur(etat: Etat, id: string): Astuce {
+  const a = astuceActive(etat, id)
+  if (!a) throw new ErreurAction("Cette astuce n'existe plus.")
+  return a
+}
+
 /* ---------- Idées (saisie express) ---------- */
 
 export function ajouterIdee(_etat: Etat, texte: string, ctx: Contexte = contexteParDefaut): Ecritures {
@@ -107,7 +116,7 @@ export function supprimerIdee(etat: Etat, id: string, ctx: Contexte = contextePa
 }
 
 /** L'idée quitte « Idées à trier » : elle reste en base, marquée rangée, avec un lien vers ce qu'elle est devenue (CA-3). */
-function marquerRangee(i: Idee, type: 'question' | 'reponse', id: string, now: string): Ecritures {
+function marquerRangee(i: Idee, type: TypeRangement, id: string, now: string): Ecritures {
   return [{ table: 'idees', fiche: { ...i, rangeeLe: now, rangeeEn: { type, id }, modifieLe: modifieApres(i.modifieLe, now) } }]
 }
 
@@ -561,12 +570,8 @@ export function nettoyerSources(sources: readonly SourceSaisie[]): Source[] {
 }
 
 function cibleOuErreur(etat: Etat, cible: EvaluationScience['cible'], cibleId: string): void {
-  if (cible === 'reponse') {
-    reponseOuErreur(etat, cibleId)
-    return
-  }
-  const a = etat.astuces.get(cibleId)
-  if (!a || a.supprimeLe) throw new ErreurAction("Cette astuce n'existe plus.")
+  if (cible === 'reponse') reponseOuErreur(etat, cibleId)
+  else astuceOuErreur(etat, cibleId)
 }
 
 /** Date d'une nouvelle évaluation : strictement après la courante (elle le devient même si l'horloge a reculé). */
@@ -648,4 +653,105 @@ export function rangerIdeeEnReponse(
   const i = ideeARanger(etat, ideeId)
   const { ecritures, reponseId, date } = ecrituresNouvelleReponse(etat, questionId, p, 'idee', ctx)
   return [...ecritures, ...marquerRangee(i, 'reponse', reponseId, date)]
+}
+
+/* ---------- Astuces (CA-46, CA-47, CA-3) ---------- */
+
+/** Une astuce telle que saisie dans le formulaire : déclencheurs en texte, « séparés par des virgules ». */
+export interface SaisieAstuce {
+  situation: string
+  astuce: string
+  pourquoi?: string
+  declencheurs: string
+}
+
+/** Erreur sur un champ précis du formulaire d'astuce (le message va sous ce champ). */
+export class ErreurChampAstuce extends ErreurAction {
+  readonly champ: 'situation' | 'astuce'
+  constructor(champ: 'situation' | 'astuce') {
+    super('À remplir.')
+    this.name = 'ErreurChampAstuce'
+    this.champ = champ
+  }
+}
+
+/** Champs nettoyés ; Situation et Astuce obligatoires, Pourquoi et déclencheurs facultatifs. */
+function champsAstuce(s: SaisieAstuce): Pick<Astuce, 'situation' | 'astuce' | 'pourquoi' | 'declencheurs'> {
+  const situation = nettoyerTexte(s.situation)
+  const astuce = nettoyerTexte(s.astuce)
+  if (!situation) throw new ErreurChampAstuce('situation')
+  if (!astuce) throw new ErreurChampAstuce('astuce')
+  return { situation, astuce, pourquoi: nettoyerTexte(s.pourquoi ?? ''), declencheurs: lireDeclencheurs(s.declencheurs) }
+}
+
+function ficheAstuce(s: SaisieAstuce, ctx: Contexte): Astuce {
+  const now = ctx.maintenant()
+  return { id: ctx.nouvelId(), ...champsAstuce(s), creeLe: now, modifieLe: now }
+}
+
+/** « + Astuce » (CA-46) : nouvelle astuce. */
+export function creerAstuce(_etat: Etat, s: SaisieAstuce, ctx: Contexte = contexteParDefaut): Ecritures {
+  return [{ table: 'astuces', fiche: ficheAstuce(s, ctx) }]
+}
+
+/**
+ * « Modifier » une astuce : la fiche est remplacée (pas de versions pour les astuces, SPEC §4 ; à la fusion, la plus
+ * récente l'emporte, SPEC §6). Rien si rien n'a changé.
+ */
+export function modifierAstuce(etat: Etat, id: string, s: SaisieAstuce, ctx: Contexte = contexteParDefaut): Ecritures {
+  const a = astuceOuErreur(etat, id)
+  const c = champsAstuce(s)
+  const memes =
+    c.situation === a.situation &&
+    c.astuce === a.astuce &&
+    c.pourquoi === a.pourquoi &&
+    c.declencheurs.length === a.declencheurs.length &&
+    c.declencheurs.every((d, i) => d === a.declencheurs[i])
+  if (memes) return []
+  return [{ table: 'astuces', fiche: { ...a, ...c, modifieLe: modifieApres(a.modifieLe, ctx.maintenant()) } }]
+}
+
+/**
+ * Suppression logique d'une astuce : elle disparaît de la liste, de la recherche et des réponses qu'elle soutenait,
+ * mais rien n'est effacé (elle reste dans les sauvegardes). Ses liens « soutient » ne sont pas réécrits : ils sont
+ * ignorés à l'affichage (comme une contradiction vers une réponse supprimée).
+ */
+export function supprimerAstuce(etat: Etat, id: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  const a = astuceOuErreur(etat, id)
+  const now = ctx.maintenant()
+  return [{ table: 'astuces', fiche: { ...a, supprimeLe: now, modifieLe: modifieApres(a.modifieLe, now) } }]
+}
+
+/**
+ * « Soutenir une réponse » / « Accrocher une astuce » (CA-47) : un lien à id déterministe `astuce>reponse` (le même
+ * sur tous les appareils : pas de doublon à la fusion). Un lien retiré puis refait reprend la même fiche (sans
+ * `supprimeLe`, daté de maintenant). Ne touche ni au classement ni au fil vert : écriture directe, sans contrôle.
+ */
+export function soutenirReponse(etat: Etat, astuceId: string, reponseId: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  astuceOuErreur(etat, astuceId)
+  reponseOuErreur(etat, reponseId)
+  const id = idSoutien(astuceId, reponseId)
+  const ancien = etat.soutiens.get(id)
+  if (ancien && !ancien.supprimeLe) throw new ErreurAction('Cette astuce soutient déjà cette réponse.')
+  const now = ctx.maintenant()
+  if (ancien) {
+    const { supprimeLe: _retire, ...reste } = ancien
+    return [{ table: 'soutiens', fiche: { ...reste, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) } }]
+  }
+  return [{ table: 'soutiens', fiche: { id, astuceId, reponseId, creeLe: now, modifieLe: now } }]
+}
+
+/** Retirer un lien « soutient » : retrait logique, daté. */
+export function retirerSoutien(etat: Etat, id: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  const s = etat.soutiens.get(id)
+  if (!s || s.supprimeLe) throw new ErreurAction("Ce lien « soutient » n'existe plus.")
+  const now = ctx.maintenant()
+  return [{ table: 'soutiens', fiche: { ...s, supprimeLe: now, modifieLe: modifieApres(s.modifieLe, now) } }]
+}
+
+/** Ranger une idée en astuce (CA-3) : l'idée quitte « Idées à trier », marquée rangée, avec un lien vers l'astuce. */
+export function rangerIdeeEnAstuce(etat: Etat, ideeId: string, s: SaisieAstuce, ctx: Contexte = contexteParDefaut): Ecritures {
+  const i = ideeARanger(etat, ideeId)
+  const fiche = ficheAstuce(s, ctx)
+  return [{ table: 'astuces', fiche }, ...marquerRangee(i, 'astuce', fiche.id, fiche.creeLe)]
 }

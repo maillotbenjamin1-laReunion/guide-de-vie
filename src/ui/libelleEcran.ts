@@ -13,6 +13,11 @@ export function libelleEcran(chemin: string, etat: Etat): string {
   const r = /^\/r\/([^/]+)$/.exec(chemin)
   if (r) return texteReponse(etat, decoderId(r[1])) || 'Réponse'
   if (/^\/filvert\/[^/]+$/.test(chemin)) return 'Fil vert'
+  const a = /^\/a\/([^/]+)$/.exec(chemin)
+  if (a) {
+    const astuce = etat.astuces.get(decoderId(a[1]))
+    return astuce && !astuce.supprimeLe ? astuce.situation : 'Astuce'
+  }
   return nomEcran(chemin)
 }
 
@@ -25,6 +30,7 @@ export function libelleEcran(chemin: string, etat: Etat): string {
 export const cheminQuestion = (id: string, parent?: string): string =>
   parent === undefined ? `/q/${encodeURIComponent(id)}` : `/q/${encodeURIComponent(id)}/sous/${encodeURIComponent(parent)}`
 export const cheminReponse = (id: string): string => `/r/${encodeURIComponent(id)}`
+export const cheminAstuce = (id: string): string => `/a/${encodeURIComponent(id)}`
 export const cheminHistorique = (questionId: string): string => `${cheminQuestion(questionId)}/historique`
 /** Branche du fil vert : la question et ce qu'il y a sous elle (« N questions plus loin », renvois). */
 export const cheminBrancheFilVert = (questionId: string): string => `/filvert/${encodeURIComponent(questionId)}`

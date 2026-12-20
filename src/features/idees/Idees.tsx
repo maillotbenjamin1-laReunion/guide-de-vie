@@ -8,19 +8,20 @@ import { Ecran } from '../../ui/Ecran'
 import { couper, surUneLigne } from '../../ui/texte'
 import { Feuille } from '../../ui/Feuille'
 import { useToast } from '../../ui/Toast'
+import { FormulaireAstuce } from '../astuces/FormulaireAstuce'
 import { FormulaireReponse } from '../question/FormulaireReponse'
 import { FormulaireIdee } from './FormulaireIdee'
 import { RangerEnQuestion } from './RangerEnQuestion'
 import { useVerrou } from '../../ui/verrou'
 
-/** Écran « Idées à trier » : ranger une idée en question ou en réponse (CA-3) ; « ⋯ » → modifier, supprimer (CA-4). */
+/** Écran « Idées à trier » : ranger une idée en question, en réponse ou en astuce (CA-3) ; « ⋯ » → modifier, supprimer (CA-4). */
 export function Idees() {
   const etat = useDonnees()
   const toast = useToast()
   const idees = ideesATrier(etat)
   const [menu, setMenu] = useState<string | null>(null)
   const [edition, setEdition] = useState<string | null>(null)
-  const [rangement, setRangement] = useState<{ id: string; type: 'question' | 'reponse' } | null>(null)
+  const [rangement, setRangement] = useState<{ id: string; type: 'question' | 'reponse' | 'astuce' } | null>(null)
   const [echec, setEchec] = useState(false)
   const verrou = useVerrou() // l'écran reste : relâché après l'affichage qui suit le succès (double tap)
 
@@ -51,7 +52,7 @@ export function Idees() {
       {idees.length ? (
         <>
           <p className="petit doux">
-            Range chaque idée là où elle va. Rien ne presse. Le rangement en astuce arrivera avec les astuces.
+            Range chaque idée là où elle va. Rien ne presse.
           </p>
           <ul className="carte liste">
             {idees.map((i) => {
@@ -73,6 +74,9 @@ export function Idees() {
                     </button>
                     <button type="button" className="btn" onClick={() => setRangement({ id: i.id, type: 'reponse' })}>
                       Réponse
+                    </button>
+                    <button type="button" className="btn" onClick={() => setRangement({ id: i.id, type: 'astuce' })}>
+                      Astuce
                     </button>
                     <button
                       type="button"
@@ -128,6 +132,7 @@ export function Idees() {
       {ideeRangee && rangement?.type === 'reponse' && (
         <FormulaireReponse idee={ideeRangee} onFermer={() => setRangement(null)} />
       )}
+      {ideeRangee && rangement?.type === 'astuce' && <FormulaireAstuce idee={ideeRangee} onFermer={() => setRangement(null)} />}
     </Ecran>
   )
 }
