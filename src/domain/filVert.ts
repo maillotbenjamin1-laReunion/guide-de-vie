@@ -7,12 +7,12 @@
  *   canonique, et ailleurs un renvoi « ↔ déjà développée sous … » (CA-33, CA-34).
  * - `cheminFilVert`, `questionsPlusLoin` : fil d'Ariane d'une branche et « N questions plus loin » (CA-31).
  * - `questionsOuvertes`, `estMasqueDansLArbre` : section « Encore ouvertes (N) » (CA-32).
- * - `bilanFilVert` (étape 5) : nombre de réponses et de « je ne sais pas » (CA-35) ; résumé science à l'étape 10.
+ * - `bilanFilVert` : nombre de réponses, de « je ne sais pas » et de questions pas encore répondues (CA-35, CA-60).
  * La profondeur affichée (2 niveaux) est une affaire d'écran (`features/filvert/`), pas de ce module.
  */
 import { RACINE } from '../db/types'
 import { sousQuestions } from './arbre'
-import { n1 } from './classement'
+import { n1, sansReponse } from './classement'
 import type { Etat } from './etat'
 import { grandesQuestions } from './questions'
 
@@ -162,7 +162,8 @@ export function questionsPlusLoin(noeud: NoeudFilVert, etat: Etat): number {
 /**
  * Questions encore ouvertes (n°1 = « Je ne sais pas encore ») du fil vert, ou de la branche sous `depuis` (non
  * comprise), chacune une fois, dans l'ordre de l'arbre (parcours en profondeur, grandes questions dans l'ordre de
- * l'Accueil). Sur tout le fil vert, leur nombre est celui du bilan (`bilanFilVert(etat).jsnp`).
+ * l'Accueil). Les deux états y figurent (`jsnp` et `pas_repondue`) : sur tout le fil vert, leur nombre est
+ * `bilanFilVert(etat).jsnp + bilanFilVert(etat).pasRepondues`.
  */
 export function questionsOuvertes(etat: Etat, depuis?: NoeudDeveloppe): NoeudDeveloppe[] {
   const sortie: NoeudDeveloppe[] = []
@@ -197,12 +198,17 @@ export function cheminFilVert(etat: Etat, questionId: string): string[] {
 export interface BilanFilVert {
   /** Questions du fil vert qui ont une réponse n°1. */
   reponses: number
-  /** Questions du fil vert dont la n°1 est « Je ne sais pas encore ». */
+  /** Questions du fil vert à l'état `jsnp` : « Je ne sais pas encore » en tête, avec au moins une réponse. */
   jsnp: number
+  /** Questions du fil vert sans aucune réponse (`pas_repondue`, CA-60). `jsnp + pasRepondues` = « Encore ouvertes ». */
+  pasRepondues: number
 }
 
-/** Bilan du bas du fil vert (CA-35). Le résumé science (CA-S8) s'ajoutera à l'étape 10. */
+/** Bilan du bas du fil vert (CA-35, CA-60). */
 export function bilanFilVert(etat: Etat): BilanFilVert {
   const { place, reponses } = placeFilVert(etat)
-  return { reponses: reponses.size, jsnp: place.size - reponses.size }
+  let pasRepondues = 0
+  for (const q of place.keys()) if (sansReponse(etat, q)) pasRepondues++
+  const ouvertes = place.size - reponses.size
+  return { reponses: reponses.size, jsnp: ouvertes - pasRepondues, pasRepondues }
 }

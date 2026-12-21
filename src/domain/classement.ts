@@ -87,7 +87,23 @@ export function estEcartee(etat: Etat, reponseId: string): boolean {
 }
 
 /** Vrai si la question n'a encore aucune réponse, ni classée ni écartée (CA-19 : case n°1 cochée d'office). */
-export const sansReponse = (etat: Etat, questionId: string): boolean => reponsesActives(etat, questionId).length === 0
+export const sansReponse = (etat: Etat, questionId: string): boolean =>
+  !(indexDe(etat).reponsesParQuestion.get(questionId) ?? []).some((r) => !r.supprimeLe)
+
+/**
+ * État d'une question (Fonctionnalité 3, CA-55/56) :
+ * - `repondue` : une réponse est en tête (n°1) ;
+ * - `jsnp` : « Je ne sais pas encore » en tête alors qu'il existe au moins une réponse active, classée ou écartée
+ *   (réponses toutes écartées = « je ne sais pas » assumé) ;
+ * - `pas_repondue` : aucune réponse active (réponses supprimées ignorées), même si un classement existe.
+ * Calculé, rien de stocké ; même règle que `sansReponse` (case n°1 cochée d'office, CA-19).
+ */
+export type EtatReponse = 'repondue' | 'jsnp' | 'pas_repondue'
+
+export function etatReponse(etat: Etat, questionId: string): EtatReponse {
+  if (sansReponse(etat, questionId)) return 'pas_repondue'
+  return n1(etat, questionId) === null ? 'jsnp' : 'repondue'
+}
 
 /** Nombre de réponses classées (hors « Je ne sais pas encore » et hors écartées). */
 export const nombreClassees = (etat: Etat, questionId: string): number =>

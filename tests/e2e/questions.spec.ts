@@ -155,10 +155,11 @@ async function versAccueil(page: Page) {
 /* ------------------------------------------------------------------ CA-14 / seed */
 
 test.describe('Seed et Accueil (CA-14, CA-15)', () => {
-  test('premier lancement : les 14 grandes questions, dans l\'ordre, avec « Je ne sais pas encore », sans aucune réponse', async ({ page }) => {
+  test('premier lancement : les 14 grandes questions, dans l\'ordre, « Pas encore répondue », sans aucune réponse (CA-14 modifié, CA-55)', async ({ page }) => {
     await ouvrir(page)
     await expect.poll(() => textesGQ(page)).toEqual(SEED)
-    await expect(liste(page).getByText('Je ne sais pas encore')).toHaveCount(14)
+    await expect(liste(page).getByText('Pas encore répondue')).toHaveCount(14)
+    await expect(liste(page).getByText('Je ne sais pas encore')).toHaveCount(0)
     await expect(liste(page).locator('.n1')).toHaveCount(0)
     const d = await dump(page)
     expect(d.questions).toHaveLength(14)
@@ -236,7 +237,7 @@ test.describe('Seed et Accueil (CA-14, CA-15)', () => {
     await expect(page.getByText('Aucune grande question')).toBeVisible()
   })
 
-  test('CA-15 : la n°1 s\'affiche en vert sur l\'Accueil ; « ? » sinon ; un tap ouvre la question', async ({ page }) => {
+  test('CA-15 : la n°1 s\'affiche en vert sur l\'Accueil ; « Pas encore répondue » sinon ; un tap ouvre la question', async ({ page }) => {
     await ouvrir(page)
     await ouvrirQuestion(page, "Qu'est-ce que la vie ?")
     await ajouterReponse(page, 'Un processus')
@@ -248,9 +249,9 @@ test.describe('Seed et Accueil (CA-14, CA-15)', () => {
     const vert = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--vert').trim())
     expect(vert).not.toBe('')
     expect(couleur).not.toBe('')
-    await expect(l.getByText('Je ne sais pas encore')).toHaveCount(0)
-    // Les autres restent à « ? ».
-    await expect(liste(page).getByText('Je ne sais pas encore')).toHaveCount(13)
+    await expect(l.getByText('Pas encore répondue')).toHaveCount(0)
+    // Les autres restent sans réponse.
+    await expect(liste(page).getByText('Pas encore répondue')).toHaveCount(13)
     await l.locator('button.carte-q').click()
     await expect(page.getByRole('heading', { level: 1, name: "Qu'est-ce que la vie ?" })).toBeVisible()
   })
@@ -488,14 +489,19 @@ test.describe('Gérer les grandes questions (CA-16)', () => {
 /* ------------------------------------------------------------------ CA-17, CA-19 */
 
 test.describe('Vue question et ajout de réponse (CA-17, CA-19)', () => {
-  test('vue question vide : fil d\'Ariane, titre, rang « ? », première réponse, Réordonner absent', async ({ page }) => {
+  test('vue question vide : fil d\'Ariane, titre, « Pas encore répondue » (CA-58), première réponse, Réordonner absent', async ({ page }) => {
     await ouvrir(page)
     await ouvrirQuestion(page, "Qu'est-ce que le bonheur ?")
     // Grande question : le fil d'Ariane ne contiendrait que « Accueil » → masqué (Design, phase 2).
     await expect(page.getByRole('heading', { level: 1 })).toContainText("Qu'est-ce que le bonheur ?")
     await expect(page.getByRole('navigation', { name: "Fil d'Ariane" })).toHaveCount(0)
     await expect(page.getByRole('heading', { level: 2, name: 'Mes réponses' })).toBeVisible()
-    await expect.poll(() => lignesReponses(page)).toEqual(['?'])
+    // CA-58 : pas de ligne « ? Je ne sais pas encore » (rien à classer), l'état à la place.
+    await expect(page.locator('.rep-vide')).toContainText('Pas encore répondue')
+    await expect(page.locator('.rep-vide')).toContainText('Écris ce que tu en penses, même provisoire.')
+    await expect(page.locator('ol.liste-rep')).toHaveCount(0)
+    await expect(page.getByText('Je ne sais pas encore')).toHaveCount(0)
+    await expect(page.getByText('de la plus à la moins convaincante')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Écrire ta première réponse' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ajouter une réponse' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /Réordonner/ })).toHaveCount(0)
@@ -513,7 +519,8 @@ test.describe('Vue question et ajout de réponse (CA-17, CA-19)', () => {
     const d = page.getByRole('dialog', { name: 'Nouvelle réponse' })
     const c = d.getByRole('checkbox', { name: "C'est ma réponse n°1" })
     await expect(c).toBeChecked()
-    await expect(d).toContainText('Ta première réponse passe devant « Je ne sais pas encore »')
+    await expect(d).toContainText('Ce sera ta réponse n°1. Décoche si elle ne te convainc pas encore.')
+    await expect(d).not.toContainText('Je ne sais pas encore')
     await expect(d.getByRole('textbox', { name: 'Réponse', exact: true })).toBeFocused()
     await d.getByRole('textbox', { name: 'Réponse', exact: true }).fill('Non, tout est causé')
     await d.getByRole('textbox', { name: /Pourquoi j'y crois/ }).fill('Les lois physiques')
@@ -1435,7 +1442,7 @@ test.describe('Mobile et accessibilité (CA-54)', () => {
   }
 
   for (const mode of ['light', 'dark'] as const) {
-    test(`mode ${mode} : contrastes AA (texte, n°1 verte, rang, « Je ne sais pas encore ») et pas de débordement`, async ({ browser, baseURL }, testInfo) => {
+    test(`mode ${mode} : contrastes AA (texte, n°1 verte, rang, « Je ne sais pas encore », « Pas encore répondue ») et pas de débordement`, async ({ browser, baseURL }, testInfo) => {
       const ctx = await browser.newContext({ ...testInfo.project.use, baseURL, colorScheme: mode })
       const page = await ctx.newPage()
       await ouvrir(page)
@@ -1453,7 +1460,8 @@ test.describe('Mobile et accessibilité (CA-54)', () => {
       const sur_reponse = await contrastes(page, ['.grand-texte', '.etiquette.vert', '.texte-section', '.citation', '.btn-texte'])
       for (const c of sur_reponse) if (c.ratio !== -1) expect(c.ratio, `${mode} réponse ${c.s}`).toBeGreaterThanOrEqual(4.5)
       await versAccueil(page)
-      const accueil = await contrastes(page, ['.lq', '.n1', '.jsnp', '.section-titre', '.btn-texte'])
+      // Accueil : les autres grandes questions sont « Pas encore répondue » (CA-55).
+      const accueil = await contrastes(page, ['.lq', '.n1', '.pas-rep', '.section-titre', '.btn-texte'])
       for (const c of accueil) expect(c.ratio, `${mode} Accueil ${c.s}`).toBeGreaterThanOrEqual(4.5)
       // Feuille de formulaire.
       await page.getByRole('button', { name: 'Nouvelle grande question' }).click()

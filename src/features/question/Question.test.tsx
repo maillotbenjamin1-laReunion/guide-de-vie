@@ -24,11 +24,14 @@ async function demarrer() {
 const section = () => screen.getByRole('region', { name: 'Mes grandes questions' })
 
 describe('Accueil : grandes questions (CA-14 à CA-16)', () => {
-  it('premier lancement : les 14 questions, chacune avec « Je ne sais pas encore »', async () => {
+  it('premier lancement : les 14 questions, chacune « Pas encore répondue » (CA-14 modifié par CA-55)', async () => {
     await demarrer()
     const items = within(section()).getAllByRole('listitem')
     expect(items).toHaveLength(14)
-    for (const li of items) expect(li).toHaveTextContent('Je ne sais pas encore')
+    for (const li of items) {
+      expect(li).toHaveTextContent('Pas encore répondue')
+      expect(li).not.toHaveTextContent('Je ne sais pas encore')
+    }
     expect(await db.reponses.count()).toBe(0)
   })
 
@@ -82,7 +85,7 @@ describe('question et réponse (CA-17, CA-19, CA-23, CA-24)', () => {
     let f = screen.getByRole('dialog', { name: 'Nouvelle réponse' })
     const caseN1 = within(f).getByRole('checkbox', { name: "C'est ma réponse n°1" })
     expect(caseN1).toBeChecked()
-    expect(caseN1).toHaveAccessibleDescription(/passe devant « Je ne sais pas encore »/)
+    expect(caseN1).toHaveAccessibleDescription('Ce sera ta réponse n°1. Décoche si elle ne te convainc pas encore.')
     await u.type(within(f).getByRole('textbox', { name: 'Réponse' }), 'Un processus chimique')
     await u.click(within(f).getByRole('button', { name: 'Ajouter' }))
     expect(await screen.findByText('Ajoutée en n°1 : elle entre dans ton fil vert')).toBeInTheDocument()
@@ -99,6 +102,33 @@ describe('question et réponse (CA-17, CA-19, CA-23, CA-24)', () => {
     await u.click(screen.getByRole('button', { name: "Retour : Accueil" }))
     const ligne = await screen.findByRole('button', { name: /^Qu'est-ce que la vie \?/ })
     expect(ligne).toHaveTextContent('Fil vert : Un processus chimique')
+  })
+
+  it('question sans réponse : « Pas encore répondue » à la place de « ? Je ne sais pas encore » (CA-58) ; puis « ? » (CA-56, CA-57)', async () => {
+    const u = await demarrer()
+    await u.click(screen.getByRole('button', { name: /^Qu'est-ce que la vie \?/ }))
+    await screen.findByRole('heading', { level: 1, name: "Qu'est-ce que la vie ?" })
+    const mes = screen.getByRole('region', { name: 'Mes réponses' })
+    expect(within(mes).getByText('Pas encore répondue')).toBeInTheDocument()
+    expect(within(mes).getByText('Écris ce que tu en penses, même provisoire.')).toBeInTheDocument()
+    expect(within(mes).queryByText('Je ne sais pas encore')).not.toBeInTheDocument()
+    expect(within(mes).queryByRole('list')).not.toBeInTheDocument() // rien de classable
+    expect(within(mes).queryByText('de la plus à la moins convaincante')).not.toBeInTheDocument()
+    expect(within(mes).queryByRole('button', { name: 'Réordonner' })).not.toBeInTheDocument()
+    expect(within(mes).getByRole('button', { name: 'Écrire ta première réponse' })).toBeInTheDocument()
+
+    // Première réponse, case n°1 décochée : « ? » reste en tête → « Je ne sais pas encore », partout sans rechargement.
+    await u.click(screen.getByRole('button', { name: 'Écrire ta première réponse' }))
+    const f = screen.getByRole('dialog', { name: 'Nouvelle réponse' })
+    await u.click(within(f).getByRole('checkbox', { name: "C'est ma réponse n°1" }))
+    await u.type(within(f).getByRole('textbox', { name: 'Réponse' }), 'Un mystère')
+    await u.click(within(f).getByRole('button', { name: 'Ajouter' }))
+    expect(await within(mes).findByText('Je ne sais pas encore')).toBeInTheDocument()
+    expect(within(mes).queryByText('Pas encore répondue')).not.toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Retour : Accueil' }))
+    const ligne = await screen.findByRole('button', { name: /^Qu'est-ce que la vie \?/ })
+    expect(ligne).toHaveTextContent('Je ne sais pas encore')
+    expect(ligne).not.toHaveTextContent('Pas encore répondue')
   })
 
   it('vue réponse : rang, pourquoi, Modifier crée une version, l’ancien texte reste visible', async () => {

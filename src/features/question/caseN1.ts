@@ -13,7 +13,8 @@ export const caseN1ParDefaut = (etat: Etat, questionId: string): boolean => sans
 export function aideCaseN1(etat: Etat, questionId: string, coche: boolean): string {
   const apresJsnp = 'Elle arrivera après « Je ne sais pas encore ». Tu pourras la classer avec Réordonner.'
   if (sansReponse(etat, questionId))
-    return coche ? 'Ta première réponse passe devant « Je ne sais pas encore ». Décoche si elle ne te convainc pas encore.' : apresJsnp
+    // « Pas encore répondue » (F3) : pas de « Je ne sais pas encore » à dépasser tant qu'il n'y a aucune réponse.
+    return coche ? 'Ce sera ta réponse n°1. Décoche si elle ne te convainc pas encore.' : apresJsnp
   // Seulement des réponses écartées : elle serait la seule classée, mais derrière « Je ne sais pas encore ».
   if (!coche && nombreClassees(etat, questionId) === 0) return apresJsnp
   if (!coche) return `Elle arrivera en dernier (n°${nombreClassees(etat, questionId) + 1}). Tu pourras la classer avec Réordonner.`

@@ -76,8 +76,8 @@ describe('onglet Fil vert (CA-31 à CA-35)', () => {
     expect(screen.queryByRole('button', { name: /« Question E \? »$/ })).not.toBeInTheDocument()
     // Branche non retenue : H absente.
     expect(screen.queryByText('Question H ?')).not.toBeInTheDocument()
-    // Bilan (CA-35) : a1, b1, d1, e1 ; C.
-    expect(screen.getByText(/^Au .+ 2026 : 4 réponses · 1 « je ne sais pas »$/)).toBeInTheDocument()
+    // Bilan (CA-35, CA-60) : a1, b1, d1, e1 ; C n'a aucune réponse (« je ne sais pas » à 0 : omis).
+    expect(screen.getByText(/^Au .+ 2026 : 4 réponses · 1 pas encore répondue$/)).toBeInTheDocument()
   })
 
   it('replier une question, la retrouver repliée en revenant ; tout déplier / tout replier', async () => {
@@ -119,7 +119,8 @@ describe('onglet Fil vert (CA-31 à CA-35)', () => {
     const u = await ouvrirFilVert()
     await u.click(ouvertes())
     expect(ouvertes()).toHaveAttribute('aria-expanded', 'true')
-    const ligne = screen.getByRole('button', { name: /^Question C \?\s*Sous « Question A \? »$/ })
+    // Chaque ligne porte son état (CA-60) : C n'a aucune réponse.
+    const ligne = screen.getByRole('button', { name: /^Question C \?\s*Pas encore répondue\s*Sous « Question A \? »$/ })
     // En fin de liste : après l'arbre.
     expect(arbre().compareDocumentPosition(ligne) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await u.click(screen.getByRole('button', { name: 'Accueil' }))
@@ -172,8 +173,13 @@ describe('onglet Fil vert (CA-31 à CA-35)', () => {
     expect(screen.getByText('Ton fil vert se remplit quand tu mets une réponse en n°1.')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Ton fil vert' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Tout déplier' })).not.toBeInTheDocument()
+    // Même N que le total du bilan : A en « ? » (une réponse), E sans aucune réponse (CA-60).
     expect(ouvertes()).toHaveTextContent(/^Encore ouvertes \(2\)$/)
-    expect(screen.getByText(/0 réponse · 2 « je ne sais pas »$/)).toBeInTheDocument()
+    expect(screen.getByText(/0 réponse · 1 « je ne sais pas » · 1 pas encore répondue$/)).toBeInTheDocument()
+    await userEvent.setup().click(ouvertes())
+    expect(screen.getByRole('button', { name: /^Question A \?\s*Je ne sais pas encore\s*Grande question$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Question E \?\s*Pas encore répondue\s*Grande question$/ })).toBeInTheDocument()
+    sessionStorage.clear()
   })
 
   it('aucune grande question : message, pas d’arbre', async () => {

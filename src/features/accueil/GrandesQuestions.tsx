@@ -7,7 +7,7 @@ import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
 import { cheminQuestion } from '../../ui/libelleEcran'
-import { LigneN1 } from '../../ui/LigneN1'
+import { EtatQuestion } from '../../ui/EtatQuestion'
 import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne, typo } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
@@ -97,7 +97,7 @@ export function GrandesQuestions() {
                 <span className="corps">
                   <span className="lq texte-libre">{typo(q.texte)}</span>
                   <span>
-                    <LigneN1 etat={etat} questionId={q.id} />
+                    <EtatQuestion etat={etat} questionId={q.id} />
                   </span>
                 </span>
                 <Icone nom="droite" />

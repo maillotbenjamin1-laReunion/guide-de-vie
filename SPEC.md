@@ -39,12 +39,12 @@ Viewport de référence : iPhone (390×844, Safari et PWA installée, moteur Web
 - CA-13 Étant donné l'appli ouverte dans un onglet Safari sur iOS (pas en mode installé), quand elle s'affiche, alors un bandeau prévient que ces données sont séparées de l'appli installée, avec « Comment installer ».
 
 ### Accueil et grandes questions
-- CA-14 Étant donné le premier lancement, quand j'ouvre l'Accueil, alors je vois les grandes questions de départ (§4), chacune avec « ? Je ne sais pas encore », **sans aucune réponse pré-remplie**.
-- CA-15 Étant donné l'Accueil, quand je le regarde, alors chaque grande question affiche sa réponse n°1 (pastille et texte verts) ou « ? Je ne sais pas encore » ; un tap ouvre la question.
+- CA-14 Étant donné le premier lancement, quand j'ouvre l'Accueil, alors je vois les grandes questions de départ (§4), chacune avec « Pas encore répondue » (cercle vide, CA-55), **sans aucune réponse pré-remplie**. *(Modifié le 2026-12-21, Fonctionnalité 3 étape T1 : état « Pas encore répondue », voir 2.2.)*
+- CA-15 Étant donné l'Accueil, quand je le regarde, alors chaque grande question affiche sa réponse n°1 (pastille et texte verts), « ? Je ne sais pas encore » (état `jsnp`) ou « Pas encore répondue » (aucune réponse) ; un tap ouvre la question. *(Modifié le 2026-12-21, Fonctionnalité 3 étape T1 : état « Pas encore répondue », voir 2.2.)*
 - CA-16 Étant donné « + Nouvelle grande question », quand je valide, alors elle s'ajoute en bas de la liste ; il n'y a **pas de limite** au nombre de grandes questions. Depuis le menu d'une grande question : renommer, monter/descendre, la ranger aussi sous une réponse, la retirer des grandes questions (si elle est rangée ailleurs) ou la supprimer.
 
 ### Vue d'une question
-- CA-17 Étant donné une question, quand je l'ouvre, alors je vois : le fil d'Ariane du chemin par lequel je suis arrivé (ou, si j'arrive par la recherche, le plus court chemin depuis l'Accueil), le texte, « ↔ Aussi sous : … » si elle est rangée à plusieurs endroits (chaque autre endroit cliquable), puis « Mes réponses » de la plus à la moins convaincante, numérotées, la ligne « Je ne sais pas encore » à sa place dans le classement, « Écartées (N) » repliée, « + Ajouter une réponse », « Historique ».
+- CA-17 Étant donné une question, quand je l'ouvre, alors je vois : le fil d'Ariane du chemin par lequel je suis arrivé (ou, si j'arrive par la recherche, le plus court chemin depuis l'Accueil), le texte, « ↔ Aussi sous : … » si elle est rangée à plusieurs endroits (chaque autre endroit cliquable), puis « Mes réponses » de la plus à la moins convaincante, numérotées, la ligne « Je ne sais pas encore » à sa place dans le classement, « Écartées (N) » repliée, « + Ajouter une réponse », « Historique ». Sans aucune réponse : « Pas encore répondue » à la place de la liste (CA-58). *(Modifié le 2026-12-21, Fonctionnalité 3 étape T1 : état « Pas encore répondue », voir 2.2.)*
 - CA-18 Étant donné les réponses d'une question, quand j'ouvre la question, alors les sous-questions de la n°1 sont dépliées et celles des autres repliées ; « ▸ Sous-questions (N) » déplie/replie sur place ; chaque sous-question affiche sa propre n°1.
 - CA-19 Étant donné « + Ajouter une réponse » (texte, « Pourquoi j'y crois » facultatif, case « C'est ma réponse n°1 »), quand je valide, alors la réponse arrive **en n°1** si la case est cochée (devant les autres réponses et « Je ne sais pas encore » ; un nouveau classement daté est enregistré et l'historique affiche « réponse ajoutée en n°1 »), **en dernier** du classement sinon. La case est **cochée d'office quand la question n'a encore aucune réponse** (ni classée ni écartée) et décochée dans tous les autres cas ; elle reste modifiable avant de valider. Le message de confirmation dit où la réponse est arrivée (« Ajoutée en n°1 : elle entre dans ton fil vert » si la question est dans le fil vert, « Ajoutée en n°1 », ou « Ajoutée en dernier du classement »). (Décision de B du 2026-12-16.)
 
@@ -69,10 +69,10 @@ Viewport de référence : iPhone (390×844, Safari et PWA installée, moteur Web
 
 ### Fil vert
 - CA-31 Étant donné l'onglet Fil vert, quand je l'ouvre, alors je vois un plan indenté : pour chaque grande question (dans l'ordre de l'Accueil), sa réponse n°1, puis ses sous-questions avec leur n°1 ; **2 niveaux** (grandes questions, puis leurs sous-questions) ; au-delà, une ligne « ▸ N questions plus loin » fait **entrer dans la branche** (fil d'Ariane pour remonter). **Toucher le titre d'une question l'ouvre toujours** ; un **chevron séparé** (bouton 44 × 44, `aria-expanded`, libellé « Déplier / Replier « … » ») plie et déplie ses sous-questions, état gardé pendant la session. « Tout déplier / Tout replier ». Le résumé « Ta vérité » est en haut, sous le bandeau des contradictions éventuel ; le bilan daté en bas. Jamais de défilement horizontal en 390 px. *(Modifié le 2026-12-21, décision de B.)*
-- CA-32 Étant donné une question du fil vert dont la n°1 est « Je ne sais pas encore », quand j'ouvre le fil vert, alors elle n'apparaît pas au fil de l'arbre (ni ses renvois) : elle est dans une section **repliée « Encore ouvertes (N) »** en fin de liste (avec l'endroit où elle est rangée ; la toucher ouvre la question), et sa branche s'arrête là. N = le nombre de « je ne sais pas » du bilan ; « N questions plus loin » ne les compte pas ; dans une branche, la section ne liste que celles de la branche. *(Modifié le 2026-12-21, décision de B.)*
+- CA-32 Étant donné une question du fil vert dont la n°1 est « Je ne sais pas encore », quand j'ouvre le fil vert, alors elle n'apparaît pas au fil de l'arbre (ni ses renvois) : elle est dans une section **repliée « Encore ouvertes (N) »** en fin de liste (avec l'endroit où elle est rangée ; la toucher ouvre la question), et sa branche s'arrête là. N = le nombre de « je ne sais pas » du bilan ; « N questions plus loin » ne les compte pas ; dans une branche, la section ne liste que celles de la branche. *(Modifié le 2026-12-21, décision de B.)* Les questions sans aucune réponse y figurent aussi (n°1 = « ? ») ; chaque ligne porte son état, « ? Je ne sais pas encore » ou « Pas encore répondue », et N = « je ne sais pas » + « pas encore répondues » du bilan (CA-60). *(Modifié le 2026-12-21, Fonctionnalité 3 étape T1 : état « Pas encore répondue », voir 2.2.)*
 - CA-33 Étant donné une question rangée à plusieurs endroits du fil vert, quand j'ouvre le fil vert, alors elle est développée **une seule fois** (à l'endroit le plus proche des grandes questions) ; aux autres endroits, une ligne « ↔ déjà développée sous … » y renvoie.
 - CA-34 Étant donné des données contenant une boucle (par exemple après une fusion), quand j'ouvre le fil vert ou une question, alors l'affichage se termine normalement (pas de boucle infinie) et la question déjà vue est affichée en renvoi.
-- CA-35 Étant donné le bas du fil vert, quand je le lis, alors un bilan affiche « N réponses · N « je ne sais pas » » et la date du jour ; avec la fonctionnalité 2, le résumé science (CA-S8).
+- CA-35 Étant donné le bas du fil vert, quand je le lis, alors un bilan affiche « N réponses · N « je ne sais pas » · N pas encore répondues » (« je ne sais pas » = état `jsnp` seulement ; deux derniers termes absents à 0, CA-60) et la date du jour ; avec la fonctionnalité 2, le résumé science (CA-S8). *(Modifié le 2026-12-21, Fonctionnalité 3 étape T1 : état « Pas encore répondue », voir 2.2.)*
 
 ### Contradictions
 - CA-36 Étant donné une réponse, quand je touche « Marquer une contradiction » et choisis une autre réponse n'importe où (recherche), alors le lien « contredit » apparaît sur les deux réponses.
@@ -549,9 +549,9 @@ Chaque composant reprend la classe CSS de la maquette indiquée. Les cibles tact
 | Écran | Vide | Chargement | Erreur |
 |---|---|---|---|
 | Démarrage | — | Les données sont locales : rien pendant 300 ms, puis « Chargement… » centré (`--doux`). Pas de squelette. | IndexedDB inaccessible (navigation privée, quota) : écran plein « Impossible d'ouvrir tes données sur cet appareil » + cause probable + « Réessayer ». **Ne jamais afficher l'Accueil vide dans ce cas** (B croirait ses données perdues). |
-| Accueil | Premier lancement : les 14 grandes questions avec « ? Je ne sais pas encore » ; carte « Idées à trier (0) · Rien à trier ». | — | Échec d'écriture (toutes actions) : la feuille reste ouverte, texte conservé, message « Pas enregistré. Réessaie. » (`role="alert"`). |
+| Accueil | Premier lancement : les 14 grandes questions avec « Pas encore répondue » (F3, DT1 ; modifié le 2026-12-21, T1) ; carte « Idées à trier (0) · Rien à trier ». | — | Échec d'écriture (toutes actions) : la feuille reste ouverte, texte conservé, message « Pas enregistré. Réessaie. » (`role="alert"`). |
 | Idées à trier | `.note` « Rien à trier. Les idées notées sur l'Accueil arrivent ici. » (l. 563) | — | — |
-| Question | Aucune réponse : seule la ligne « ? Je ne sais pas encore », puis un bouton plein « + Écrire ta première réponse » ; « Réordonner » masqué tant qu'il y a moins d'une réponse. Pas d'Écartées : zone absente. | — | Question supprimée entre-temps : « Cet élément n'existe plus. » + retour (l. 509). |
+| Question | Aucune réponse : la carte « Pas encore répondue » + « Écris ce que tu en penses, même provisoire. » (pas de ligne « ? Je ne sais pas encore », ni sous-titre « de la plus à la moins convaincante » ; CA-58, DT2 ; modifié le 2026-12-21, T1), puis un bouton plein « + Écrire ta première réponse » ; « Réordonner » masqué tant qu'il y a moins d'une réponse. Pas d'Écartées : zone absente. | — | Question supprimée entre-temps : « Cet élément n'existe plus. » + retour (l. 509). |
 | Réponse | « Pourquoi j'y crois » : « Pas encore écrit. » ; « Contredit (0) » : « Aucune contradiction marquée. » ; science : « Non évalué » + « Évaluer ». | — | idem Question |
 | Historique | « Rien n'a encore changé depuis la création. » | — | — |
 | Fil vert | Tout en « ? » : l'arbre s'affiche quand même + note « Ton fil vert se remplit quand tu mets une réponse en n°1. » | — | Boucle après fusion : renvoi « ↔ déjà développée sous … » (jamais d'erreur visible). |
@@ -584,7 +584,7 @@ Chaque composant reprend la classe CSS de la maquette indiquée. Les cibles tact
 Feuille (maquette l. 1151-1152, + la case) ; schéma : `docs/schemas.md` §2c.
 - Champs : « Réponse » (textarea 2 lignes, requis, focus), « Pourquoi j'y crois » (facultatif), puis la case.
 - **Case** `.case` (≥ 44 px, case native 22 px, `accent-color: var(--accent)`) : libellé « **C'est ma réponse n°1** », aide sous le libellé (`aria-describedby`) :
-  - question sans aucune réponse (ni classée ni écartée) → **cochée** ; aide : « Ta première réponse passe devant « Je ne sais pas encore ». Décoche si elle ne te convainc pas encore. »
+  - question sans aucune réponse (ni classée ni écartée) → **cochée** ; aide : « Ce sera ta réponse n°1. Décoche si elle ne te convainc pas encore. » *(Modifié le 2026-12-21, F3/T1 : plus de mention de « Je ne sais pas encore » sur une question « Pas encore répondue ».)*
   - sinon → **décochée** ; aide décochée : « Elle arrivera en dernier (n°N). Tu pourras la classer avec Réordonner. » ; aide cochée : « Elle passera devant « … » (ta n°1 actuelle). »
 - Bouton « Ajouter ». Toast selon CA-19. L'historique affiche **une seule entrée** « réponse ajoutée en n°1 » (pas « ajoutée » + « classement changé »).
 - Même case dans « Ranger en réponse » depuis une idée (voir Questions D12-1). Jamais dans Approfondir (l'IA ne touche pas au classement).
@@ -679,6 +679,274 @@ Le CSS l. 13-245 (avec les corrections D6), les icônes l. 277-292 (+ nouvelles 
 2. « Vérifier » une source : ouvrir **Google Scholar** (le plus utile pour savoir si un article existe) ou un moteur généraliste plus respectueux de la vie privée (DuckDuckGo) ? Proposition : Google Scholar.
 3. Pictogramme « Hors science » : **bulle de pensée** proposée (« ça se pense, ça ne se mesure pas »). Alternative : une balance (« question de valeurs »).
 
+## Fonctionnalité 3 : Tags et questions pas encore répondues
+
+> Ajoutée le 2026-12-21 (architecte), d'après les décisions de B du même jour (Journal, après l'avis de `critique-idees`). **Rien de ce qui précède n'est réécrit** ; les critères validés dont l'affichage change sont listés en 2.2 (« Critères existants modifiés »).
+
+### 1. Résumé fonctionnel
+Deux ajouts indépendants :
+- **« Pas encore répondue »** : un **état calculé** (rien de stocké) pour une question qui n'a encore reçu **aucune réponse**. Il se distingue de « Je ne sais pas encore », qui reste un **choix classé** (jeton `?`, inchangé). B voit d'un coup d'œil ce qu'il n'a jamais travaillé, et peut lister ces questions (« Pas répondues (N) »).
+- **Tags libres sur les questions** (pas sur les réponses) : on ajoute un tag depuis l'écran Question avec un champ qui **réutilise d'abord les tags existants** (casse, accents et espaces ignorés) et ne propose « Créer « x » » qu'en dernier, s'il n'existe pas d'équivalent. Un tag se retrouve dans Chercher, a sa propre vue (questions du tag avec leur n°1 ou leur état), et un écran Tags permet de renommer, fusionner et supprimer.
+
+**Plus tard (hors périmètre)** : « Approfondir ce tag » (vérification d'une théorie à partir des questions d'un tag) ; tags proposés automatiquement par une IA (copier-coller) ; tags sur les réponses ; entrées « tag ajouté / retiré » dans l'historique d'une question (le modèle les permet : `evenements`).
+
+#### Définition de l'état d'une question (`etatReponse`)
+Calculé depuis le classement effectif (`domain/classement.ts`), pour une question non supprimée :
+
+| État | Condition | Affichage (principe, le designer finalise) |
+|---|---|---|
+| `repondue` | la n°1 est une réponse (`n1(q) ≠ null`) | n°1 (verte seulement si dans le fil vert, règle D6) |
+| `jsnp` | `?` est en tête **et** la question a au moins une réponse active (classée **ou** écartée) | « ? Je ne sais pas encore » (inchangé) |
+| `pas_repondue` | **aucune** réponse active, ni classée ni écartée (le classement effectif est `['?']`) | « Pas encore répondue », marque **neutre** distincte (`--doux`, jamais de vert ni d'orange, pas le cercle pointillé « ? ») |
+
+Cas tranchés :
+- **Seul classement = `?` avec des réponses toutes écartées** → `jsnp` : B a écrit des réponses puis les a rejetées, c'est un « je ne sais pas » assumé, pas une question vierge.
+- **Seul classement = `?` sans aucune réponse** (même si une `ClassementVersion` existe) → `pas_repondue`.
+- **Réponses toutes supprimées** (suppression logique) → `pas_repondue` (une réponse supprimée n'existe plus pour l'affichage).
+- Même règle que la case « C'est ma réponse n°1 » cochée d'office (CA-19 : « aucune réponse, ni classée ni écartée ») : les deux notions restent alignées.
+- Le fil vert, les contradictions et le classement **ne changent pas** : `pas_repondue` et `jsnp` ont tous deux `n1 = null`.
+
+### 2. Critères d'acceptation
+Viewport de référence inchangé (390×844, WebKit) ; mêmes exigences d'accessibilité que CA-54.
+
+#### 2.1 Nouveaux critères
+**Pas encore répondue**
+- CA-55 Étant donné une question sans aucune réponse (ni classée ni écartée), quand elle est résumée (carte de grande question sur l'Accueil, ligne de sous-question, section « Encore ouvertes » du fil vert, vue Tag, liste « Pas répondues »), alors elle affiche « Pas encore répondue » avec une marque neutre, **différente** de « ? Je ne sais pas encore » visuellement et pour VoiceOver.
+- CA-56 Étant donné une question dont toutes les réponses sont écartées, ou dont « Je ne sais pas encore » est placé devant des réponses, quand elle est résumée, alors elle affiche « ? Je ne sais pas encore » (pas « Pas encore répondue »).
+- CA-57 Étant donné une question « Pas encore répondue », quand j'ajoute sa première réponse (cochée n°1 ou non), alors l'état change partout sans rechargement ; si je supprime ensuite cette unique réponse, elle redevient « Pas encore répondue ».
+- CA-58 Étant donné l'écran d'une question sans réponse, quand je l'ouvre, alors l'état « Pas encore répondue » est affiché à la place de la ligne « ? Je ne sais pas encore » (qu'on ne peut pas classer tant qu'il n'y a pas de réponse), suivi de « + Écrire ta première réponse ».
+- CA-59 Étant donné au moins une question « Pas encore répondue », quand j'ouvre l'Accueil, alors une ligne « Pas encore répondues (N) » (absente si N = 0) ouvre la liste de **toutes** ces questions (grandes questions, sous-questions et questions sans place), chacune avec l'endroit où elle est rangée ; la toucher ouvre la question.
+- CA-60 Étant donné le bas du fil vert, quand je le lis, alors le bilan affiche « N réponses · N « je ne sais pas » · N pas encore répondues » (termes absents à 0, sauf « N réponses ») ; la section « Encore ouvertes (N) » garde le même N (total des deux) et marque chaque ligne selon son état.
+
+**Tags**
+- CA-61 Étant donné l'écran d'une question, quand je le regarde, alors ses tags s'affichent en étiquettes sous le texte (chacune ouvre la vue du tag) avec un bouton « + Tag » (44×44 min.) ; sans tag, seul « + Tag » apparaît.
+- CA-62 Étant donné « + Tag », quand je tape « sante », « Santé », « SANTÉ » ou «  santé  », alors le tag existant « Santé » est proposé **en premier** et « Créer « … » » n'est **pas** proposé ; les suggestions se mettent à jour à chaque frappe (< 100 ms avec 300 tags), triées : équivalent exact, commence par, contient, puis approchants (une faute, pluriel en « s »/« x ») ; les tags déjà sur la question n'apparaissent pas.
+- CA-63 Étant donné un texte sans équivalent normalisé, quand je le valide (« Créer « x » », toujours **en dernier** de la liste, ou Entrée), alors le tag est créé avec le texte tel que saisi (espaces superflus, `#` initial, virgules et retours à la ligne retirés ; 1 à 40 caractères) et ajouté à la question ; il est aussitôt proposé sur toutes les autres questions.
+- CA-64 Étant donné un tag sur une question, quand je le retire (bouton « Retirer « x » » 44×44, depuis la feuille des tags de la question), alors seul ce lien disparaît (suppression logique) ; le tag reste disponible ailleurs, même s'il n'est plus utilisé.
+- CA-65 Étant donné un double tap sur une suggestion ou sur « Créer », quand il arrive, alors un seul lien et un seul tag sont écrits (verrou, convention « Double tap »).
+- CA-66 Étant donné l'onglet Chercher, quand je cherche le nom d'un tag (mêmes tolérances que CA-49 : casse, accents, préfixe, fautes), alors un groupe « Tags » affiche le tag (avec son nombre de questions, il ouvre sa vue) et le groupe « Questions » contient ses questions, le tag trouvé en étiquette surlignée. Après renommage, fusion ou suppression, les résultats suivent sans rechargement.
+- CA-67 Étant donné la vue d'un tag (`#/tags/:id`), quand je l'ouvre, alors je vois son nom, « N questions », puis ses questions (ordre alphabétique), chacune avec sa n°1 (verte seulement si dans le fil vert), « ? Je ne sais pas encore » ou « Pas encore répondue » ; des filtres « Toutes (N) · Pas répondues (N) · Je ne sais pas (N) » (filtres à 0 désactivés avec leur nombre) ; au-delà de 100 questions, « Afficher plus ». Toucher une question l'ouvre.
+- CA-68 Étant donné l'écran Tags (`#/tags`, accessible depuis l'Accueil par une ligne « Tags (N) », absente s'il n'y a aucun tag), quand je l'ouvre, alors je vois tous les tags actifs (ordre alphabétique) avec leur nombre de questions (questions supprimées non comptées), y compris ceux à 0 ; toucher un tag ouvre sa vue ; son menu « ⋯ » propose Renommer, Fusionner avec…, Supprimer…
+- CA-69 Étant donné « Renommer », quand je valide un nouveau nom, alors il change partout (questions, Chercher, vue) ; si le nom normalisé est celui d'un **autre** tag, le renommage est refusé avec « Un tag « x » existe déjà » et le bouton « Fusionner avec « x » ».
+- CA-70 Étant donné « Fusionner avec… » (sélecteur des autres tags, recherche), quand je confirme (« Les N questions de « A » passeront dans « B ». « A » disparaîtra. »), alors toutes les questions de A portent B (sans doublon si une question avait les deux), A n'apparaît plus nulle part, et le compteur de B est juste.
+- CA-71 Étant donné « Supprimer… », quand je confirme (« « x » sera retiré de N questions. Les questions ne sont pas supprimées. »), alors le tag disparaît partout (suppression logique, rien n'est effacé de la base) ; recréer plus tard un tag du même nom donne un tag **neuf**, vide.
+- CA-72 Étant donné deux appareils qui ont chacun créé le tag « Santé » (même orthographe normalisée) avant toute synchro, quand je fusionne l'export de l'un dans l'autre, alors il n'y a qu'**un** tag « Santé », qui porte les questions des deux appareils.
+- CA-73 Étant donné un tag fusionné (A → B) ou supprimé sur un appareil, et l'autre appareil qui, entre-temps, a ajouté A à une question ou renommé A, quand je fusionne dans les deux sens, alors la fusion de tags et la suppression **l'emportent toujours** (la question porte B ; un tag supprimé reste supprimé), les deux appareils affichent la même chose, et réimporter le même fichier ne change rien.
+- CA-74 Étant donné un fichier d'export de l'appli précédente (format 1, sans tags), quand je l'importe (Fusionner ou Tout remplacer), alors il est accepté et les tags de cet appareil restent intacts ; un fichier au nouveau format importé dans une appli pas encore mise à jour est refusé avec le message de CA-9 (« Mets l'appli à jour »).
+- CA-75 Étant donné 2 000 questions, 300 tags et 6 000 liens question-tag, quand j'ouvre l'écran Tags, une vue de tag de 500 questions, ou que je renomme un tag porté par 500 questions, alors l'affichage suit en moins de 300 ms sur le profil `iphone-webkit` (mesure dans `tests/e2e/perf.spec.ts`), et la frappe dans Chercher reste dans les chiffres actuels (≈ 50 ms, pire < 100 ms).
+
+#### 2.2 Critères existants modifiés (signalé explicitement)
+Ces critères **validés** ne sont pas réécrits plus haut ; à partir de l'étape T1, ils se lisent avec la précision suivante :
+- **CA-14 / CA-15** (Accueil) : au premier lancement, les grandes questions de départ affichent « Pas encore répondue » (et non plus « ? Je ne sais pas encore »). « ? Je ne sais pas encore » reste affiché pour une question à l'état `jsnp`.
+- **CA-17** et **D5** (état vide de l'écran Question) : remplacés par CA-58 pour une question sans réponse.
+- **CA-32** (Encore ouvertes) : inchangé sur le fond (les deux états y figurent, `n1 = null`), chaque ligne porte son état (CA-60).
+- **CA-35** (bilan) : le compteur « je ne sais pas » ne compte plus que l'état `jsnp` ; les questions vierges ont leur propre compteur (CA-60). Le total « Encore ouvertes (N) » est inchangé.
+- **CA-51** (recherche) : la recherche porte aussi sur les tags (CA-66).
+- **CA-7 / CA-9** (format d'export) : format 2 (voir 4.4) ; CA-74 précise la compatibilité.
+
+### 3. Choix techniques
+- **Aucune nouvelle dépendance.** Normalisation : `normaliser` de `domain/recherche.ts` (déjà utilisée par `lireDeclencheurs`) ; suggestions : filtrage en mémoire sur les noms normalisés (300 tags : une boucle suffit, pas besoin de MiniSearch) ; approchants : distance d'édition ≤ 1 sur les noms de plus de 4 lettres et pluriel `s`/`x` final retiré (petite fonction pure). Recherche globale : l'index MiniSearch existant (nouveau type `tag`, noms de tags dans `motsCles` des questions).
+- **« Pas encore répondue » : aucun changement de schéma** (fonction pure sur le classement effectif).
+- **Tags : deux tables** (et non un tableau `tags: string[]` dans `Question`) — un tableau dans la fiche question ferait perdre, à la fusion, les tags ajoutés sur l'autre appareil (la fiche la plus récente écrase l'autre) et toucherait `modifieLe` de la question à chaque tag. Une table de liens à **id déterministe**, sur le modèle de `Rattachement`/`Soutien`, fusionne sans perte et réutilise `domain/liens.ts`.
+- **Fusion de tags par redirection** (`fusionneDans`) plutôt que par réécriture des liens : un lien ajouté vers A sur un appareil qui ne sait pas encore que A a été fusionné dans B est automatiquement compté pour B après synchro (CA-73), sans rien réécrire. La fusion de tags n'écrit qu'**une** fiche.
+- **Id de tag déterministe quand c'est possible** (`tag:<nom normalisé>`) : deux appareils qui créent « Santé » chacun de leur côté obtiennent la même fiche (CA-72). Si cet id est déjà pris (tag renommé ou supprimé qui le porte), le nouveau tag prend un `nouvelId()` : on ne « ressuscite » jamais un tag supprimé (sinon ses anciens liens réapparaîtraient). Après une fusion d'appareils, deux tags actifs de même nom normalisé restent possibles (cas rare) : l'écran Tags les signale et propose de les fusionner.
+- **Écarté** : tags sur les réponses (décision de B, plus tard) ; hiérarchie de tags / tags imbriqués (sur-ingénierie, l'arbre des questions joue déjà ce rôle) ; couleurs de tags (le code couleur est réservé : vert, orange, bleu) ; tags stockés dans `Meta` (pas de fusion par fiche).
+
+### 4. Architecture
+
+#### 4.1 Modèle de données (schéma Dexie **v2**, export format **2**)
+```ts
+Tag         { id /* 'tag:' + cle si libre à la création, sinon nouvelId() */, nom /* tel qu'affiché, 1-40 car. */,
+              cle /* normaliserTag(nom) : minuscules, sans accents, espaces réduits */,
+              fusionneDans?: string /* id du tag qui le remplace (fusion) */,
+              creeLe, modifieLe, supprimeLe? }
+QuestionTag { id /* = `${tagId}>${questionId}` déterministe */, tagId, questionId,
+              evenements?: EvenementLien[], creeLe, modifieLe, supprimeLe? }
+```
+Index Dexie v2 (ajout, les tables v1 sont inchangées) : `tags: 'id, cle'` · `questionTags: 'id, questionId, tagId'`. `db.version(2).stores({ ...SCHEMA_V1, tags, questionTags })` : **aucune migration des données existantes** (deux tables vides ajoutées). `Etat` reçoit `tags` et `questionTags` ; `TABLES` et `Donnees` les incluent.
+
+Règles :
+- **Tag effectif** d'un lien = `resoudre(tagId)` : on suit `fusionneDans` (ensemble « déjà vu ») jusqu'à un tag sans `fusionneDans`. Cycle (A → B sur un appareil, B → A sur l'autre) : le tag du cycle au plus petit id est le représentant, considéré non fusionné (déterministe, même résultat partout). Tag effectif supprimé, ou question supprimée → le lien est ignoré à l'affichage (références orphelines tolérées, comme les soutiens).
+- **Tags d'une question** = tags effectifs distincts de ses liens actifs (deux liens A>q et B>q avec A fusionné dans B = un seul tag B).
+- **Ajouter** le tag T à q : si q a déjà un lien actif dont le tag effectif est T → rien ; sinon lien `T>q` (nouveau, ou **repris** s'il existe retiré : `evenementsApresReprise`, convention « Liens refaits »).
+- **Retirer** T de q : `supprimeLe` sur **chaque** lien actif de q dont le tag effectif est T (peut être `A>q` après une fusion).
+- **Renommer** : `nom`, `cle`, `modifieLe` (`modifieApres`) ; refus si `cle` = celle d'un autre tag effectif actif (→ proposer la fusion, CA-69). L'id ne change pas.
+- **Fusionner A dans B** : écrit seulement `A.fusionneDans = B`, `modifieLe`. B doit être un tag effectif actif, différent de A ; on écrit toujours vers `resoudre(B)`.
+- **Supprimer** : `supprimeLe` sur le tag seul (ses liens ne sont pas réécrits, ignorés à l'affichage ; les tags fusionnés dans lui deviennent eux aussi invisibles).
+- **Créer** : nom nettoyé par `nettoyerNomTag` (extrait de `lireDeclencheurs` : `#` initial, virgules, `;`, retours à la ligne et espaces superflus retirés ; 40 caractères max) ; si un tag effectif actif a la même `cle` → on l'utilise (jamais de doublon depuis l'interface) ; sinon id `tag:<cle>` s'il n'existe dans aucune fiche (même supprimée), sinon `nouvelId()`.
+- `cle` peut contenir `>` : la vérification d'id à l'import compare `id === \`${tagId}>${questionId}\`` (jamais de découpage sur `>`).
+
+#### 4.2 Domaine (pur, testé)
+- `domain/classement.ts` (ou `domain/etatQuestion.ts` si le fichier grossit) : `etatReponse(qId, etat): 'repondue' | 'jsnp' | 'pas_repondue'`, `questionsPasRepondues(etat)` (questions non supprimées, mises en cache par `Etat`).
+- `domain/filVert.ts` : `bilanFilVert` renvoie aussi `pasRepondues` (et `jsnp` ne compte plus que les `jsnp`) ; `questionsOuvertes` inchangé (les deux états).
+- `domain/tags.ts` (nouveau) : `normaliserTag`, `nettoyerNomTag`, `resoudre`, index en cache par `Etat` (`WeakMap`, comme `astuces.ts`) : `tagsDeLaQuestion(q)`, `questionsDuTag(t)` (questions actives), `compteurs`, `tagsActifs` (triés `localeCompare('fr')`), `doublonsDeNom` (tags actifs de même `cle` après fusion d'appareils), `suggestions(texte, qId, etat)` → `{ tags: Tag[], creer: string | null }` (ordre de CA-62 ; `creer` non nul seulement si aucune `cle` égale), `idPourNouveauTag(cle, etat)`.
+- `domain/actions.ts` : `ajouterTag(etat, qId, nom | tagId)` (crée le tag si besoin, dans les mêmes écritures), `retirerTag`, `renommerTag` (`ErreurNomTag` : vide, trop long, déjà pris avec l'id du tag existant), `fusionnerTags`, `supprimerTag`. Aucune ne touche au classement ni au fil vert → **écriture directe** par `ecrire()` (pas `useEcritureControlee`), comme Soutenir (à vérifier par un test).
+- `domain/recherche.ts` : extracteur `tag` (nom en `texte`, documents des tags effectifs actifs ; groupe « Tags » avant « Questions » : `ORDRE_GROUPES = ['astuce', 'tag', 'question', 'reponse', 'idee']`) ; l'extracteur `question` met les noms des tags de la question dans `motsCles` (poids du texte). L'index incrémental compare la signature : renommer un tag porté par 500 questions remplace 500 documents (quelques ms). Les sélecteurs (`ui/Selecteur.tsx`) filtrent par types : `tag` n'y apparaît pas (sauf le nouveau `SelecteurTag` de la fusion, qui filtre en mémoire).
+
+#### 4.3 Écrans et navigation
+- Routes : `#/tags` (écran Tags), `#/tags/:id` (vue Tag), `#/pas-repondues` (liste CA-59). Pile de l'onglet d'où l'on vient (Accueil, ou Chercher pour la vue Tag). Libellé du bouton retour : nom du tag / « Tags » / « Pas encore répondues ».
+- Accueil : sous les grandes questions, lignes « Pas encore répondues (N) » et « Tags (N) » (chacune absente à 0). Pas de nouvel onglet (4 onglets inchangés).
+- Écran Question : rangée d'étiquettes + « + Tag » sous le texte ; « + Tag » ouvre la **feuille « Tags de la question »** (grande feuille : champ de saisie avec focus, suggestions, « Créer « x » » en dernier, tags actuels avec « Retirer »).
+- Composant partagé `ui/EtatQuestion.tsx` (n°1 / « ? Je ne sais pas encore » / « Pas encore répondue ») utilisé par toutes les lignes qui résument une question (cartes de l'Accueil, sous-questions, Encore ouvertes, vue Tag, liste Pas répondues, résultats de Chercher s'ils affichent déjà la n°1).
+- `features/tags/` : `EcranTags.tsx`, `VueTag.tsx`, `FeuilleTagsQuestion.tsx`, `MenuTag.tsx` (Renommer / Fusionner / Supprimer), `textes.ts` ; `features/accueil/PasRepondues.tsx` (écran liste, petit).
+
+**Bundle (actuellement ≈ 183 Ko gzip pour 200 Ko de budget)** : estimation ≈ 2 Ko pour ce qui doit rester dans le bundle d'entrée (domaine `tags.ts`, `etatReponse`, extracteur, étiquettes de l'écran Question, `EtatQuestion`, lignes de l'Accueil) et ≈ 5-7 Ko pour les écrans. **Chunk paresseux nécessaire** : `features/tags/` (écran Tags, vue Tag, feuille des tags, menu) chargé par `lazy()` comme Approfondir — il est précaché par le service worker, donc disponible hors ligne et sans délai perceptible. Cible : bundle d'entrée ≤ 188 Ko gzip après la fonctionnalité ; chaque étape relève le chiffre dans le Journal.
+
+#### 4.4 Sauvegarde, export et fusion
+- Format **2** : `donnees` reçoit `tags` et `questionTags`. `SCHEMA_VERSION = 2` ; `MIGRATIONS[1]` ajoute deux tableaux vides (un export format 1 s'importe tel quel, CA-74). Schémas zod : `Tag` (nom 1-40, `cle` recalculée et comparée à `normaliserTag(nom)` à l'import → « abîmé » sinon ; `fusionneDans` facultatif) et `QuestionTag` (id déterministe vérifié, `evenements` facultatif).
+- **Pourquoi passer au format 2** plutôt que garder le format 1 avec deux tables en plus : l'ancienne appli **retirerait silencieusement** les tags d'un fichier format 1 « enrichi » (zod enlève ce qu'il ne connaît pas) ; avec le format 2 elle refuse proprement (CA-9). Conséquence pour B : **mettre à jour l'appli sur les deux appareils avant la prochaine synchro** (le bandeau « Mettre à jour » s'en charge).
+- Fusion (`ficheGagnante`) : `questionTags` ajoutée à `TABLES_LIENS` (union des `evenements`, comme les rangements). `tags` : la plus récente l'emporte, **sauf** `supprimeLe` et `fusionneDans`, qui sont **collants** : si la fiche perdante en a et pas la gagnante, ils sont recopiés dans la gagnante (s'ils diffèrent des deux côtés, la valeur de la gagnante reste). Commutatif et idempotent (aucune action ne retire jamais `supprimeLe` ni `fusionneDans` d'un tag). Tests : CA-72, CA-73 dans les deux sens, réimport sans effet, cycle de fusion, lien vers un tag pas encore reçu.
+- « Tout remplacer » et l'export couvrent les deux tables (construites depuis l'`Etat`, sans `await` avant `navigator.share`).
+
+### 5. Plan d'implémentation
+Chaque étape : tests unitaires + e2e (`iphone-webkit`, `android-chromium`), commit, essayable sur iPhone après push. **Le designer (phase 1) passe avant T1** pour : marque « Pas encore répondue », étiquettes de tag, feuille des tags, vue Tag, écran Tags, emplacement des deux lignes de l'Accueil.
+
+| # | Étape | Contenu | Essai sur iPhone | Fichiers principaux |
+|---|---|---|---|---|
+| T1 | **État « Pas encore répondue »** | `etatReponse` + tests (tous les cas de 1.), `ui/EtatQuestion.tsx` branché sur Accueil, sous-questions, Encore ouvertes, écran Question (CA-58) ; bilan à 3 compteurs (CA-60). Aucun changement de schéma. e2e existants adaptés (seed : « Pas encore répondue »). | Les 14 grandes questions vierges affichent « Pas encore répondue » ; écrire puis écarter une réponse → « ? Je ne sais pas encore ». | `domain/classement.ts`, `domain/filVert.ts`, `ui/EtatQuestion.tsx`, `features/accueil/`, `features/question/`, `features/filvert/` |
+| T2 | **Liste « Pas encore répondues (N) »** | `questionsPasRepondues` (cache), ligne sur l'Accueil, écran `#/pas-repondues` avec l'endroit de chaque question (CA-59). | Ouvrir la liste, répondre à une question : elle en sort. | `domain/classement.ts`, `features/accueil/PasRepondues.tsx`, `navigation.ts`, routes |
+| T3 | **Schéma v2 + domaine des tags (sans écran)** | Types, Dexie `version(2)`, `Etat`/`TABLES`, `domain/tags.ts` (normalisation, résolution, index, suggestions), actions, format d'export 2 + migration 1 → 2, zod, fusion (liens + champs collants). Tests unitaires exhaustifs (fusion des deux côtés, cycles, idempotence, CA-72/73/74). **e2e PWA** : mise à jour v1 → v2 sur un build avec des données réelles → données intactes, export format 2 réimportable, export format 1 importable. | Rien de visible : vérifier que l'appli se met à jour **sans perte** (exporter avant par prudence) et qu'un export s'importe. | `db/types.ts`, `db/schema.ts`, `domain/etat.ts`, `domain/tags.ts`, `domain/actions.ts`, `domain/sauvegarde.ts`, `tests/pwa/` |
+| T4 | **Ajouter / retirer un tag depuis l'écran Question** | Étiquettes + « + Tag », feuille « Tags de la question » (suggestions de CA-62, « Créer » en dernier, retrait), verrou double tap, **chunk paresseux `features/tags/`** créé ici. | Taguer 3 questions, taper « SANTE » : l'existant est proposé, pas de « Créer ». | `features/question/Question.tsx`, `features/tags/FeuilleTagsQuestion.tsx`, `App.tsx` |
+| T5 | **Vue Tag + écran Tags (lecture)** | `#/tags/:id` (n°1 / états, filtres, pagination 100), `#/tags` (liste + compteurs), ligne « Tags (N) » sur l'Accueil, étiquettes cliquables. | Toucher une étiquette → voir les questions du tag et lesquelles sont pas répondues. | `features/tags/VueTag.tsx`, `features/tags/EcranTags.tsx`, `features/accueil/` |
+| T6 | **Tags dans Chercher** | Extracteur `tag`, noms de tags dans `motsCles` des questions, groupe « Tags », étiquette surlignée, sélecteurs inchangés ; test de perf de l'index (renommage à 500 questions). | Chercher « santé » (et « sante », « snaté ») → le tag et ses questions. | `domain/recherche.ts`, `features/chercher/` |
+| T7 | **Gérer les tags : renommer, fusionner, supprimer** | Menu « ⋯ », `SelecteurTag`, confirmations (CA-69 à 71), signalement des doublons de nom après fusion d'appareils, e2e de fusion de deux appareils (CA-72/73), mesures CA-75 dans `perf.spec.ts`, relevé du bundle. | Fusionner « émotion » dans « émotions », renommer, supprimer ; exporter/importer entre téléphone et ordinateur. | `features/tags/MenuTag.tsx`, `ui/Selecteur.tsx`, `tests/e2e/perf.spec.ts` |
+
+T1 et T2 sont livrables seuls (aucun schéma) ; T3 est le seul changement de schéma ; T4 à T7 dépendent de T3.
+
+### 6. Risques & points d'attention
+- **Migration sur les vraies données (T3)** : premier changement de schéma depuis la mise en ligne. `version(2)` n'ajoute que deux tables (aucune transformation), mais l'e2e PWA « mise à jour avec données » est obligatoire avant le push, et B doit exporter avant de mettre à jour.
+- **Appareils à deux versions** : un export format 2 est refusé par l'appli non mise à jour (CA-9, sans perte). Le dire à B dans le bilan de T3.
+- **Prolifération de tags** (« santé », « Santé mentale », « corps ») : limitée par les suggestions (équivalents + approchants avant « Créer ») et corrigeable par la fusion. Pas de garde-fou plus fort (outil personnel).
+- **Id déterministe dérivé du nom** : deux tags actifs de même nom restent possibles après une fusion d'appareils (renommage croisé) → signalés sur l'écran Tags, fusionnables. Jamais de résurrection d'un tag supprimé.
+- **Fusion de tags concurrente** : règles collantes + résolution déterministe des cycles ; tout parcours de `fusionneDans` tient un ensemble « déjà vu ».
+- **Perf** : index des tags en cache par `Etat` ; rien de quadratique (suggestions en O(nombre de tags), vue Tag en O(liens du tag)) ; renommage = réindexation des seules questions du tag. Rappel : chaque écriture relit tout l'état (≈ 60 ms à 2 000 questions, CLAUDE.md « Perf mesurée ») ; deux tables de plus l'allongent un peu (6 000 liens, petits).
+- **Bundle** : chunk paresseux obligatoire pour `features/tags/` ; si le bundle d'entrée dépasse 190 Ko, rendre aussi paresseuse la liste « Pas encore répondues ».
+- **Sécurité** : noms de tags = texte brut (jamais d'`innerHTML`), bornés à 40 caractères, validés à l'import.
+- **Vocabulaire** : « Pas encore répondue » et « Je ne sais pas encore » se ressemblent ; le designer doit les rendre distincts sans couleur seule (texte et marque différents, libellé VoiceOver différent).
+
+### 7. Déploiement
+Aucun changement de cible ni de méthode (push `master` → CI → GitHub Pages, bandeau « Mettre à jour »). T3 change le schéma : e2e PWA de mise à jour avec données obligatoire, et consigne à B « exporter avant de mettre à jour ; mettre à jour les deux appareils avant de synchroniser ».
+
+### 8. Design (designer, 2026-12-21)
+Réutilise D3 (jetons), D4 (composants), D5 (états), D6 (couleurs), D8 (accessibilité). Aucun nouveau jeton de couleur. Libellés : exactement ceux entre « » ci-dessous (`typo()` à l'affichage, comme partout).
+
+**Impact sur le plan et les critères** (à trancher par l'architecte / B) :
+- I1 Accueil : les deux lignes vont **dans la carte « Idées à trier »**, juste sous la saisie (3 lignes empilées), et non « sous les grandes questions » (4.3) : avec 14+ grandes questions, des lignes en bas de liste ne se trouvent pas. → 4.3 et T2/T5.
+- I2 CA-63 (Entrée) : Entrée crée le tag **seulement s'il n'y a aucune suggestion** ; s'il y en a, Entrée ajoute l'équivalent exact s'il existe, sinon ne fait rien et le message dit « Choisis un tag proposé ou « Créer « x » ». » (sinon « emotion » + Entrée crée un doublon de « émotions » : exactement la prolifération qu'on veut éviter). → CA-63, T4.
+- I3 CA-55 : dans la liste « Pas encore répondues », la marque est montrée **une fois en tête** de l'écran, pas répétée sur chaque ligne (toutes sont dans cet état ; la 2e ligne sert à l'endroit). → CA-55.
+- I4 Ajouts mineurs : menu « ⋯ » aussi dans l'en-tête de la vue Tag (T7) ; champ « Filtrer les tags » sur l'écran Tags au-delà de 20 tags (T5) ; tags « Souvent utilisés » dans la feuille quand le champ est vide (T4) ; état d'erreur de chargement du chunk paresseux (T4).
+
+#### DT1. Marque des trois états (`ui/EtatQuestion.tsx`)
+| État | Glyphe (`aria-hidden`, 1,15 em) | Texte visible | Style du texte | Lu par VoiceOver |
+|---|---|---|---|---|
+| `repondue` | pastille verte si fil vert (D4), sinon rien | texte de la n°1 | `LigneN1` inchangé | « Fil vert : … » ou le texte |
+| `jsnp` | cercle **pointillé** `--doux` avec « ? » (`.pt-jsnp`, inchangé) | « Je ne sais pas encore » | `--doux`, *italique* | « Je ne sais pas encore » |
+| `pas_repondue` | cercle **vide, trait plein** 1,5 px `--doux` (`.pt-vide`, nouveau : même gabarit que `.pt-jsnp`, `border-style: solid`, sans contenu) | « Pas encore répondue » | `--doux`, **droit** (pas d'italique), 400 | « Pas encore répondue » |
+
+Distinction sans couleur : glyphe (vide plein / « ? » pointillé), texte, italique. Jamais de vert ni d'orange. Contraste : `--doux` ≥ 5,5:1 (texte), anneau ≥ 3:1 ; `forced-colors` : anneau en `CanvasText`. Accord : « Pas encore répondue » (la question) partout ; pluriel « pas encore répondues ».
+Partout où une question est résumée : cartes de l'Accueil, lignes de sous-questions, « Encore ouvertes (N) » du fil vert, vue Tag, résultats de Chercher qui montrent la n°1. **Pas** dans les sélecteurs (bruit).
+Bilan du fil vert (CA-60) : « 12 réponses · 3 « je ne sais pas » · 9 pas encore répondues » (termes à 0 omis sauf « N réponses » ; « 1 pas encore répondue »).
+
+#### DT2. Écran Question sans réponse (CA-58)
+Dans la section « Mes réponses », à la place de la liste numérotée : une carte (`<p>`, pas un `<li>` : rien n'est classable) avec la marque `pas_repondue` + dessous en `.petit` `--doux` « Écris ce que tu en penses, même provisoire. » ; puis le bouton plein existant « + Écrire ta première réponse ». « Réordonner » absent, sous-titre « de la plus à la moins convaincante » absent.
+
+#### DT3. Accueil (I1)
+```
+[bandeaux] [saisie express]
+┌────────────────────────────────────┐
+│ Idées à trier (3)               ›  │  inchangé
+│ « dernière idée… » · 21 déc.       │
+├────────────────────────────────────┤
+│ Pas encore répondues (14)       ›  │  absente si N = 0
+│ ○ Sans aucune réponse écrite       │
+├────────────────────────────────────┤
+│ Tags (5)                        ›  │  absente s'il n'y a aucun tag
+│ Santé · Travail · Couple           │
+└────────────────────────────────────┘
+MES GRANDES QUESTIONS …
+```
+- Même composant `.ligne-lien` (≥ 48 px), séparateurs `.liste`. Titre en `.lq` 600 ; 2e ligne `.petit doux`.
+- « Tags (N) » : 2e ligne = les 3 tags les plus utilisés, séparés par « · », coupée sur une ligne (ellipsis) ; le nom accessible du bouton reste « Tags (5) » + description (`aria-describedby`).
+- N = 0 partout → la carte ne contient que « Idées à trier ».
+
+#### DT4. Liste « Pas encore répondues » (`#/pas-repondues`, CA-59, I3)
+- En-tête : retour « ‹ Accueil », titre « Pas encore répondues ». Sous le `h1` : marque `pas_repondue` + « 14 questions sans aucune réponse » (`.petit doux`).
+- Sections `.section-titre` (absentes si vides), dans cet ordre : « GRANDES QUESTIONS (N) » (ordre de l'Accueil) · « SOUS-QUESTIONS (N) » (ordre du plus court chemin) · « SANS PLACE (N) ».
+- Ligne `.ligne-lien` : texte de la question (600) ; 2e ligne `.petit doux` (sous-questions seulement) : « Sous « texte de la réponse parente » » puis « dans : Question parente » si la place le permet (retour à la ligne, jamais coupé à 320 px). S'ouvre en `/q/:id/sous/:parent` (fil d'Ariane juste).
+- Au retour, la question répondue a disparu : focus sur le `h1` si la ligne qui avait le focus n'existe plus.
+- Vide (dernière question répondue, écran encore ouvert) : `.note` « Toutes tes questions ont au moins une réponse. »
+
+#### DT5. Écran Question : tags (CA-61)
+Emplacement : **juste sous le `h1`**, avant les notes (« sans place », « Hors de ton fil vert ») et « Aussi sous ».
+```
+Fil d'Ariane
+Qu'est-ce qui compte vraiment ?        ← h1
+(Santé) (Couple) (Sens de la vie) [+ Tag]
+```
+- `<ul class="puces-tags" aria-label="Tags de cette question">`, `flex-wrap`, écart 4 px vertical / 8 px horizontal.
+- **Puce** = `<button>` de 44 px de haut min. (zone de toucher) contenant une pastille visuelle : rayon 999 px, `padding: 4px 12px`, fond `--accent-fond`, texte `--accent` .875rem 600 (contraste ≥ 7,4:1 clair, ≥ 7,9:1 sombre), `overflow-wrap: anywhere` (40 caractères à 320 px : la puce passe sur 2 lignes). Nom accessible « Tag : Santé » (préfixe `.sr`… en `aria-label`, cf. convention « Noms accessibles »). Ouvre la vue Tag.
+- **« + Tag »** : même gabarit, fond `--surface`, bordure 1 px **pointillée** `--bord-champ`, texte `--accent` ; `aria-label="Ajouter ou retirer un tag"`, `aria-haspopup="dialog"`. Sans tag : seul « + Tag ». Au retour de la feuille, focus sur « + Tag ».
+- Pas d'étiquette dans les cartes de l'Accueil, les sous-questions ni le fil vert (bruit).
+
+#### DT6. Feuille « Tags de la question » (CA-62 à 65)
+Feuille `.grande`, **non bloquante** (chaque action écrit tout de suite). Hauteur = `visualViewport.height` quand le clavier est ouvert (D4).
+```
+┌ Tags                         [Terminé] ┐  en-tête (Terminé = principal, toujours visible)
+│ « Qu'est-ce qui compte vraiment ? »    │  .petit doux, 1 ligne (ellipsis)
+│ Ajouter un tag                         │  label visible
+│ [ sant|                              ] │  champ, focus à l'ouverture
+│ « Santé » ajouté.                      │  ligne d'état (role="status")
+│ ┌────────────────────────────────────┐ │  listbox
+│ │ Santé                 12 questions │ │
+│ │ Santé mentale          3 questions │ │
+│ │ + Créer « sant »                   │ │  toujours en dernier (absent ici : voir règles)
+│ └────────────────────────────────────┘ │
+│ SUR CETTE QUESTION (2)                 │
+│ Couple                     [Retirer]   │
+│ Sens de la vie             [Retirer]   │
+└────────────────────────────────────────┘
+```
+- **Ordre vertical fixe** : champ → ligne d'état → suggestions → « SUR CETTE QUESTION (N) ». Les suggestions sont donc toujours **juste au-dessus du clavier**. À 320×568 clavier ouvert (≈ 260 px utiles) : en-tête + champ ≈ 130 px → 2 à 3 options visibles, la liste défile dans la feuille.
+- **Champ** : `<input type="text">` `max(16px,1rem)`, `min-height: 44px`, `autocapitalize="none"`, `spellcheck="false"`, `enterkeyhint="done"`, `maxlength` absent (on affiche l'erreur au lieu de couper), placeholder « Ex. : santé, travail ».
+- **Suggestions** : au plus **5 tags** (ordre CA-62) puis « Créer » ; ligne d'option ≥ 48 px : nom (600, partie trouvée surlignée par `Surligne`) à gauche, « 12 questions » / « 1 question » / « aucune question » (`.petit doux`, `tabular-nums`) à droite. Mise à jour à chaque frappe (pas de délai).
+- **« Créer « x » »** : dernière option, séparée par un filet `--ligne`, icône « + », texte `--accent` 600, `x` = nom **déjà nettoyé** (ce qui sera vraiment créé). Absente s'il existe une clé égale. Si > 40 caractères : option désactivée + texte « 40 caractères maximum (45) » (`--danger`, `aria-describedby`).
+- **Équivalent déjà sur la question** : pas d'option ; ligne d'état « « Santé » est déjà sur cette question. »
+- **Champ vide** : pas de listbox ; à la place « SOUVENT UTILISÉS » : jusqu'à 6 puces (DT5) des tags les plus portés, hors ceux de la question ; un toucher ajoute. Aucun tag dans l'appli : `.note` « Un tag regroupe des questions de toutes les branches (ex. : santé, couple, travail). »
+- **Entrée** : voir I2.
+- **Après un ajout** (toucher, Entrée) : champ vidé, **focus gardé dans le champ** (enchaîner), ligne d'état « « Santé » ajouté. », le tag rejoint « SUR CETTE QUESTION ». Pas de toast (la feuille reste ouverte). Verrou double tap (CA-65) sur l'option jusqu'au rendu suivant.
+- **Retirer** : `.btn` secondaire « Retirer » 44×44 min., `aria-label="Retirer « Couple »"` ; ligne d'état « « Couple » retiré. » ; focus sur le « Retirer » suivant, sinon le précédent, sinon le champ. Pas de confirmation (rajouter le tag le reprend). Liste vide : « Aucun tag pour l'instant. »
+- **Erreur d'écriture** : ligne d'état en `role="alert"` `--danger` « Pas enregistré. Réessaie. », texte du champ conservé.
+
+#### DT7. Vue Tag (`#/tags/:id`, CA-67)
+- En-tête : retour (« ‹ Tags », « ‹ Question… », « ‹ Chercher »), action droite « ⋯ » (`aria-label="Actions pour le tag « Santé »"`, I4) → menu DT8.
+- `.etiquette` « TAG » au-dessus du `h1` (`.titre-page`, nom du tag) ; sous-titre `.petit doux` « 12 questions ».
+- **Filtres** : rangée `flex-wrap` de 3 boutons `.btn` (44 px) dans `<div role="group" aria-label="Filtrer">`, `aria-pressed` ; actif = fond `--accent`, texte `--sur-accent` (pas seulement la couleur : `aria-pressed` + graisse 700). Libellés : « Toutes (12) » · « Pas répondues (4) » · « Je ne sais pas (2) ». À 0 : `disabled` avec son nombre (« Je ne sais pas (0) »), pas d'explication supplémentaire (le 0 l'explique). Filtre actif qui tombe à 0 (après une réponse) → retour à « Toutes », annonce « Plus aucune question dans ce filtre. ». Filtre gardé en `sessionStorage` par tag.
+- **Liste** : `.carte.liste` de `.carte-q` (texte 600 + `EtatQuestion`), ordre alphabétique `localeCompare('fr')`. Au-delà de 100 : « Afficher plus (N restantes) » (focus sur la 1re nouvelle ligne).
+- Vide (tag à 0 question) : `.note` « Aucune question n'a ce tag. Ajoute-le depuis une question avec « + Tag ». »
+- Tag fusionné entre-temps : afficher la vue du tag effectif + `.note` « « A » a été fusionné dans « B ». » ; tag supprimé : « Ce tag n'existe plus. » + retour (comme D5).
+
+#### DT8. Écran Tags (`#/tags`, CA-68 à 71)
+- En-tête : retour « ‹ Accueil », titre « Tags ». Sous le `h1` : « 5 tags » (`.petit doux`).
+- Au-delà de 20 tags (I4) : `ChampRecherche` « Filtrer les tags » (filtre en mémoire, `normaliserTag`) ; sans résultat : « Aucun tag pour « … ». »
+- **Doublons de nom** (après fusion d'appareils) : en tête, `.note` à filet gauche 3 px `--accent` (pas d'orange : rien d'urgent) : « Deux tags s'appellent « Santé ». » + bouton « Les fusionner » → confirmation « Le tag « Santé » à 3 questions passera dans celui à 12 questions. Il n'en restera qu'un. » (Annuler / Fusionner). Dans la liste, ces lignes portent « (en double) » en `--doux`.
+- **Ligne** : `<li>` en 2 cibles : bouton principal (flex 1, ≥ 48 px) = nom (600) + compteur à droite (« 12 questions » / « 1 question » / « aucune question », `--doux`, `tabular-nums`) → vue Tag ; puis bouton « ⋯ » 44×44 `aria-label="Actions pour le tag « Santé »"`.
+- **Menu « ⋯ »** (petite feuille, titre « « Santé » ») : « Renommer » · « Fusionner avec… » · « Supprimer… » (texte `--danger`).
+- **Renommer** : feuille, champ « Nouveau nom » prérempli et sélectionné, bouton « Renommer ». Erreurs sous le champ (D4 Formulaire) : « À remplir. » · « 40 caractères maximum. » · « Un tag « Sport » existe déjà. » + bouton secondaire « Fusionner avec « Sport » » sous le message (→ confirmation de fusion directe). Même nom → ferme sans écrire. Changement de casse seule autorisé. Succès : toast « Renommé en « x » ».
+- **Fusionner avec…** : `SelecteurTag` (feuille grande, titre « Fusionner « A » dans… », aide `--doux` « « A » disparaîtra ; ses questions passeront dans le tag choisi. », champ « Chercher un tag », liste des autres tags avec compteurs, « Aucun tag trouvé. ») → **confirmation** (fenêtre centrée, focus sur « Annuler ») : titre « Fusionner « A » dans « B » ? », texte « Les 3 questions de « A » passeront dans « B ». « A » disparaîtra. » (+ « 1 question avait déjà les deux. » si besoin), boutons « Annuler » / « Fusionner » (principal `--accent`). Toast « « A » fusionné dans « B » ». Depuis la vue de A : on arrive sur la vue de B (remplace l'écran dans la pile).
+- **Supprimer…** : confirmation, titre « Supprimer le tag « x » ? », texte CA-71 « « x » sera retiré de 3 questions. Les questions ne sont pas supprimées. » (0 : « « x » n'est sur aucune question. »), boutons « Annuler » (focus) / « Supprimer » (`--danger`). Toast « Tag « x » supprimé ». Depuis la vue Tag : retour à l'écran précédent.
+- Vide (accès direct) : `.note` « Pas encore de tag. Ajoutes-en depuis une question avec « + Tag ». »
+
+#### DT9. Chercher (CA-66)
+Groupe « Tags (N) » entre Astuces et Questions : ligne = puce (DT5, nom surligné) + « 12 questions » ; ouvre la vue. Dans « Questions », le tag trouvé apparaît en `.tag` surligné sous le texte (comme les déclencheurs des astuces) avec le préfixe `.sr` « Tag : ».
+
+#### DT10. États communs et accessibilité
+- **Chargement** (chunk `features/tags/`) : rien pendant 300 ms puis « Chargement… » centré `--doux` (D5). **Erreur de chargement** (chunk absent après une mise à jour, hors ligne sans service worker) : « Impossible d'afficher cet écran. » + « Réessayer » ; dans la feuille, même message à la place du contenu. Jamais d'écran blanc.
+- **Combobox** : champ `role="combobox"` `aria-autocomplete="list"` `aria-expanded` (vrai si la listbox a des options) `aria-controls="suggestions-tags"` `aria-activedescendant` (clavier d'ordinateur : ↑/↓, Entrée = option active, Échap = vider puis fermer la feuille). Liste `<ul role="listbox" id="suggestions-tags" aria-label="Suggestions">`, options `<li role="option" aria-selected>` cliquables, « Créer » est une option (`aria-label="Créer le tag « x »"`). Tactile/VoiceOver iOS : options atteignables par balayage, double tap = ajout.
+- **Annonces** (`role="status"`, polite) : la ligne d'état de la feuille (ajouté / retiré / déjà présent) ; nombre de suggestions annoncé 500 ms après la dernière frappe : « 2 tags proposés » / « Aucun tag proche, tu peux créer « x » ». Filtres de la vue Tag : « 4 questions ».
+- **Cibles** ≥ 44×44 (puces, « + Tag », « Retirer », « ⋯ », filtres, options ≥ 48 px). Texte système agrandi : puces et filtres passent à la ligne, rien n'est coupé sauf la 2e ligne de « Tags (N) » et le rappel de la question dans la feuille (ellipsis, texte complet dans le nom accessible).
+- **Focus** : `h1` à chaque écran ; feuille → champ ; fermeture → « + Tag » ; après suppression/fusion d'un tag depuis l'écran Tags → ligne suivante (ou `h1`).
+- **Grand écran** (≥ 720 px) : rien de spécifique (colonne de 680 px, feuilles centrées 560 px, D10).
+
 ## Journal
 - 2026-12-15 [chef de projet] Verdict critique-idees : ⚠️ à retravailler. Risque de refaire Apple Notes ; la valeur est de retrouver au bon moment, faire remonter, et garder un historique daté des pensées ; risque de perte de données (stockage local PWA sur iOS) ; risque d'abandon.
 - 2026-12-15 [chef de projet] Décisions de B : pas de test préalable dans Apple Notes ; priorité aux Théories + fil vert + contradictions + arbre ; astuces liées aux théories ; solution gratuite et sans macOS ; IA acceptée (avec avertissement sur les données envoyées).
@@ -742,3 +1010,9 @@ Le CSS l. 13-245 (avec les corrections D6), les icônes l. 277-292 (+ nouvelles 
 - 2026-12-21 [testeur] Mode léger sur le lot de corrections : aucun bug. Lint/typecheck OK, Vitest 839/839, build OK, e2e 1474 passés / 0 échec / 16 ignorés, perf.spec OK (fil vert 69 ms, Chercher 43 ms (pire 84), « Passer » 236 ms), PWA 12/12. Pas relancé l'e2e sur CPU bridé. Commit `fix:` + push.
 - 2026-12-21 [critique-idees] Idée de B « tags » : ⚠️ à retravailler. « Pas encore répondue » = état calculé (0 réponse), pas un tag ; garder « Je ne sais pas encore » comme choix classé. Tags libres seulement sur les questions, autocomplétion obligatoire + écran renommer/fusionner, vue par tag + « Approfondir ce tag ». Génération auto des tags par copier-coller IA : à reporter. Questions posées à B (exemple de « vérification de théorie », lancer étape 1 seule ou 1+2).
 - 2026-12-21 [devops] Alertes Dependabot minimatch/glob (dev, via vite-plugin-pwa → workbox-build → glob@11) : override `glob ^15.0.9`, npm audit 4 → 0. Dependabot échouait (`security_update_not_possible`, conflit glob@11 → minimatch@10). [testeur] npm ci OK, precache identique (13 entrées), e2e PWA 12/12, Vitest 839/839. Commit `chore(deps)` + push.
+- 2026-12-21 [architecte] Fonctionnalité 3 « Tags et questions pas encore répondues » ajoutée à la SPEC : état calculé `etatReponse` (repondue / jsnp / pas_repondue, sans schéma ; réponses toutes écartées = jsnp), tables `Tag` (id `tag:<clé>` si libre, `fusionneDans`, suppression logique) et `QuestionTag` (id `tag>question`, lien refait avec `evenements`), schéma Dexie v2 et export format 2 (migration 1 → 2, champs `supprimeLe`/`fusionneDans` collants à la fusion), tags indexés dans Chercher, chunk paresseux `features/tags/`. CA-55 à CA-75 ; CA-14/15/17/32/35/51 et D5 précisés (2.2). Plan T1-T7 (T1-T2 sans schéma).
+- 2026-12-21 — Décisions de B sur la Fonctionnalité 3 : (1) OK pour « Pas encore répondue » sur les 14 grandes questions + bilan à 3 compteurs ; (2) accès par deux lignes sur l'Accueil (« Pas encore répondues (N) », « Tags (N) »), pas de 5e onglet ; (3) OK pour l'export de sauvegarde avant la mise à jour T3. Feu vert : designer phase 1 puis T1.
+- 2026-12-21 [designer] Fonctionnalité 3, phase 1 : section « 8. Design » (DT1-DT10) : marque « Pas encore répondue » (cercle vide à trait plein, texte droit `--doux`) distincte de « ? Je ne sais pas encore » (pointillé + « ? », italique) ; lignes « Pas encore répondues (N) » et « Tags (N) » dans la carte « Idées à trier » ; liste par sections ; puces de tags sous le titre de la question + « + Tag » ; feuille des tags (champ en haut, 5 suggestions puis « Créer » en dernier, ligne d'état, « Souvent utilisés », clavier iOS à 320 px) ; vue Tag (filtres `aria-pressed`) ; écran Tags (compteurs, menu ⋯, renommer/fusionner/supprimer confirmés, doublons signalés) ; états et accessibilité (combobox/listbox, annonces). Impacts signalés : I1 emplacement des lignes de l'Accueil (4.3), I2 Entrée ne crée que sans suggestion (CA-63), I3 marque non répétée dans la liste (CA-55), I4 ajouts mineurs (T4, T5, T7).
+- 2026-12-21 [developpeur] Fonctionnalité 3, étape T1 (« Pas encore répondue ») réalisée, non commitée. Domaine : `etatReponse` (`repondue` / `jsnp` / `pas_repondue`) dans `domain/classement.ts` (`sansReponse` sans tri, réponses supprimées ignorées ; réponses toutes écartées = `jsnp`) ; `bilanFilVert` renvoie `pasRepondues` et `jsnp` ne compte plus que les `jsnp`. Affichage : `ui/EtatQuestion.tsx` (`EtatQuestion`, `PasRepondue` : `.pt-vide` cercle plein vide + texte droit `--doux`, `forced-colors` en `CanvasText`) remplace `LigneN1` (supprimé ; `Pastille`/`Jsnp` restent dans `ui/LigneN1.tsx`) sur l'Accueil (grandes questions, sans place), les sous-questions, Chercher ; pas dans les sélecteurs (`CorpsQuestion selecteur`) ; « Encore ouvertes » : état sur chaque ligne, phrase d'intro changée en « Pas encore de réponse n°1 : à creuser quand tu voudras. » (non spécifiée par le design) ; tête de branche du fil vert sans réponse : « Pas encore répondue » (`.fv-r.fv-vide`) ; écran Question sans réponse : carte DT2 (CA-58) ; bilan à 3 termes (CA-60, `texteBilan`). SPEC : CA-14, CA-15, CA-17, CA-32, CA-35 et D5 (Accueil, Question) annotés ; CA-51 non touché (tags, T6). Résultats : lint 0, typecheck OK, Vitest 854/854 (+14 : `etatReponse`, bilan, `texteBilan`, `EtatQuestion.test.tsx`, CA-58 dans `Question.test.tsx`), build OK (index 183,1 Ko gzip, +0,2), e2e touchés (`questions`, `filvert`, `arbre`, `classement`, 2 profils) 450 passés / 4 ignorés / 0 échec après adaptation de 14 tests (libellés et bilan), `chercher.spec` (WebKit) 51/51. Suite e2e complète non relancée. Retouches demandées par le chef de projet : aide de la case n°1 sur une question sans réponse = « Ce sera ta réponse n°1. Décoche si elle ne te convainc pas encore. » (D7 annoté), CLAUDE.md mis à jour (`EtatQuestion`).
+- 2026-12-21 [testeur] Fonctionnalité 3, étape T1 : lint 0, typecheck OK, Vitest 854/854, build OK, e2e 1474 passés / 16 ignorés / 0 échoué (iphone-webkit + android-chromium), e2e PWA 12/12. Critères CA-55 à CA-60 couverts par les e2e du développeur ; ajout d'une assertion e2e sur la phrase d'intro « Encore ouvertes » (filvert.spec.ts). Aucun bug.
+- 2026-12-21 — Décisions de B : (I1) lignes « Pas encore répondues (N) » / « Tags (N) » dans la carte « Idées à trier » en haut de l'Accueil ; (I2) Entrée ne crée pas de tag s'il y a une suggestion ; phrase d'intro « Encore ouvertes » validée. T1 commité et poussé.

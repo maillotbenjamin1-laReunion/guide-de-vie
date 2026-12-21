@@ -74,7 +74,7 @@ export function FilVert() {
           {visibles > 0 && <ArbreFilVert noeuds={racines} niveau={1} libelle="Ton fil vert" />}
           <EncoreOuvertes ouvertes={ouvertes} />
           <p className="fv-bilan">
-            Au {aujourdhui} : {texteBilan(bilan.reponses, bilan.jsnp)}
+            Au {aujourdhui} : {texteBilan(bilan.reponses, bilan.jsnp, bilan.pasRepondues)}
           </p>
         </>
       )}

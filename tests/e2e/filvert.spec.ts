@@ -71,7 +71,7 @@ function fiches(d: Def): Fiches {
  * - conscience : « ? » en tête ; sa réponse « Rép Conscience » porte « Sous cachée »
  * - libre arbitre et univers rangent tous deux « Question pont » (développée sous libre arbitre, renvoi sous univers)
  * - vrai > « Boucle Y » > vrai (boucle) ; bonheur > bonheur (boucle sur soi)
- * Bilan : 21 questions dans le fil vert, 13 réponses, 8 « je ne sais pas ».
+ * Bilan : 21 questions dans le fil vert, 13 réponses, 1 « je ne sais pas » (conscience), 7 pas encore répondues.
  */
 const ARBRE: Def = {
   questions: {
@@ -149,7 +149,7 @@ const PLAN_ARBRE = [
   `1:↔ ${GQ.bonheur} [${RENVOI_RACINE}]`,
 ]
 
-/** « Encore ouvertes » de l'arbre de référence, dans l'ordre du parcours (8 = les 8 « je ne sais pas » du bilan). */
+/** « Encore ouvertes » de l'arbre de référence, dans l'ordre du parcours (8 = 1 « je ne sais pas » + 7 pas encore répondues). */
 const OUVERTES_ARBRE = ['Sous A2', GQ.conscience, GQ.bienVivre, GQ.autres, GQ.corps, GQ.societe, GQ.sens, GQ.mort]
 
 /* ------------------------------------------------------------------ outils */
@@ -388,6 +388,8 @@ test.describe('Le plan du fil vert (CA-31, CA-32)', () => {
     await expect(boutonOuvertes(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(boutonOuvertes(page)).toHaveText(/Encore ouvertes \(8\)/)
     expect(await ouvertes(page)).toContain(GQ.conscience)
+    // Phrase d'introduction validée par B (étape T1).
+    await expect(page.locator('.fv-ouvertes')).toContainText('Pas encore de réponse n°1 : à creuser quand tu voudras.')
     const ligne = page.locator('.fv-ouvertes li').filter({ hasText: GQ.conscience })
     await expect(ligne).toContainText('Grande question')
     await expect(page.locator('.fv-ouvertes li').filter({ hasText: 'Sous A2' })).toContainText(`Sous « ${GQ.vie} »`)
@@ -416,7 +418,7 @@ test.describe('Le plan du fil vert (CA-31, CA-32)', () => {
     expect(p).toContain(`0:${GQ.machine} => Rép Machine 2`)
     expect(p).toContain('1:Branche non retenue => Rép branche non retenue')
     expect(p).not.toContain(`0:${GQ.machine} => Rép Machine 1`)
-    await expect(bilanEl(page)).toContainText('14 réponses · 8 « je ne sais pas »')
+    await expect(bilanEl(page)).toContainText('14 réponses · 1 « je ne sais pas » · 7 pas encore répondues')
     // Et inversement : « Je ne sais pas encore » en tête retire la branche.
     // On ouvre la question par son URL.
     await page.goto('/#/q/seed-machine')
@@ -434,12 +436,12 @@ test.describe('Le plan du fil vert (CA-31, CA-32)', () => {
     expect(p2.some((l) => l.includes(GQ.machine))).toBe(false)
     expect(await ouvertes(page)).toContain(GQ.machine)
     expect(p2.some((l) => l.includes('Branche non retenue'))).toBe(false)
-    await expect(bilanEl(page)).toContainText('12 réponses · 9 « je ne sais pas »')
+    await expect(bilanEl(page)).toContainText('12 réponses · 2 « je ne sais pas » · 7 pas encore répondues')
   })
 
   test('une première réponse écrite en n°1 depuis le fil vert apparaît au retour ; le bilan suit', async ({ page }) => {
     await ouvrirFilVert(page)
-    await expect(bilanEl(page)).toContainText('0 réponse · 14 « je ne sais pas »')
+    await expect(bilanEl(page)).toContainText('0 réponse · 14 pas encore répondues')
     // Aucune réponse : tout est dans « Encore ouvertes », pas d'arbre.
     await expect(page.locator('ul.fv-arbre')).toHaveCount(0)
     await ouvrirOuverte(page, GQ.bienVivre)
@@ -453,7 +455,7 @@ test.describe('Le plan du fil vert (CA-31, CA-32)', () => {
     await expect(titre(page, 'Fil vert')).toBeVisible()
     expect(await plan(page)).toContain(`0:${GQ.bienVivre} => Avec calme`)
     expect(await ouvertes(page)).not.toContain(GQ.bienVivre)
-    await expect(bilanEl(page)).toContainText('1 réponse · 13 « je ne sais pas »')
+    await expect(bilanEl(page)).toContainText('1 réponse · 13 pas encore répondues')
     await expect(page.getByText('Ton fil vert se remplit quand tu mets une réponse en n°1.')).toHaveCount(0)
   })
 })
@@ -630,7 +632,7 @@ test.describe('Boucles issues d\'une fusion (CA-34)', () => {
     await injecter(page, fiches(def))
     expect(await plan(page)).toContain(`0:${GQ.vie} => Rép Vie`)
     await expect(page.getByText('Cycle M')).toHaveCount(0)
-    await expect(bilanEl(page)).toContainText('1 réponse · 13 « je ne sais pas »')
+    await expect(bilanEl(page)).toContainText('1 réponse · 13 pas encore répondues')
   })
 
   test('boucle entre deux grandes questions (chacune rangée sous la réponse de l\'autre)', async ({ page }) => {
@@ -796,20 +798,20 @@ test.describe('Ouvrir une fiche depuis le fil vert', () => {
 
 /* ------------------------------------------------------------------ bilan */
 
-test.describe('Bilan (CA-35)', () => {
-  test('le bilan compte réponses et « je ne sais pas » du fil vert seulement (13 / 8)', async ({ page }) => {
+test.describe('Bilan (CA-35, CA-60)', () => {
+  test('le bilan compte réponses, « je ne sais pas » et pas encore répondues du fil vert seulement (13 / 1 / 7)', async ({ page }) => {
     await injecter(page, fiches(ARBRE))
-    await expect(bilanEl(page)).toHaveText(/^Au .+ : 13 réponses · 8 « je ne sais pas »$/)
+    await expect(bilanEl(page)).toHaveText(/^Au .+ : 13 réponses · 1 « je ne sais pas » · 7 pas encore répondues$/)
     // Il ne dépend pas de ce qui est replié.
     await page.getByRole('button', { name: 'Tout replier' }).click()
-    await expect(bilanEl(page)).toHaveText(/13 réponses · 8 « je ne sais pas »$/)
+    await expect(bilanEl(page)).toHaveText(/13 réponses · 1 « je ne sais pas » · 7 pas encore répondues$/)
   })
 
-  test('le singulier : « 1 réponse » ; zéro : « 0 réponse »', async ({ page }) => {
+  test('le singulier : « 1 réponse » ; zéro : « 0 réponse » ; « je ne sais pas » omis à 0', async ({ page }) => {
     await ouvrirFilVert(page)
-    await expect(bilanEl(page)).toHaveText(/^Au .+ : 0 réponse · 14 « je ne sais pas »$/)
+    await expect(bilanEl(page)).toHaveText(/^Au .+ : 0 réponse · 14 pas encore répondues$/)
     await injecter(page, fiches({ reponses: { rv: ['seed-vie', 'Rép Vie'] } }))
-    await expect(bilanEl(page)).toHaveText(/^Au .+ : 1 réponse · 13 « je ne sais pas »$/)
+    await expect(bilanEl(page)).toHaveText(/^Au .+ : 1 réponse · 13 pas encore répondues$/)
   })
 
   test('le bilan porte la date du jour', async ({ page }) => {
@@ -824,7 +826,8 @@ test.describe('Bilan (CA-35)', () => {
     f.classementVersions.find((c) => c.questionId === 'seed-machine')!.ordre = ['?']
     f.classementVersions.find((c) => c.questionId === 'seed-machine')!.ecartees = ['rx']
     await injecter(page, f)
-    await expect(bilanEl(page)).toContainText('1 réponse · 13 « je ne sais pas »')
+    // Machine n'a qu'une réponse écartée : « je ne sais pas » (pas « pas encore répondue », CA-56).
+    await expect(bilanEl(page)).toContainText('1 réponse · 1 « je ne sais pas » · 12 pas encore répondues')
     await expect(page.getByText('Rép supprimée')).toHaveCount(0)
     await expect(page.getByText('Rép écartée')).toHaveCount(0)
   })
@@ -1004,11 +1007,16 @@ test.describe('Accessibilité et mobile (CA-54)', () => {
 
   test('les réponses du fil vert sont vertes (réservé au fil vert) et les « ? » sont neutres', async ({ page }) => {
     await injecter(page, fiches(ARBRE))
-    const r = await page.locator('button.fv-r:not(.jsnp)').first().evaluate((el) => getComputedStyle(el).color)
+    const r = await page.locator('button.fv-r:not(.jsnp):not(.fv-vide)').first().evaluate((el) => getComputedStyle(el).color)
     // Un « ? » ne s'affiche plus que pour la question d'entrée d'une branche encore ouverte.
-    await page.goto('/#/filvert/qa2')
+    await page.goto('/#/filvert/seed-conscience')
     const j = await page.locator('button.fv-r.jsnp').evaluate((el) => getComputedStyle(el).color)
     expect(r).not.toBe(j)
+    // Branche d'une question sans réponse : « Pas encore répondue », neutre aussi (CA-55).
+    await page.goto('/#/filvert/qa2')
+    const v = page.locator('button.fv-r.fv-vide')
+    await expect(v).toHaveText('Pas encore répondue')
+    expect(await v.evaluate((el) => getComputedStyle(el).color)).toBe(j)
   })
 
   test('la navigation au clavier : les lignes sont atteintes dans l\'ordre de lecture (Tab) et Entrée sur le chevron replie', async ({ page, browserName }) => {

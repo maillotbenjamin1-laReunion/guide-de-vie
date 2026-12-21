@@ -38,6 +38,7 @@ import { RangerAussiSous, RetirerDIci, SupprimerQuestion } from './Rangements'
 import { useRetirerAilleurs } from './useRangements'
 import { LignesSousQuestions } from './SousQuestions'
 import { useVerrou } from '../../ui/verrou'
+import { PasRepondue } from '../../ui/EtatQuestion'
 
 type Feuilles =
   | { type: 'menu' }
@@ -89,7 +90,7 @@ function AussiSous({ id, ici }: { id: string; ici: string | null }) {
  * Vue d'une question (CA-17, CA-18) : fil d'Ariane du chemin d'arrivée (ou le plus court chemin), texte,
  * « ↔ Aussi sous », « Mes réponses » dans l'ordre effectif, numérotées, « Je ne sais pas encore » à sa place,
  * sous-questions dépliables (celles de la n°1 dépliées), « Réordonner », « + Ajouter une réponse »,
- * « Écartées (N) » repliée avec « Rétablir », « Historique ». Menu « ⋯ » : renommer, ranger aussi sous…,
+ * « Écartées (N) » repliée avec « Rétablir », « Historique ». Sans aucune réponse : « Pas encore répondue » (CA-58). Menu « ⋯ » : renommer, ranger aussi sous…,
  * retirer d'ici, supprimer (CA-26 à CA-29).
  * `parent` : l'endroit par lequel on est arrivé (route `/q/:id/sous/:parent`).
  */
@@ -251,7 +252,7 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
             <h2 id="t-rep" className="section-titre">
               Mes réponses
             </h2>
-            <p className="petit doux">de la plus à la moins convaincante</p>
+            {!aucune && <p className="petit doux">de la plus à la moins convaincante</p>}
           </div>
           {classees.length > 0 && (
             <button type="button" className="btn" onClick={() => setReordonner(true)}>
@@ -259,6 +260,13 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
             </button>
           )}
         </div>
+        {aucune ? (
+          // CA-58, DT2 : pas de ligne « ? Je ne sais pas encore » (rien à classer sans réponse), l'état à la place.
+          <p className="carte rep-vide">
+            <PasRepondue />
+            <span className="petit doux">Écris ce que tu en penses, même provisoire.</span>
+          </p>
+        ) : (
         <ol className="carte liste liste-rep">
           {ordre.map((x, i) => {
             const tete = i === 0
@@ -271,7 +279,7 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
                     </span>
                     <div className="rep-corps">
                       <p className="rep-texte jsnp">Je ne sais pas encore</p>
-                      {tete && !aucune && filVert && (
+                      {tete && filVert && (
                         <p className="petit doux">Aucune réponse ne te convainc encore : ton fil vert affiche « ? » ici.</p>
                       )}
                     </div>
@@ -366,6 +374,7 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
             )
           })}
         </ol>
+        )}
         {aucune ? (
           <button type="button" className="btn btn-principal btn-plein btn-premiere" onClick={() => setAjout(true)}>
             <Icone nom="plus" petite /> Écrire ta première réponse

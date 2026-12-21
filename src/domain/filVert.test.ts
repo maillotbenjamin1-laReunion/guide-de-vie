@@ -185,7 +185,7 @@ describe('arbreFilVert (arbre affiché, SPEC §4 étape 3)', () => {
   it('aucune grande question : arbre vide, bilan à zéro', () => {
     const etat = graphe({ racines: [], reponses: {}, sous: {} })
     expect(arbreFilVert(etat).racines).toEqual([])
-    expect(bilanFilVert(etat)).toEqual({ reponses: 0, jsnp: 0 })
+    expect(bilanFilVert(etat)).toEqual({ reponses: 0, jsnp: 0, pasRepondues: 0 })
   })
 
   it('calculé une fois par état', () => {
@@ -226,7 +226,8 @@ describe('questions encore ouvertes (décision de B, CA-32)', () => {
   it('listées une fois, dans l’ordre de l’arbre ; leur nombre est celui du bilan', () => {
     const e = etat()
     expect(questionsOuvertes(e).map((n) => n.questionId)).toEqual(['B', 'D', 'E'])
-    expect(questionsOuvertes(e)).toHaveLength(bilanFilVert(e).jsnp)
+    const b = bilanFilVert(e)
+    expect(questionsOuvertes(e)).toHaveLength(b.jsnp + b.pasRepondues)
   })
 
   it('masquées dans l’arbre, renvois vers elles compris ; « plus loin » ne les compte pas', () => {
@@ -270,8 +271,8 @@ describe('cheminFilVert (fil d’Ariane d’une branche)', () => {
   })
 })
 
-describe('bilanFilVert (CA-35)', () => {
-  it('compte les réponses n°1 et les « je ne sais pas » du fil vert, une fois chacune', () => {
+describe('bilanFilVert (CA-35, CA-60)', () => {
+  it('compte les réponses n°1, les « je ne sais pas » et les pas encore répondues du fil vert, une fois chacune', () => {
     const etat = graphe({
       racines: ['A', 'E', 'G'],
       reponses: { A: ['a1', 'a2'], B: ['b1'], C: [], D: ['d1'], E: ['e1'], G: ['g1'] },
@@ -279,7 +280,25 @@ describe('bilanFilVert (CA-35)', () => {
       sous: { a1: ['B', 'C'], e1: ['C'], a2: ['D'] },
       classements: { G: { ordre: [JSNP, 'g1'] } },
     })
-    expect(bilanFilVert(etat)).toEqual({ reponses: 3, jsnp: 2 }) // a1, b1, e1 ; C et G
+    // a1, b1, e1 ; G en « ? » avec une réponse ; C sans aucune réponse.
+    expect(bilanFilVert(etat)).toEqual({ reponses: 3, jsnp: 1, pasRepondues: 1 })
+  })
+
+  it('réponses toutes écartées : « je ne sais pas » ; réponses toutes supprimées : pas encore répondue', () => {
+    const base = graphe({
+      racines: ['A', 'B'],
+      reponses: { A: ['a1'], B: ['b1'] },
+      sous: {},
+      classements: { A: { ordre: [JSNP], ecartees: ['a1'] } },
+    })
+    const etat = construireEtat({
+      questions: [...base.questions.values()],
+      reponses: [...base.reponses.values()].map((r) => (r.id === 'b1' ? { ...r, supprimeLe: '2026-12-03T00:00:00.000Z' } : r)),
+      reponseVersions: [...base.reponseVersions.values()],
+      classementVersions: [...base.classementVersions.values()],
+      rattachements: [...base.rattachements.values()],
+    })
+    expect(bilanFilVert(etat)).toEqual({ reponses: 0, jsnp: 1, pasRepondues: 1 })
   })
 })
 

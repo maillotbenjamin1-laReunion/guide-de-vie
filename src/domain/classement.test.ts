@@ -4,6 +4,7 @@ import {
   classementEffectif,
   dernierClassement,
   estEcartee,
+  etatReponse,
   n1,
   nombreClassees,
   rang,
@@ -88,5 +89,47 @@ describe('classementEffectif', () => {
   it('n’emprunte pas les réponses d’une autre question', () => {
     const etat = construireEtat({ reponses: [rep('a', 1), rep('x', 1, { questionId: 'autre' })] })
     expect(classementEffectif(etat, 'q').ordre).toEqual([JSNP, 'a'])
+  })
+})
+
+describe('etatReponse (Fonctionnalité 3, CA-55/56)', () => {
+  it('0 réponse, sans classement : pas encore répondue', () => {
+    expect(etatReponse(construireEtat(), 'q')).toBe('pas_repondue')
+  })
+
+  it('0 réponse avec un classement « ? » seul enregistré : pas encore répondue', () => {
+    expect(etatReponse(construireEtat({ classementVersions: [cl('c1', 2, [JSNP])] }), 'q')).toBe('pas_repondue')
+  })
+
+  it('réponses toutes supprimées : pas encore répondue (même si l’une était n°1)', () => {
+    const etat = construireEtat({
+      reponses: [rep('a', 1, { supprimeLe: J(3) }), rep('b', 2, { supprimeLe: J(3) })],
+      classementVersions: [cl('c1', 2, ['a', JSNP, 'b'])],
+    })
+    expect(etatReponse(etat, 'q')).toBe('pas_repondue')
+  })
+
+  it('réponses toutes écartées : « Je ne sais pas encore » (pas « Pas encore répondue »)', () => {
+    const etat = construireEtat({ reponses: [rep('a', 1), rep('b', 2)], classementVersions: [cl('c1', 3, [JSNP], ['a', 'b'])] })
+    expect(etatReponse(etat, 'q')).toBe('jsnp')
+  })
+
+  it('« ? » classé devant des réponses : « Je ne sais pas encore »', () => {
+    expect(etatReponse(construireEtat({ reponses: [rep('a', 1)] }), 'q')).toBe('jsnp') // sans classement : « ? » en tête
+    const etat = construireEtat({ reponses: [rep('a', 1), rep('b', 2)], classementVersions: [cl('c1', 3, [JSNP, 'b', 'a'])] })
+    expect(etatReponse(etat, 'q')).toBe('jsnp')
+  })
+
+  it('une réponse en n°1 : répondue', () => {
+    const etat = construireEtat({ reponses: [rep('a', 1), rep('b', 2)], classementVersions: [cl('c1', 3, ['b', JSNP, 'a'])] })
+    expect(etatReponse(etat, 'q')).toBe('repondue')
+  })
+
+  it('n°1 supprimée, une autre réponse reste derrière « ? » : « Je ne sais pas encore »', () => {
+    const etat = construireEtat({
+      reponses: [rep('a', 1, { supprimeLe: J(4) }), rep('b', 2)],
+      classementVersions: [cl('c1', 3, ['a', JSNP, 'b'])],
+    })
+    expect(etatReponse(etat, 'q')).toBe('jsnp')
   })
 })

@@ -2,11 +2,13 @@
  * Contenu d'une ligne de résultat de recherche (onglet Chercher et sélecteurs) : même présentation partout
  * (maquette `resultatsRecherche` / `listeChoix`). Textes sur une ligne, mots trouvés surlignés.
  */
+import { etatReponse } from '../domain/classement'
 import type { Etat } from '../domain/etat'
 import { reponsesFilVert } from '../domain/filVert'
 import { contientTerme, extrait, rangsDe } from '../domain/recherche'
 import { versionCourante } from '../domain/reponses'
-import { LigneN1, Pastille } from './LigneN1'
+import { EtatQuestion } from './EtatQuestion'
+import { Pastille } from './LigneN1'
 import { Surligne } from './Surligne'
 import { couper, INSECABLE, surUneLigne } from './texte'
 
@@ -48,18 +50,34 @@ export function CorpsAstuce({ etat, id, termes }: { etat: Etat; id: string; term
   )
 }
 
-/** Question : texte (600), puis sa n°1 ou « ? Je ne sais pas encore ». */
-export function CorpsQuestion({ etat, id, termes }: { etat: Etat; id: string; termes: readonly string[] }) {
+/**
+ * Question : texte (600), puis sa n°1, « ? Je ne sais pas encore » ou « Pas encore répondue » (CA-55).
+ * `selecteur` : pas de marque « Pas encore répondue » (DT1 : bruit dans les sélecteurs).
+ */
+export function CorpsQuestion({
+  etat,
+  id,
+  termes,
+  selecteur = false,
+}: {
+  etat: Etat
+  id: string
+  termes: readonly string[]
+  selecteur?: boolean
+}) {
   const q = etat.questions.get(id)
   if (!q) return null
+  const vide = selecteur && etatReponse(etat, id) === 'pas_repondue'
   return (
     <span className="corps">
       <span className="lq texte-libre">
         <Surligne texte={surUneLigne(q.texte)} termes={termes} />
       </span>
-      <span className="petit">
-        <LigneN1 etat={etat} questionId={id} />
-      </span>
+      {!vide && (
+        <span className="petit">
+          <EtatQuestion etat={etat} questionId={id} />
+        </span>
+      )}
     </span>
   )
 }

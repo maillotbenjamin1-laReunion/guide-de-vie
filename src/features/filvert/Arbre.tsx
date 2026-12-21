@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { RACINE } from '../../db/types'
 import { parents } from '../../domain/arbre'
+import { sansReponse } from '../../domain/classement'
 import { enContradiction } from '../../domain/contradictions'
 import type { Etat } from '../../domain/etat'
 import {
@@ -17,7 +18,8 @@ import { useDonnees } from '../../ui/Donnees'
 import { Icone } from '../../ui/Icone'
 import { IndicateurScience } from '../../ui/IndicateurScience'
 import { cheminBrancheFilVert, cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
-import { Pastille } from '../../ui/LigneN1'
+import { PasRepondue } from '../../ui/EtatQuestion'
+import { Jsnp, Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { MarqueAlerte } from '../contradictions/Marques'
@@ -154,13 +156,10 @@ function Developpee({ n, niveau, c }: { n: NoeudDeveloppe; niveau: number; c: Co
           {enContradiction(c.etat, n.reponseId) && <MarqueAlerte />}
         </button>
       ) : (
-        <button type="button" className="fv-r jsnp" onClick={ouvrirQuestion}>
-          <span>
-            <span className="pt-jsnp" aria-hidden="true">
-              ?
-            </span>
-            Je ne sais pas encore
-          </span>
+        // Pas de n°1 : « ? Je ne sais pas encore » ou « Pas encore répondue » (CA-55/56) ; visible seulement en tête
+        // d'une branche (ailleurs, la question est dans « Encore ouvertes »).
+        <button type="button" className={sansReponse(c.etat, q) ? 'fv-r fv-vide' : 'fv-r jsnp'} onClick={ouvrirQuestion}>
+          <span>{sansReponse(c.etat, q) ? <PasRepondue /> : <Jsnp />}</span>
         </button>
       )}
       {enfants}

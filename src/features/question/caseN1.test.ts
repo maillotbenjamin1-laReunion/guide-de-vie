@@ -24,9 +24,8 @@ describe('case « C’est ma réponse n°1 » (CA-19, D7)', () => {
 
   it('aides selon l’état', () => {
     const vide = construireEtat(fichesSeed())
-    expect(aideCaseN1(vide, 'seed-vie', true)).toBe(
-      'Ta première réponse passe devant « Je ne sais pas encore ». Décoche si elle ne te convainc pas encore.',
-    )
+    // Question « Pas encore répondue » : pas de mention de « Je ne sais pas encore » quand la case est cochée.
+    expect(aideCaseN1(vide, 'seed-vie', true)).toBe('Ce sera ta réponse n°1. Décoche si elle ne te convainc pas encore.')
     expect(aideCaseN1(vide, 'seed-vie', false)).toMatch(/après « Je ne sais pas encore »/)
     expect(aideCaseN1(avec(), 'seed-vie', false)).toBe('Elle arrivera en dernier (n°3). Tu pourras la classer avec Réordonner.')
     expect(aideCaseN1(avec(['a', 'b', JSNP]), 'seed-vie', true)).toBe('Elle passera devant « Un processus chimique » (ta n°1 actuelle).')

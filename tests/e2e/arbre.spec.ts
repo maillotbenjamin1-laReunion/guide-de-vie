@@ -301,7 +301,7 @@ test.describe('Sous-questions sous une réponse (CA-25, CA-18)', () => {
     expect(await textesGQ(page)).toHaveLength(NB_SEED)
   })
 
-  test('chaque sous-question affiche sa propre n°1 ; sans réponse : « Je ne sais pas encore »', async ({ page }) => {
+  test('chaque sous-question affiche sa propre n°1 ; sans réponse : « Pas encore répondue » (CA-55)', async ({ page }) => {
     await branche(page)
     await retour(page)
     await retour(page)
@@ -309,9 +309,10 @@ test.describe('Sous-questions sous une réponse (CA-25, CA-18)', () => {
     const b = page.locator('.sousq .ligne-lien', { hasText: 'Question B' })
     await expect(b.locator('.n1')).toContainText('Rép B1')
     await expect(b.locator('.n1 .sr')).toHaveText(/Fil vert/)
-    // Une sous-question neuve : « ? ».
+    // Une sous-question neuve : « Pas encore répondue » (pas « ? Je ne sais pas encore »).
     await ajouterSousQuestion(page, 1, 'Question vide')
-    await expect(page.locator('.sousq .ligne-lien', { hasText: 'Question vide' }).getByText(JSNP)).toBeVisible()
+    await expect(page.locator('.sousq .ligne-lien', { hasText: 'Question vide' }).getByText('Pas encore répondue')).toBeVisible()
+    await expect(page.locator('.sousq .ligne-lien', { hasText: 'Question vide' }).getByText(JSNP)).toHaveCount(0)
     await expect(page.locator('.sousq .ligne-lien', { hasText: 'Question vide' }).locator('.n1')).toHaveCount(0)
   })
 
@@ -770,9 +771,10 @@ test.describe('Suppression et placement des orphelines (CA-29)', () => {
     expect(boutons.indexOf('Écarter plutôt')).toBeLessThan(boutons.indexOf('Supprimer'))
     await c.getByRole('button', { name: 'Supprimer', exact: true }).click()
     await expect(toast(page, 'Réponse supprimée. « Orpheline » n\'avait plus de place : elle est dans tes grandes questions.')).toBeVisible()
-    // On revient à la question G, qui n'a plus de réponse.
+    // On revient à la question G, qui n'a plus de réponse : « Pas encore répondue » (CA-57, CA-58).
     await expect(titre(page, G)).toBeVisible()
-    await expect(page.locator('ol.liste-rep')).not.toContainText('Rép G1')
+    await expect(page.locator('.rep-vide')).toContainText('Pas encore répondue')
+    await expect(page.locator('ol.liste-rep')).toHaveCount(0)
     await versAccueil(page)
     const t = await textesGQ(page)
     expect(t).toHaveLength(NB_SEED + 1)

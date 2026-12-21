@@ -110,7 +110,7 @@ export function SelecteurQuestion(props: PropsSelecteur) {
       type="question"
       libelleChamp="Chercher une question"
       aucun="Aucune question trouvée."
-      corps={(etat, c) => <CorpsQuestion etat={etat} id={c.id} termes={c.termes} />}
+      corps={(etat, c) => <CorpsQuestion etat={etat} id={c.id} termes={c.termes} selecteur />}
     />
   )
 }

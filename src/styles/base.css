@@ -58,6 +58,9 @@ mark { background: var(--accent-fond); color: inherit; border-radius: 3px; paddi
 /* Pastilles */
 .point { display: inline-block; width: .62em; height: .62em; border-radius: 50%; background: var(--vert); margin-right: .35em; vertical-align: .08em; flex: none; }
 .pt-jsnp { display: inline-flex; align-items: center; justify-content: center; width: 1.15em; height: 1.15em; border: 1.5px dashed var(--doux); border-radius: 50%; font-size: .75em; font-style: normal; font-weight: 700; margin-right: .35em; color: var(--doux); vertical-align: .05em; }
+/* « Pas encore répondue » (F3, DT1) : même gabarit que .pt-jsnp, trait plein, vide ; texte droit (pas d'italique). */
+.pt-vide { display: inline-block; flex: none; width: 1.15em; height: 1.15em; border: 1.5px solid var(--doux); border-radius: 50%; font-size: .75em; margin-right: .35em; vertical-align: -.12em; }
+.pas-rep { color: var(--doux); font-style: normal; font-weight: 400; }
 .rang { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--ligne); font-weight: 700; font-size: .9rem; color: var(--doux); font-variant-numeric: tabular-nums; }
 .rang-n1 { background: var(--vert); border-color: var(--vert); color: var(--surface); }
 .rang-jsnp { border-style: dashed; border-color: var(--doux); }
@@ -140,6 +143,8 @@ section > .note { margin-top: 8px; }
 .liste-rep { margin-top: 10px; }
 .liste-rep + .btn-texte { margin-top: 4px; }
 .btn-premiere { margin-top: 12px; }
+/* CA-58, DT2 : question sans réponse */
+.rep-vide { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; }
 .rep-meta { font-size: .875rem; color: var(--doux); }
 .btn-deplier { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--accent); font-weight: 600; font-size: .9375rem; }
 .sousq { margin: 2px 0 4px; border-left: 2px solid var(--ligne); }
@@ -189,7 +194,7 @@ details summary { min-height: 44px; display: flex; align-items: center; color: v
 .fv-espace { flex: none; width: 32px; }
 .fv-q { flex: 1; display: flex; align-items: flex-start; min-width: 0; min-height: 44px; padding: 10px 4px 4px 0; background: none; border: 0; text-align: left; font-weight: 600; color: var(--texte); }
 .fv-r { display: flex; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: 4px 4px 8px 32px; background: none; border: 0; text-align: left; color: var(--vert); font-weight: 600; }
-.fv-r.jsnp { color: var(--doux); font-weight: 400; }
+.fv-r.jsnp, .fv-r.fv-vide { color: var(--doux); font-weight: 400; }
 .fv-r .attention { flex: none; margin-left: auto; padding-left: 8px; }
 .fv-enfants { margin-left: 9px; padding-left: 8px; border-left: 2px solid var(--vert-fil); }
 .fv-loin { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 4px 4px 4px 32px; background: none; border: 0; color: var(--accent); font-weight: 600; text-align: left; }
@@ -403,6 +408,7 @@ input.champ { min-height: 48px; }
   .sc-barre-pleine { fill: CanvasText; }
   .sc-barre-vide { fill: none; stroke: CanvasText; stroke-width: 1; }
   .sc-barre-pointille, .sc-bulle, .sc-croix { stroke: CanvasText; }
+  .pt-vide, .pt-jsnp { border-color: CanvasText; }
 }
 
 

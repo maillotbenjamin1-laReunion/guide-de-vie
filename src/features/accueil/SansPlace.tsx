@@ -2,7 +2,7 @@ import { sansPlace } from '../../domain/arbre'
 import { useDonnees } from '../../ui/Donnees'
 import { Icone } from '../../ui/Icone'
 import { cheminQuestion } from '../../ui/libelleEcran'
-import { LigneN1 } from '../../ui/LigneN1'
+import { EtatQuestion } from '../../ui/EtatQuestion'
 import { useNavigation } from '../../ui/Navigation'
 import { typo } from '../../ui/texte'
 
@@ -29,7 +29,7 @@ export function SansPlace() {
               <span className="corps">
                 <span className="lq texte-libre">{typo(q.texte)}</span>
                 <span className="petit">
-                  <LigneN1 etat={etat} questionId={q.id} />
+                  <EtatQuestion etat={etat} questionId={q.id} />
                 </span>
               </span>
               <Icone nom="droite" />
