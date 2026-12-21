@@ -19,6 +19,7 @@ describe('navInitiale', () => {
     expect(ongletParDefaut('/filvert/q1')).toBe('filvert')
     expect(ongletParDefaut('/a/x')).toBe('astuces')
     expect(ongletParDefaut('/chercher')).toBe('chercher')
+    expect(ongletParDefaut('/pas-repondues')).toBe('accueil')
     expect(ongletParDefaut('/q/1')).toBe('accueil')
   })
 })
@@ -72,6 +73,7 @@ describe('nomEcran', () => {
   it('donne le libellé du bouton retour', () => {
     expect(nomEcran('/')).toBe('Accueil')
     expect(nomEcran('/idees')).toBe('Idées à trier')
+    expect(nomEcran('/pas-repondues')).toBe('Pas encore répondues')
     expect(nomEcran('/inconnu')).toBe('Retour')
   })
 })

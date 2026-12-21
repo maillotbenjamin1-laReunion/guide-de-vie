@@ -8,6 +8,7 @@ import {
   orphelinsAPlacer,
   ordreSuivant,
   parents,
+  pasReponduesParEndroit,
   questionsEnfants,
   sansPlace,
   sousQuestions,
@@ -178,5 +179,75 @@ describe('performance', () => {
     expect(sansPlace(etat)).toEqual([])
     expect(creeraitUneBoucle(etat, 'Q0', 'r1999')).toBe(true)
     expect(performance.now() - t).toBeLessThan(1000)
+  })
+})
+
+describe('pasReponduesParEndroit (CA-59, DT4)', () => {
+  const ids = (l: { id: string }[]) => l.map((x) => x.id)
+
+  it('grandes (ordre de l’Accueil), sous-questions (ordre du plus court chemin, avec son parent), sans place', () => {
+    // A (grande, répondue) → a1 → B (vierge), C (vierge) ; a2 → D (répondue) → d1 → F (vierge) ; G (grande vierge) ;
+    // E (grande vierge) aussi rangée sous a1 : comptée une fois, en grande question.
+    let etat = graphe({
+      racines: ['A', 'G', 'E'],
+      reponses: { A: ['a1', 'a2'], D: ['d1'] },
+      sous: { a1: ['B', 'C', 'E'], a2: ['D'], d1: ['F'] },
+    })
+    // H : sans place (rangement retiré, comme après une fusion), vierge.
+    etat = appliquer(
+      [
+        { table: 'questions', fiche: { id: 'H', texte: 'Question H ?', creeLe: J(1), modifieLe: J(1) } },
+        { table: 'questions', fiche: { id: 'X', texte: 'X ?', creeLe: J(1), modifieLe: J(1), supprimeLe: J(2) } },
+      ],
+      etat,
+    )
+    const p = pasReponduesParEndroit(etat)
+    expect(ids(p.grandes)).toEqual(['G', 'E'])
+    expect(p.sous.map((s) => [s.question.id, s.parent])).toEqual([
+      ['B', 'a1'],
+      ['C', 'a1'],
+      ['F', 'd1'],
+    ])
+    expect(ids(p.sansPlace)).toEqual(['H'])
+    expect(pasReponduesParEndroit(etat)).toBe(p) // en cache
+  })
+
+  it('aucune question vierge : tout est vide', () => {
+    const p = pasReponduesParEndroit(graphe({ racines: ['A'], reponses: { A: ['a1'] }, sous: {} }))
+    expect(p).toEqual({ grandes: [], sous: [], sansPlace: [] })
+  })
+
+  it('une réponse ajoutée (même écartée) fait sortir la question', () => {
+    let etat = graphe({ racines: ['A'], reponses: { A: ['a1'] }, sous: { a1: ['B'] } })
+    expect(pasReponduesParEndroit(etat).sous).toHaveLength(1)
+    etat = appliquer(
+      [
+        { table: 'reponses', fiche: { id: 'b1', questionId: 'B', creeLe: J(3), modifieLe: J(3) } },
+        { table: 'classementVersions', fiche: { id: 'cB', questionId: 'B', ordre: [JSNP], ecartees: ['b1'], creeLe: J(3) } },
+      ],
+      etat,
+    )
+    expect(pasReponduesParEndroit(etat).sous).toEqual([])
+  })
+
+  it('2 000 questions dont 495 vierges : rapide', () => {
+    // 20 grandes questions, chacune avec 1 réponse et 99 sous-questions ; vierges sous les 5 premières seulement.
+    const racines = Array.from({ length: 20 }, (_, g) => `G${g}`)
+    const reponses: Record<string, string[]> = {}
+    const sous: Record<string, string[]> = {}
+    for (const g of racines.slice(0, 5)) {
+      reponses[g] = [`${g}r`]
+      sous[`${g}r`] = Array.from({ length: 99 }, (_, i) => `${g}-${i}`)
+    }
+    for (const g of racines.slice(5)) {
+      reponses[g] = [`${g}r`]
+      sous[`${g}r`] = Array.from({ length: 99 }, (_, i) => `${g}-${i}`)
+      for (const s of sous[`${g}r`]) reponses[s] = [`${s}r`]
+    }
+    const etat = graphe({ racines, reponses, sous })
+    const t = performance.now()
+    const p = pasReponduesParEndroit(etat)
+    expect(p.grandes.length + p.sous.length + p.sansPlace.length).toBe(495)
+    expect(performance.now() - t).toBeLessThan(500)
   })
 })

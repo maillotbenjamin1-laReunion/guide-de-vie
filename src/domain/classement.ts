@@ -3,7 +3,7 @@
  * Le classement stocké (`ClassementVersion`, ajout seul) est normalisé : réponses supprimées retirées,
  * réponses ajoutées depuis (ou venues d'un autre appareil) ajoutées à la fin, `'?'` toujours présent.
  */
-import { JSNP, type ClassementVersion, type Reponse } from '../db/types'
+import { JSNP, type ClassementVersion, type Question, type Reponse } from '../db/types'
 import type { Etat } from './etat'
 import { indexDe } from './index'
 
@@ -103,6 +103,24 @@ export type EtatReponse = 'repondue' | 'jsnp' | 'pas_repondue'
 export function etatReponse(etat: Etat, questionId: string): EtatReponse {
   if (sansReponse(etat, questionId)) return 'pas_repondue'
   return n1(etat, questionId) === null ? 'jsnp' : 'repondue'
+}
+
+const cachePasRepondues = new WeakMap<Etat, readonly Question[]>()
+
+/**
+ * Questions non supprimées à l'état `pas_repondue` (CA-59), par date de création puis id. Mises en cache par `Etat`
+ * (un `Etat` n'est jamais modifié) : la ligne « Pas encore répondues (N) » de l'Accueil ne recalcule rien d'un rendu
+ * à l'autre. Linéaire (questions + réponses), sans calculer de classement.
+ */
+export function questionsPasRepondues(etat: Etat): readonly Question[] {
+  let l = cachePasRepondues.get(etat)
+  if (!l) {
+    l = [...etat.questions.values()]
+      .filter((q) => !q.supprimeLe && sansReponse(etat, q.id))
+      .sort((a, b) => Date.parse(a.creeLe) - Date.parse(b.creeLe) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    cachePasRepondues.set(etat, l)
+  }
+  return l
 }
 
 /** Nombre de réponses classées (hors « Je ne sais pas encore » et hors écartées). */

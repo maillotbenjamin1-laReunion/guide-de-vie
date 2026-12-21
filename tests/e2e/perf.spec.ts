@@ -61,7 +61,25 @@ function donnees() {
   return { questions, rattachements, reponses, reponseVersions, classementVersions }
 }
 
-async function injecter(page: Page) {
+/**
+ * Variante « Pas encore répondues » (Fonctionnalité 3, T2) : les questions qui n'ont pas de sous-question perdent leurs
+ * réponses (≈ 1 300 questions vierges sur 2 000, réparties en grandes questions et sous-questions).
+ */
+function donneesVierges() {
+  const d = donnees() as Record<string, Array<Record<string, unknown>>>
+  const parents = new Set(d.rattachements.map((r) => r.parentId))
+  const garder = new Set(d.questions.map((q) => q.id as string).filter((id) => [0, 1, 2].some((j) => parents.has(`${id}r${j}`))))
+  const reponses = d.reponses.filter((r) => garder.has(r.questionId as string))
+  const ids = new Set(reponses.map((r) => r.id))
+  return {
+    ...d,
+    reponses,
+    reponseVersions: d.reponseVersions.filter((v) => ids.has(v.reponseId)),
+    classementVersions: d.classementVersions.filter((c) => garder.has(c.questionId as string)),
+  }
+}
+
+async function injecter(page: Page, f: object = donnees()) {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Mes grandes questions' })).toBeVisible()
   await page.evaluate(
@@ -80,7 +98,7 @@ async function injecter(page: Page) {
           t.onerror = () => rejeter(t.error)
         }
       }),
-    donnees(),
+    f,
   )
   await page.reload()
   await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible()
@@ -241,5 +259,34 @@ test.describe('Performance à 2 000 questions / 6 000 réponses (WebKit)', () =>
 
     console.log('[perf] ' + JSON.stringify(resultats))
     for (const [nom, ms] of Object.entries(resultats)) expect(ms, nom).toBeLessThan(SEUIL_MS)
+  })
+
+  test('Pas encore répondues : Accueil → liste affichée (≈ 1 300 questions vierges)', async ({ page }) => {
+    test.setTimeout(120_000)
+    await injecter(page, donneesVierges())
+    await expect(page.getByRole('button', { name: /^Pas encore répondues \(\d+\)/ })).toBeVisible()
+    console.log('[perf] ' + (await page.getByRole('button', { name: /^Pas encore répondues/ }).innerText()))
+    noter(
+      'Idées à trier (écran presque vide, pour comparer) : ouverture',
+      await mesurer(
+        page,
+        `[...document.querySelectorAll('main button')].find((b) => b.textContent.startsWith('Idées à trier (')).click()`,
+        `() => document.querySelector('h1')?.textContent.startsWith('Idées à trier')`,
+      ),
+    )
+    await page.getByRole('button', { name: 'Retour : Accueil' }).click()
+    const mesures: Record<string, number> = {}
+    for (const n of [1, 2]) {
+      const ms = await mesurer(
+        page,
+        `[...document.querySelectorAll('main button')].find((b) => b.textContent.startsWith('Pas encore répondues (')).click()`,
+        `() => document.querySelector('h1')?.textContent === 'Pas encore répondues' && document.querySelectorAll('main section li').length > 1000`,
+      )
+      mesures[n] = ms
+      noter(`Pas encore répondues : ouverture n°${n}`, ms)
+      await page.getByRole('button', { name: 'Retour : Accueil' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Guide de vie' })).toBeVisible()
+    }
+    for (const [n, ms] of Object.entries(mesures)) expect(ms, `ouverture n°${n}`).toBeLessThan(SEUIL_MS)
   })
 })

@@ -7,7 +7,7 @@
  * Arêtes suivies : question → ses réponses actives (classées puis écartées) → leurs sous-questions actives.
  */
 import { JSNP, RACINE, type Question, type Rattachement } from '../db/types'
-import { classementEffectif } from './classement'
+import { classementEffectif, questionsPasRepondues } from './classement'
 import type { Etat } from './etat'
 import { indexDe } from './index'
 import { grandesQuestions, parOrdre, questionActive } from './questions'
@@ -200,4 +200,37 @@ export function orphelinsAPlacer(avant: Etat, apres: Etat): string[] {
     for (const d of descendants(apres, q)) couverts.add(d)
   }
   return sortie
+}
+
+export interface PasReponduesParEndroit {
+  /** Grandes questions pas encore répondues, dans l'ordre de l'Accueil. */
+  grandes: Question[]
+  /** Sous-questions (hors grandes questions), dans l'ordre du plus court chemin, avec la réponse par laquelle il arrive. */
+  sous: { question: Question; parent: string }[]
+  /** Questions sans place (après une fusion), par date de création. */
+  sansPlace: Question[]
+}
+
+const cachePasRepondues = new WeakMap<Etat, PasReponduesParEndroit>()
+
+/**
+ * Questions « Pas encore répondues » rangées par endroit (CA-59, DT4). Chaque question n'apparaît qu'une fois :
+ * grande question si elle l'est (même rangée aussi ailleurs), sinon sous-question (parent du plus court chemin),
+ * sinon sans place. Mis en cache par `Etat` ; linéaire (le parcours en largeur est lui-même en cache).
+ */
+export function pasReponduesParEndroit(etat: Etat): PasReponduesParEndroit {
+  let p = cachePasRepondues.get(etat)
+  if (p) return p
+  const vierges = new Set(questionsPasRepondues(etat).map((q) => q.id))
+  const grandes = vierges.size ? grandesQuestions(etat).map((g) => g.question).filter((q) => vierges.has(q.id)) : []
+  const sous: { question: Question; parent: string }[] = []
+  if (vierges.size)
+    for (const n of largeur(etat).values()) {
+      if (n.parent === RACINE || !vierges.has(n.q)) continue
+      const q = questionActive(etat, n.q)
+      if (q) sous.push({ question: q, parent: n.parent })
+    }
+  p = { grandes, sous, sansPlace: vierges.size ? sansPlace(etat).filter((q) => vierges.has(q.id)) : [] }
+  cachePasRepondues.set(etat, p)
+  return p
 }

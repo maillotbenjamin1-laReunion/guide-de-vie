@@ -106,7 +106,8 @@ mark { background: var(--accent-fond); color: inherit; border-radius: 3px; paddi
 .idees-apercu { font-style: italic; overflow-wrap: anywhere; }
 
 /* Grandes questions (Accueil) : la ligne ouvre la question, « ⋯ » ouvre son menu */
-.liste-gq { margin-top: 8px; }
+.liste-gq, .liste-pr { margin-top: 8px; }
+.liste-pr > li { content-visibility: auto; contain-intrinsic-size: auto 48px; }
 .ligne-gq { display: flex; align-items: center; }
 .ligne-gq .carte-q { flex: 1; min-width: 0; padding-right: 4px; }
 .btn-menu-gq { flex: none; margin-right: 4px; font-size: 1.25rem; font-weight: 700; }

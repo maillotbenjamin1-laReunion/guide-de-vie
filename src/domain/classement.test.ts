@@ -7,6 +7,7 @@ import {
   etatReponse,
   n1,
   nombreClassees,
+  questionsPasRepondues,
   rang,
   reponsesActives,
   sansReponse,
@@ -131,5 +132,35 @@ describe('etatReponse (Fonctionnalité 3, CA-55/56)', () => {
       classementVersions: [cl('c1', 3, ['a', JSNP, 'b'])],
     })
     expect(etatReponse(etat, 'q')).toBe('jsnp')
+  })
+})
+
+describe('questionsPasRepondues (CA-59)', () => {
+  const q = (id: string, jour: number, extra = {}) => ({ id, texte: `Question ${id} ?`, creeLe: J(jour), modifieLe: J(jour), ...extra })
+  const r = (id: string, questionId: string, extra: Partial<Reponse> = {}): Reponse => ({ ...rep(id, 1, extra), questionId })
+
+  it('seulement les questions sans réponse active, non supprimées, par date de création puis id', () => {
+    const etat = construireEtat({
+      questions: [q('d', 3), q('b', 1), q('a', 1), q('repondue', 1), q('ecartee', 1), q('supprimee', 1, { supprimeLe: J(4) }), q('videe', 2)],
+      reponses: [r('r1', 'repondue'), r('r2', 'ecartee'), r('r3', 'videe', { supprimeLe: J(3) })],
+      classementVersions: [{ ...cl('c2', 2, [JSNP], ['r2']), questionId: 'ecartee' }],
+    })
+    expect(questionsPasRepondues(etat).map((x) => x.id)).toEqual(['a', 'b', 'videe', 'd'])
+  })
+
+  it('mise en cache par état ; un nouvel état est recalculé (première réponse → la question sort)', () => {
+    const etat = construireEtat({ questions: [q('a', 1), q('b', 1)] })
+    const l = questionsPasRepondues(etat)
+    expect(questionsPasRepondues(etat)).toBe(l)
+    const apres = construireEtat({ questions: [q('a', 1), q('b', 1)], reponses: [r('r1', 'a')] })
+    expect(questionsPasRepondues(apres).map((x) => x.id)).toEqual(['b'])
+  })
+
+  it('2 000 questions : rapide', () => {
+    const questions = Array.from({ length: 2000 }, (_, i) => q(`q${i}`, 1 + (i % 20)))
+    const reponses = Array.from({ length: 3000 }, (_, i) => r(`r${i}`, `q${i % 1000}`))
+    const t = performance.now()
+    expect(questionsPasRepondues(construireEtat({ questions, reponses }))).toHaveLength(1000)
+    expect(performance.now() - t).toBeLessThan(200)
   })
 })

@@ -87,6 +87,7 @@ export function nomEcran(chemin: string): string {
   const noms: Record<string, string> = {
     '/': 'Accueil',
     '/idees': 'Idées à trier',
+    '/pas-repondues': 'Pas encore répondues',
     '/filvert': 'Fil vert',
     '/astuces': 'Astuces',
     '/chercher': 'Chercher',

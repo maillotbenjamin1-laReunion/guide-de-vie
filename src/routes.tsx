@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Route, Switch } from 'wouter'
 import { Accueil } from './features/accueil/Accueil'
+import { PasRepondues } from './features/accueil/PasRepondues'
 import { Astuce } from './features/astuces/Astuce'
 import { Astuces } from './features/astuces/Astuces'
 import { Introuvable } from './features/bientot/Bientot'
@@ -24,6 +25,7 @@ export function Routes() {
     <Switch>
       <Route path="/" component={Accueil} />
       <Route path="/idees" component={Idees} />
+      <Route path="/pas-repondues" component={PasRepondues} />
       <Route path="/q/:id/historique">{(p) => <Historique key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/q/:id/sous/:parent">
         {(p) => <Question key={`${p.id}/${p.parent}`} id={decoderId(p.id)} parent={decoderId(p.parent)} />}
