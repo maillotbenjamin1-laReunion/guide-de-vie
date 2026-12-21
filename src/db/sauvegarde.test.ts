@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { construireExport, lireFichier, lireSuivi, type FichierExport } from '../domain/sauvegarde'
 import type { Donnees } from '../domain/etat'
+import { compteurs, questionsDuTag, souventUtilises, tagsDeLaQuestion } from '../domain/tags'
 import { ecrire, importerEnFusion, marquerSauvegarde, remplacerTout } from './ecrire'
 import { chargerDonnees, chargerInstantane } from './etat'
 import { BaseGuide } from './schema'
@@ -189,6 +190,25 @@ describe('fichiers format 1 dans l’appli v2 (CA-74)', () => {
     expect(d.idees.map((i) => i.id)).toEqual(['d1'])
     expect(d.tags).toEqual([tag])
     expect(d.questionTags).toEqual([lien])
+  })
+
+  it('Tout remplacer (format 1) : les liens locaux vers des questions disparues ne s’affichent nulle part et ne comptent pas', async () => {
+    const q1 = { id: 'q1', texte: 'Locale', creeLe: J(1), modifieLe: J(1) }
+    const q2 = { id: 'q2', texte: 'Distante', creeLe: J(1), modifieLe: J(1) }
+    const lien2: QuestionTag = { ...lien, id: 'tag:sante>q2', questionId: 'q2' }
+    await ecrire([{ table: 'questions', fiche: q1 }, { table: 'tags', fiche: tag }, { table: 'questionTags', fiche: lien }, { table: 'questionTags', fiche: lien2 }], base)
+    const { tags: _t, questionTags: _q, ...dix } = { ...vide(), questions: [q2] }
+    const l = lireFichier(JSON.stringify({ app: 'guide-de-vie', schemaVersion: 1, exporteLe: J(10), donnees: dix }), new Date(J(11)))
+    if (!l.ok) throw new Error(l.message)
+    await remplacerTout(l.fichier, base)
+    const { etat } = await chargerInstantane(base)
+    expect(etat.questions.has('q1')).toBe(false)
+    expect(etat.questionTags.size).toBe(2) // conservés tels quels (CA-74)…
+    expect(tagsDeLaQuestion(etat, 'q1')).toEqual([]) // … mais ignorés
+    expect(questionsDuTag(etat, 'tag:sante').map((q) => q.id)).toEqual(['q2'])
+    expect(compteurs(etat).get('tag:sante')).toBe(1)
+    expect(souventUtilises(etat, 'q2')).toEqual([])
+    expect(souventUtilises(etat, 'autre').map((t) => [t.id, compteurs(etat).get(t.id)])).toEqual([['tag:sante', 1]])
   })
 
   it('Tout remplacer avec un fichier format 2 remplace aussi les tags (y compris par rien)', async () => {

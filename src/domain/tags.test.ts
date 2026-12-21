@@ -14,6 +14,7 @@ import {
   normaliserTag,
   questionsDuTag,
   resoudre,
+  souventUtilises,
   suggestions,
   tagActif,
   tagsActifs,
@@ -164,6 +165,28 @@ describe('index : tags d’une question, questions d’un tag, compteurs', () =>
     const d = etatAvec([tag('tag:sante', 'Santé'), tag('u1', 'santé'), tag('C', 'corps'), tag('u2', 'SANTE', { supprimeLe: J(3) })])
     expect(doublonsDeNom(d).map(ids)).toEqual([['tag:sante', 'u1']])
     expect(doublonsDeNom(e)).toEqual([])
+  })
+})
+
+describe('souventUtilises (DT6, champ vide)', () => {
+  it('du plus porté au moins porté puis par nom, hors tags de la question, au plus `max`, zéros compris', () => {
+    const e = etatAvec(
+      [tag('A', 'Amour'), tag('B', 'Bien-être'), tag('C', 'Corps'), tag('D', 'Dieu'), tag('S', 'Sommeil', { supprimeLe: J(3) })],
+      [lien('C', 'Q1'), lien('C', 'Q2'), lien('B', 'Q2'), lien('D', 'Q3'), lien('S', 'Q1')],
+    )
+    expect(ids(souventUtilises(e, 'Q4'))).toEqual(['C', 'B', 'D', 'A'])
+    expect(ids(souventUtilises(e, 'Q2'))).toEqual(['D', 'A'])
+    expect(ids(souventUtilises(e, 'Q4', 2))).toEqual(['C', 'B'])
+  })
+
+  it('liens vers des questions supprimées ou absentes (ex. après « Tout remplacer » format 1) : ne comptent pas', () => {
+    const e = etatAvec(
+      [tag('A', 'Amour'), tag('B', 'Bien-être')],
+      [lien('B', 'Q1'), lien('A', 'Qabsente1'), lien('A', 'Qabsente2'), lien('A', 'Q4')],
+    )
+    expect(Object.fromEntries(compteurs(e))).toEqual({ A: 0, B: 1 })
+    expect(ids(souventUtilises(e, 'Q2'))).toEqual(['B', 'A'])
+    expect(tagsDeLaQuestion(e, 'Qabsente1')).toEqual([])
   })
 })
 

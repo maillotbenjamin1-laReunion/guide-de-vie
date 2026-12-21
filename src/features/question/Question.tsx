@@ -39,6 +39,7 @@ import { useRetirerAilleurs } from './useRangements'
 import { LignesSousQuestions } from './SousQuestions'
 import { useVerrou } from '../../ui/verrou'
 import { PasRepondue } from '../../ui/EtatQuestion'
+import { TagsQuestion } from './TagsQuestion'
 
 type Feuilles =
   | { type: 'menu' }
@@ -231,6 +232,7 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
       <h1 className="titre-page texte-libre" id="titre-ecran" tabIndex={-1}>
         {typo(q.texte)}
       </h1>
+      <TagsQuestion questionId={id} />
       {ici === null && (
         <div className="note">
           <p>Cette question n'est rangée nulle part (cela peut arriver après une fusion de deux appareils).</p>

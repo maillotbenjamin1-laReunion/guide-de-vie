@@ -434,3 +434,31 @@ input.champ { min-height: 48px; }
 .note-ia .ico { vertical-align: -.2em; color: var(--accent); }
 .prop .btn:disabled, .btn-texte:disabled { opacity: .35; cursor: default; }
 .interrupteur-fil { margin: 6px 0 10px; }
+
+/* Tags (F3, T4 : DT5 puces sous le titre, DT6 feuille « Tags de la question ») */
+.puces-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.titre-page + .puces-tags { margin-top: 4px; }
+.puces-tags > li { display: flex; align-items: center; min-height: 44px; max-width: 100%; }
+.puce-tag { display: inline-block; max-width: 100%; padding: 4px 12px; border-radius: 999px; background: var(--accent-fond); color: var(--accent); font-size: .875rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; hyphens: manual; }
+.btn-puce { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; max-width: 100%; padding: 0; background: none; border: 0; text-align: left; }
+.puce-ajout { background: var(--surface); border: 1px dashed var(--bord-champ); }
+.ft-question { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feuille > .ft-question { margin-top: 4px; }
+.ft-saisie > * + * { margin-top: 6px; }
+.ft-label { display: block; font-weight: 600; }
+.ft-saisie .champ { min-height: 44px; }
+.ft-etat { min-height: 1.3em; font-size: .875rem; color: var(--doux); }
+.ft-etat:empty { min-height: 0; }
+.ft-options { max-height: none; }
+.ft-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px 12px; cursor: pointer; }
+.ft-option[aria-selected="true"] { background: var(--accent-fond); outline: 2px solid var(--accent); outline-offset: -2px; }
+.ft-option + .ft-option { border-top: 1px solid var(--ligne); }
+.ft-nom { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ft-nb { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ft-creer { color: var(--accent); }
+.ft-creer[aria-disabled="true"] { color: var(--doux); cursor: default; }
+.ft-trop-long { display: block; color: var(--danger); font-size: .875rem; font-weight: 400; }
+.ft-sur > li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 4px 0; }
+.ft-sur > li + li { border-top: 1px solid var(--ligne); }
+section > .section-titre + .puces-tags, section > .section-titre + .ft-sur, section > .section-titre + p { margin-top: 6px; }
+.erreur-chargement { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }

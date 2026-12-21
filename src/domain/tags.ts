@@ -226,3 +226,19 @@ export function suggestions(texte: string, questionId: string, etat: Etat): Sugg
   const creer = verifierNomTag(nom) === null && tagsDeCle(etat, cle).length === 0 ? nom : null
   return { tags: groupes.flat(), creer }
 }
+
+/**
+ * « Souvent utilisés » (DT6, champ vide) : jusqu'à `max` tags actifs, hors ceux de la question, du plus porté au
+ * moins porté (questions actives seulement : un lien vers une question supprimée ou disparue ne compte pas), puis
+ * par nom.
+ */
+export function souventUtilises(etat: Etat, questionId: string, max = 6): Tag[] {
+  const n = compteurs(etat)
+  const deja = new Set(tagsDeLaQuestion(etat, questionId).map((t) => t.id))
+  return tagsActifs(etat)
+    .filter((t) => !deja.has(t.id))
+    .map((t, rang) => ({ t, rang, n: n.get(t.id) ?? 0 }))
+    .sort((a, b) => b.n - a.n || a.rang - b.rang)
+    .slice(0, max)
+    .map((x) => x.t)
+}
