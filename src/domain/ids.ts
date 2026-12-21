@@ -53,3 +53,7 @@ export const idContradiction = (a: string, b: string): string =>
 /** Soutien d'une réponse par une astuce. */
 export const idSoutien = (astuceId: string, reponseId: string): string =>
   `${astuceId}>${reponseId}`
+
+/** Tag posé sur une question (fonctionnalité 3). Le tag peut contenir `>` : ne jamais redécouper cet id. */
+export const idQuestionTag = (tagId: string, questionId: string): string =>
+  `${tagId}>${questionId}`

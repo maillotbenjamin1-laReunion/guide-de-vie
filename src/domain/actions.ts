@@ -13,7 +13,9 @@ import {
   type Question,
   type Rattachement,
   type Reponse,
+  type QuestionTag,
   type Source,
+  type Tag,
   type TypeRangement,
   type Via,
 } from '../db/types'
@@ -21,12 +23,22 @@ import { creeraitUneBoucle, ordreSuivant, orphelinsAPlacer, parents } from './ar
 import { classementEffectif, dernierClassement, reponsesActives, type Classement } from './classement'
 import { astuceActive, lireDeclencheurs } from './astuces'
 import { appliquer, type Ecriture, type Ecritures, type Etat } from './etat'
-import { idContradiction, idRattachement, idSoutien, nouvelId } from './ids'
+import { idContradiction, idQuestionTag, idRattachement, idSoutien, nouvelId } from './ids'
 import { grandesQuestions } from './questions'
 import { versionCourante } from './reponses'
 import { evaluationCourante, NIVEAUX } from './science'
 import { estUrlWeb } from './sauvegarde'
 import { evenementsApresReprise } from './liens'
+import {
+  idPourNouveauTag,
+  liensDuTagSurLaQuestion,
+  nettoyerNomTag,
+  normaliserTag,
+  NOM_TAG_MAX,
+  tagActif,
+  tagsDeCle,
+  verifierNomTag,
+} from './tags'
 
 /** Horloge et générateur d'ids injectables (tests). */
 export interface Contexte {
@@ -753,4 +765,124 @@ export function rangerIdeeEnAstuce(etat: Etat, ideeId: string, s: SaisieAstuce, 
   const i = ideeARanger(etat, ideeId)
   const fiche = ficheAstuce(s, ctx)
   return [{ table: 'astuces', fiche }, ...marquerRangee(i, 'astuce', fiche.id, fiche.creeLe)]
+}
+
+/* ---------- Tags (fonctionnalité 3) ----------
+ * Aucune de ces actions ne touche au classement ni au fil vert : écriture directe par `ecrire()`, sans contrôle des
+ * contradictions (comme Soutenir). Règles : SPEC, fonctionnalité 3, « 4.1 Modèle de données ».
+ */
+
+/** Nom de tag refusé : `vide`, `trop-long`, ou `pris` par un autre tag (`tagExistant`, pour proposer la fusion). */
+export class ErreurNomTag extends ErreurAction {
+  readonly motif: 'vide' | 'trop-long' | 'pris'
+  readonly tagExistant?: Tag
+  constructor(motif: 'vide' | 'trop-long' | 'pris', tagExistant?: Tag) {
+    super(
+      motif === 'vide'
+        ? 'Écris un nom de tag.'
+        : motif === 'trop-long'
+          ? `Un tag fait au plus ${NOM_TAG_MAX} caractères.`
+          : `Un tag « ${tagExistant?.nom ?? ''} » existe déjà.`,
+    )
+    this.name = 'ErreurNomTag'
+    this.motif = motif
+    this.tagExistant = tagExistant
+  }
+}
+
+function nomTagOuErreur(saisie: string): { nom: string; cle: string } {
+  const nom = nettoyerNomTag(saisie)
+  const probleme = verifierNomTag(nom)
+  if (probleme) throw new ErreurNomTag(probleme)
+  return { nom, cle: normaliserTag(nom) }
+}
+
+/** Tag effectif actif, sinon erreur affichable. */
+function tagOuErreur(etat: Etat, tagId: string): Tag {
+  const t = tagActif(etat, tagId)
+  if (!t) throw new ErreurAction("Ce tag n'existe plus.")
+  return t
+}
+
+/**
+ * Ajouter un tag à une question (CA-62, CA-63) : `{ tagId }` (suggestion touchée) ou `{ nom }` (« Créer « x » »).
+ * Un nom dont la clé est celle d'un tag actif réutilise ce tag (jamais de doublon depuis l'interface) ; sinon le tag
+ * est créé dans les mêmes écritures (id `tag:<cle>` s'il est libre). Rien n'est écrit si la question porte déjà ce tag
+ * (même par un lien vers un tag fusionné dans lui). Un lien retiré puis refait reprend la même fiche (« Liens refaits »).
+ */
+export function ajouterTag(
+  etat: Etat,
+  questionId: string,
+  cible: { tagId: string } | { nom: string },
+  ctx: Contexte = contexteParDefaut,
+): Ecritures {
+  questionOuErreur(etat, questionId)
+  const now = ctx.maintenant()
+  const ecritures: Ecritures = []
+  let tag: Tag
+  if ('tagId' in cible) tag = tagOuErreur(etat, cible.tagId)
+  else {
+    const { nom, cle } = nomTagOuErreur(cible.nom)
+    const existant = tagsDeCle(etat, cle)
+    if (existant.length) tag = [...existant].sort((a, b) => (a.id < b.id ? -1 : 1))[0]
+    else {
+      tag = { id: idPourNouveauTag(cle, etat, ctx.nouvelId), nom, cle, creeLe: now, modifieLe: now }
+      ecritures.push({ table: 'tags', fiche: tag })
+    }
+  }
+  if (liensDuTagSurLaQuestion(etat, questionId, tag.id).length) return ecritures
+  const id = idQuestionTag(tag.id, questionId)
+  const ancien = etat.questionTags.get(id)
+  let lien: QuestionTag
+  if (ancien) {
+    const { supprimeLe: _retire, ...reste } = ancien
+    lien = { ...reste, evenements: evenementsApresReprise(ancien), creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) }
+  } else lien = { id, tagId: tag.id, questionId, creeLe: now, modifieLe: now }
+  ecritures.push({ table: 'questionTags', fiche: lien })
+  return ecritures
+}
+
+/**
+ * Retirer un tag d'une question (CA-64) : retrait logique de CHAQUE lien actif de la question dont le tag effectif est
+ * celui-là (après une fusion A → B, `A>q` et `B>q` comptent tous deux pour B). Le tag lui-même n'est pas touché.
+ */
+export function retirerTag(etat: Etat, questionId: string, tagId: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  const liens = liensDuTagSurLaQuestion(etat, questionId, tagId)
+  if (!liens.length) throw new ErreurAction("Ce tag n'est plus sur cette question.")
+  const now = ctx.maintenant()
+  return liens.map((l) => ({ table: 'questionTags', fiche: { ...l, supprimeLe: now, modifieLe: modifieApres(l.modifieLe, now) } }))
+}
+
+/**
+ * Renommer un tag (CA-69) : `nom`, `cle`, `modifieLe` ; l'id ne change pas. Refusé (`ErreurNomTag` `pris`, avec le tag
+ * existant) si la clé est celle d'un AUTRE tag actif ; rien d'écrit si le nom est inchangé.
+ */
+export function renommerTag(etat: Etat, tagId: string, saisie: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  const t = tagOuErreur(etat, tagId)
+  const { nom, cle } = nomTagOuErreur(saisie)
+  const autre = tagsDeCle(etat, cle).find((x) => x.id !== t.id)
+  if (autre) throw new ErreurNomTag('pris', autre)
+  if (nom === t.nom && cle === t.cle) return []
+  return [{ table: 'tags', fiche: { ...t, nom, cle, modifieLe: modifieApres(t.modifieLe, ctx.maintenant()) } }]
+}
+
+/**
+ * Fusionner le tag `sourceId` dans `cibleId` (CA-70) : n'écrit qu'une fiche, `source.fusionneDans = cible effective`.
+ * Les liens de la source comptent désormais pour la cible (`resoudre`), sans doublon sur une question qui avait les deux.
+ */
+export function fusionnerTags(etat: Etat, sourceId: string, cibleId: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  const source = tagOuErreur(etat, sourceId)
+  const cible = tagOuErreur(etat, cibleId)
+  if (source.id === cible.id) throw new ErreurAction('Choisis un autre tag.')
+  return [{ table: 'tags', fiche: { ...source, fusionneDans: cible.id, modifieLe: modifieApres(source.modifieLe, ctx.maintenant()) } }]
+}
+
+/**
+ * Supprimer un tag (CA-71) : suppression logique du tag seul. Ses liens ne sont pas réécrits (ignorés à l'affichage),
+ * les tags fusionnés dans lui disparaissent aussi, et recréer le même nom donne un tag neuf (autre id).
+ */
+export function supprimerTag(etat: Etat, tagId: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  const t = tagOuErreur(etat, tagId)
+  const now = ctx.maintenant()
+  return [{ table: 'tags', fiche: { ...t, supprimeLe: now, modifieLe: modifieApres(t.modifieLe, now) } }]
 }

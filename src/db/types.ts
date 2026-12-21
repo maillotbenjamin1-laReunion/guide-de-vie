@@ -1,5 +1,5 @@
 /**
- * Types des entités (SPEC.md §4 « Modèle de données », schéma v1).
+ * Types des entités (SPEC.md §4 « Modèle de données », schéma v1 ; `Tag` et `QuestionTag` : schéma v2, fonctionnalité 3).
  * Tous les ids sont des chaînes ; dates en ISO 8601.
  * Entités modifiables : `modifieLe` + `supprimeLe?` (suppression logique, jamais physique).
  * Tables AJOUT SEUL : ReponseVersion, ClassementVersion, EvaluationScience.
@@ -103,6 +103,30 @@ export interface Soutien extends Modifiable {
   id: string
   astuceId: string
   reponseId: string
+  /** Cycles passés (lien retiré puis refait), voir `EvenementLien`. */
+  evenements?: EvenementLien[]
+}
+
+/**
+ * Tag libre posé sur des questions (fonctionnalité 3, schéma v2). Id `tag:<cle>` si libre à la création, sinon
+ * `nouvelId()` : deux appareils qui créent le même nom obtiennent la même fiche, et un tag supprimé n'est jamais
+ * ressuscité. `supprimeLe` et `fusionneDans` sont « collants » à la fusion de deux appareils (`domain/sauvegarde.ts`).
+ */
+export interface Tag extends Modifiable {
+  id: string
+  /** Tel qu'affiché, 1 à 40 caractères (`domain/tags.ts`, `nettoyerNomTag`). */
+  nom: string
+  /** `normaliserTag(nom)` : minuscules, sans accents, espaces réduits. */
+  cle: string
+  /** Id du tag qui le remplace (« Fusionner avec… ») : ses liens comptent pour ce tag-là (`resoudre`). */
+  fusionneDans?: string
+}
+
+/** Lien question → tag, à id déterministe (`${tagId}>${questionId}`), retiré logiquement, repris s'il est refait. */
+export interface QuestionTag extends Modifiable {
+  id: string
+  tagId: string
+  questionId: string
   /** Cycles passés (lien retiré puis refait), voir `EvenementLien`. */
   evenements?: EvenementLien[]
 }

@@ -5,7 +5,7 @@
  */
 import type { Table } from 'dexie'
 import { TABLES, TABLES_AJOUT_SEUL, type Ecritures, type NomTable } from '../domain/etat'
-import { CLES_META, fusionner, lireSuivi, type BilanFusion, type FichierExport } from '../domain/sauvegarde'
+import { CLES_META, fusionner, lireSuivi, tablesDuFormat, type BilanFusion, type FichierExport } from '../domain/sauvegarde'
 import { ID_SESSION } from '../domain/approfondir/session'
 import { chargerDonnees } from './etat'
 import { db, type BaseGuide } from './schema'
@@ -86,10 +86,12 @@ export async function importerEnFusion(fichier: FichierExport, base: BaseGuide =
 /**
  * « Tout remplacer » (CA-10) : vide les tables de données et y met le contenu du fichier,
  * dans UNE transaction. `meta` (suivi, seed) et la session Approfondir locale ne sont pas touchées.
+ * Un fichier d'un ancien format ne remplace que les tables qu'il connaissait : les tags restent intacts avec un
+ * fichier format 1 (CA-74).
  */
 export async function remplacerTout(fichier: FichierExport, base: BaseGuide = db): Promise<void> {
   await base.transaction('rw', [...tablesDonnees(base), base.meta], async () => {
-    for (const nom of TABLES) {
+    for (const nom of tablesDuFormat(fichier.formatOrigine)) {
       const t = base.table(nom) as Table<unknown, string>
       await t.clear()
       await t.bulkAdd(fichier.donnees[nom])

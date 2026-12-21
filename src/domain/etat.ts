@@ -10,10 +10,12 @@ import type {
   EvaluationScience,
   Idee,
   Question,
+  QuestionTag,
   Rattachement,
   Reponse,
   ReponseVersion,
   Soutien,
+  Tag,
 } from '../db/types'
 
 /** Les tables de données (exportées et fusionnées). `sessions` et `meta` restent à part. */
@@ -28,6 +30,9 @@ export interface Donnees {
   soutiens: Soutien[]
   evaluationsScience: EvaluationScience[]
   idees: Idee[]
+  /** Fonctionnalité 3 (schéma v2, export format 2). */
+  tags: Tag[]
+  questionTags: QuestionTag[]
 }
 
 export type NomTable = keyof Donnees
@@ -44,6 +49,8 @@ export const TABLES: readonly NomTable[] = [
   'soutiens',
   'evaluationsScience',
   'idees',
+  'tags',
+  'questionTags',
 ]
 
 /** Tables où l'on n'écrase ni ne supprime jamais rien. */
@@ -82,6 +89,8 @@ export function construireEtat(d: Partial<Donnees> = {}): Etat {
     soutiens: indexer(d.soutiens),
     evaluationsScience: indexer(d.evaluationsScience),
     idees: indexer(d.idees),
+    tags: indexer(d.tags),
+    questionTags: indexer(d.questionTags),
   }
 }
 

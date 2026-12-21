@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { remplacerTout } from '../../db/ecrire'
 import { fmtJourAnnee } from '../../domain/dates'
-import { nombreFiches, type FichierExport } from '../../domain/sauvegarde'
+import { nombreFiches, tablesDuFormat, type FichierExport } from '../../domain/sauvegarde'
+import { tagsActifs } from '../../domain/tags'
+import { useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
 import { pluriel } from './messages'
@@ -25,6 +27,9 @@ export function ConfirmerRemplacement({ fichier, nom, onFermer, onFait }: Props)
   const [echec, setEchec] = useState(false)
   const [remplacementEnCours, setRemplacementEnCours] = useState(false)
   const n = nombreFiches(fichier.donnees)
+  // Fichier d'un ancien format, sans tags (format 1) : « Tout remplacer » garde ceux de l'appareil (CA-74).
+  const etat = useDonnees()
+  const tagsGardes = !tablesDuFormat(fichier.formatOrigine).includes('tags') && tagsActifs(etat).length > 0
 
   async function exporterDabord() {
     const r = await exporter()
@@ -51,6 +56,7 @@ export function ConfirmerRemplacement({ fichier, nom, onFermer, onFait }: Props)
         <strong className="texte-libre">{guillemets(nom)}</strong> (exporté le {fmtJourAnnee(fichier.exporteLe)},{' '}
         {pluriel(n, 'élément')}).
       </p>
+      {tagsGardes && <p>Tes tags sont conservés : ce fichier n'en contient pas.</p>}
       {n === 0 && (
         <div className="alerte">
           <Icone nom="alerte" />

@@ -1764,7 +1764,7 @@ test.describe('Session persistée et reprise (CA-42)', () => {
     const texte = await readFile((await dl.path())!, 'utf8')
     const json = JSON.parse(texte)
     expect(Object.keys(json.donnees)).not.toContain('sessions')
-    expect(json.schemaVersion).toBe(1)
+    expect(json.schemaVersion).toBe(2)
     expect(texte).not.toContain(MARQUE)
     expect(texte).not.toContain('courante')
     expect(texte).not.toContain('texteColle')

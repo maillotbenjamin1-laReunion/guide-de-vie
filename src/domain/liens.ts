@@ -1,5 +1,5 @@
 /**
- * Historique des liens à id déterministe (rangement `Rattachement`, `Contradiction`, `Soutien`). Pur.
+ * Historique des liens à id déterministe (rangement `Rattachement`, `Contradiction`, `Soutien`, `QuestionTag`). Pur.
  *
  * Un lien retiré puis refait reprend la même fiche (pas de doublon à la fusion). Pour ne pas perdre ses cycles
  * précédents, la fiche garde :

@@ -109,7 +109,7 @@ describe('écran Sauvegarde', () => {
     await waitFor(() => expect(telechargements).toHaveLength(1))
     expect(telechargements[0].nom).toMatch(/^guide-de-vie-\d{4}-\d{2}-\d{2}\.json$/)
     const contenu = JSON.parse(await telechargements[0].contenu)
-    expect(contenu).toMatchObject({ app: 'guide-de-vie', schemaVersion: 1 })
+    expect(contenu).toMatchObject({ app: 'guide-de-vie', schemaVersion: 2 })
     expect(contenu.donnees.idees).toEqual([idee('i1', 'Une idée à garder')])
 
     expect(await screen.findByText(/\(aujourd'hui\)/)).toBeInTheDocument()
@@ -194,7 +194,7 @@ describe('écran Sauvegarde', () => {
     ['vide', '', 'Ce fichier est vide.'],
     ['corrompu', '{"app":"guide-de-vie","schemaVer', "n'est pas une sauvegarde du Guide de vie"],
     ['d’une autre appli', '{"app":"autre"}', "Ce fichier n'est pas une sauvegarde du Guide de vie."],
-    ['plus récent', exportDe([], { schemaVersion: 2 }), 'version plus récente'],
+    ['plus récent', exportDe([], { schemaVersion: 3 }), 'version plus récente'],
   ])('fichier %s : message clair, « Rien n’a été modifié », base intacte', async (_nom, contenu, message) => {
     await db.idees.put(idee('locale', 'Notée ici'))
     const u = await ouvrirSauvegarde()
@@ -239,6 +239,35 @@ describe('écran Sauvegarde', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect((await chargerDonnees()).idees.map((i) => i.id)).toEqual(['nouvelle'])
     expect((await screen.findAllByText('Données remplacées par celles du fichier.')).length).toBeGreaterThan(0)
+  })
+
+  it('Tout remplacer avec un fichier format 1 : la confirmation dit que les tags sont conservés, et ils le sont (CA-74)', async () => {
+    await db.tags.put({ id: 'tag:sante', nom: 'Santé', cle: 'sante', creeLe: J(1), modifieLe: J(1) })
+    const u = await ouvrirSauvegarde()
+    await u.click(screen.getByRole('button', { name: 'Tout remplacer' }))
+    await u.upload(champFichier(), fichierJson(exportDe([idee('nouvelle', 'Du fichier')])))
+    const dialogue = await screen.findByRole('alertdialog', { name: 'Tout remplacer ?' })
+    expect(dialogue).toHaveTextContent("Tes tags sont conservés : ce fichier n'en contient pas.")
+    await u.click(within(dialogue).getByRole('button', { name: 'Remplacer sans exporter' }))
+    await waitFor(async () => expect((await chargerDonnees()).idees.map((i) => i.id)).toEqual(['nouvelle']))
+    expect((await chargerDonnees()).tags.map((t) => t.id)).toEqual(['tag:sante'])
+  })
+
+  it('Tout remplacer : pas de phrase sur les tags avec un fichier format 2, ni sans tag sur l’appareil', async () => {
+    await db.tags.put({ id: 'tag:sante', nom: 'Santé', cle: 'sante', creeLe: J(1), modifieLe: J(1) })
+    const u = await ouvrirSauvegarde()
+    await u.click(screen.getByRole('button', { name: 'Tout remplacer' }))
+    const format2 = JSON.parse(exportDe([idee('nouvelle', 'Du fichier')]))
+    await u.upload(champFichier(), fichierJson(JSON.stringify({ ...format2, schemaVersion: 2, donnees: { ...format2.donnees, tags: [], questionTags: [] } })))
+    let dialogue = await screen.findByRole('alertdialog', { name: 'Tout remplacer ?' })
+    expect(dialogue).not.toHaveTextContent('Tes tags sont conservés')
+    await u.click(within(dialogue).getByRole('button', { name: 'Annuler' }))
+
+    await db.tags.clear()
+    await u.click(screen.getByRole('button', { name: 'Tout remplacer' }))
+    await u.upload(champFichier(), fichierJson(exportDe([idee('nouvelle', 'Du fichier')])))
+    dialogue = await screen.findByRole('alertdialog', { name: 'Tout remplacer ?' })
+    expect(dialogue).not.toHaveTextContent('Tes tags sont conservés')
   })
 
   it('Tout remplacer : « Annuler » ne touche à rien', async () => {

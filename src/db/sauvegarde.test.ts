@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { construireExport, lireSuivi, type FichierExport } from '../domain/sauvegarde'
+import { construireExport, lireFichier, lireSuivi, type FichierExport } from '../domain/sauvegarde'
 import type { Donnees } from '../domain/etat'
 import { ecrire, importerEnFusion, marquerSauvegarde, remplacerTout } from './ecrire'
 import { chargerDonnees, chargerInstantane } from './etat'
 import { BaseGuide } from './schema'
 import { demanderStockagePersistant, stockageProtege } from './stockage'
-import type { Idee, ReponseVersion } from './types'
+import type { Idee, QuestionTag, ReponseVersion, Tag } from './types'
 
 let base: BaseGuide
 let n = 0
@@ -32,6 +32,8 @@ const vide = (): Donnees => ({
   soutiens: [],
   evaluationsScience: [],
   idees: [],
+  tags: [],
+  questionTags: [],
 })
 const fichier = (d: Partial<Donnees>): FichierExport => construireExport({ ...vide(), ...d }, J(10))
 const suivi = async () => lireSuivi(await base.meta.toArray())
@@ -156,6 +158,49 @@ describe('remplacerTout', () => {
     const d = await chargerDonnees(base)
     expect(d.idees.map((i) => i.id)).toEqual(['precieuse'])
     expect(d.reponseVersions).toEqual([])
+  })
+})
+
+describe('fichiers format 1 dans l’appli v2 (CA-74)', () => {
+  const tag: Tag = { id: 'tag:sante', nom: 'Santé', cle: 'sante', creeLe: J(2), modifieLe: J(2) }
+  const lien: QuestionTag = { id: 'tag:sante>q1', tagId: 'tag:sante', questionId: 'q1', creeLe: J(2), modifieLe: J(2) }
+  /** Un vrai fichier format 1 (10 tables), relu comme l'appli le fait. */
+  function fichierV1(idees: Idee[]): FichierExport {
+    const { tags: _t, questionTags: _q, ...dix } = { ...vide(), idees }
+    const l = lireFichier(JSON.stringify({ app: 'guide-de-vie', schemaVersion: 1, exporteLe: J(10), donnees: dix }), new Date(J(11)))
+    if (!l.ok) throw new Error(l.message)
+    expect(l.fichier.formatOrigine).toBe(1)
+    return l.fichier
+  }
+
+  it('Fusionner : accepté, les tags locaux restent intacts', async () => {
+    await ecrire([{ table: 'tags', fiche: tag }, { table: 'questionTags', fiche: lien }], base)
+    const bilan = await importerEnFusion(fichierV1([idee('d1', 'Distante')]), base)
+    expect(bilan).toEqual({ ajouts: 1, misesAJour: 0 })
+    const d = await chargerDonnees(base)
+    expect(d.tags).toEqual([tag])
+    expect(d.questionTags).toEqual([lien])
+  })
+
+  it('Tout remplacer : les tables du format 1 sont remplacées, les tags de cet appareil restent intacts', async () => {
+    await ecrire([{ table: 'tags', fiche: tag }, { table: 'questionTags', fiche: lien }, { table: 'idees', fiche: idee('locale') }], base)
+    await remplacerTout(fichierV1([idee('d1', 'Distante')]), base)
+    const d = await chargerDonnees(base)
+    expect(d.idees.map((i) => i.id)).toEqual(['d1'])
+    expect(d.tags).toEqual([tag])
+    expect(d.questionTags).toEqual([lien])
+  })
+
+  it('Tout remplacer avec un fichier format 2 remplace aussi les tags (y compris par rien)', async () => {
+    await ecrire([{ table: 'tags', fiche: tag }, { table: 'questionTags', fiche: lien }], base)
+    const autre: Tag = { id: 'tag:corps', nom: 'Corps', cle: 'corps', creeLe: J(3), modifieLe: J(3) }
+    const l = lireFichier(JSON.stringify(fichier({ tags: [autre] })), new Date(J(11)))
+    if (!l.ok) throw new Error(l.message)
+    expect(l.fichier.formatOrigine).toBe(2)
+    await remplacerTout(l.fichier, base)
+    const d = await chargerDonnees(base)
+    expect(d.tags).toEqual([autre])
+    expect(d.questionTags).toEqual([])
   })
 })
 

@@ -47,6 +47,8 @@ const vide = (): Donnees => ({
   soutiens: [],
   evaluationsScience: [],
   idees: [],
+  tags: [],
+  questionTags: [],
 })
 
 const question = (id: string, texte: string, modifieLe = J(1), extra: Partial<Question> = {}): Question => ({
@@ -145,6 +147,25 @@ function complet(): Donnees {
       idee('i2', 'Rangée', J(2), { rangeeLe: J(2), rangeeEn: { type: 'question', id: 'q2' } }),
       idee('i3', 'Supprimée', J(3), { supprimeLe: J(3) }),
     ],
+    tags: [
+      { id: 'tag:sante', nom: 'Santé', cle: 'sante', creeLe: J(1), modifieLe: J(1) },
+      { id: 'tag:corps', nom: 'Corps', cle: 'corps', fusionneDans: 'tag:sante', creeLe: J(1), modifieLe: J(2) },
+      { id: 'u-1', nom: 'santé', cle: 'sante', creeLe: J(1), modifieLe: J(3), supprimeLe: J(3) },
+    ],
+    questionTags: [
+      { id: 'tag:sante>seed-vie', tagId: 'tag:sante', questionId: 'seed-vie', creeLe: J(1), modifieLe: J(1) },
+      {
+        id: 'tag:corps>q2',
+        tagId: 'tag:corps',
+        questionId: 'q2',
+        evenements: [
+          { type: 'fait', le: J(1) },
+          { type: 'retire', le: J(2) },
+        ],
+        creeLe: J(3),
+        modifieLe: J(3),
+      },
+    ],
   }
 }
 
@@ -169,10 +190,12 @@ const ids = (d: Donnees) => TABLES.flatMap((t) => (d[t] as { id: string }[]).map
 /* ---------- Export ---------- */
 
 describe('export', () => {
-  it('format v1 : app, schemaVersion, exporteLe et les 10 tables de données (sans sessions ni meta)', () => {
+  it('format 2 : app, schemaVersion, exporteLe et les 12 tables de données (sans sessions ni meta)', () => {
     const f = construireExport(complet(), J(10))
     expect(f.app).toBe('guide-de-vie')
-    expect(f.schemaVersion).toBe(1)
+    expect(f.schemaVersion).toBe(2)
+    expect(TABLES).toHaveLength(12)
+    expect(TABLES).toEqual(expect.arrayContaining(['tags', 'questionTags']))
     expect(f.exporteLe).toBe(J(10))
     expect(Object.keys(f.donnees).sort()).toEqual([...TABLES].sort())
     expect(f.donnees).not.toHaveProperty('sessions')
@@ -200,7 +223,7 @@ describe('export', () => {
 
   it('nombreFiches compte toutes les tables', () => {
     expect(nombreFiches(vide())).toBe(0)
-    expect(nombreFiches(complet())).toBe(16)
+    expect(nombreFiches(complet())).toBe(21)
   })
 })
 
@@ -444,12 +467,126 @@ describe('lireFichier : refus clairs, sans rien modifier (CA-9)', () => {
 
 /* ---------- Fusion ---------- */
 
+describe('format 2 (tags) et anciens fichiers format 1 (CA-74)', () => {
+  /** Un fichier format 1 tel que l'appli précédente l'écrivait : 10 tables, sans tags. */
+  const formatUn = (d: Donnees = complet()) => {
+    const { tags: _t, questionTags: _q, ...dix } = d
+    return { app: APP, schemaVersion: 1, exporteLe: J(10), donnees: dix }
+  }
+
+  /** Fichier JSON brut (`any`), modifié par chaque test pour l'abîmer. */
+  const valide = () => JSON.parse(serialiser(fichier(complet())))
+
+  it('SCHEMA_VERSION vaut 2', () => {
+    expect(SCHEMA_VERSION).toBe(2)
+  })
+
+  it('un export format 1 est accepté : mêmes données, tags et questionTags vides, format d’origine noté', () => {
+    const l = lireFichier(json(formatUn()))
+    expect(l.ok).toBe(true)
+    if (!l.ok) return
+    expect(l.fichier.schemaVersion).toBe(2)
+    expect(l.fichier.formatOrigine).toBe(1)
+    const { tags: _t, questionTags: _q, ...attendu } = complet()
+    expect(l.fichier.donnees).toEqual({ ...attendu, tags: [], questionTags: [] })
+  })
+
+  it('format 1 : ce qui traînerait sous les noms tags / questionTags est ignoré (l’ancienne appli ne les écrivait pas)', () => {
+    const f = formatUn()
+    const l = lireFichier(json({ ...f, donnees: { ...f.donnees, tags: [{ id: 'abîmé' }], questionTags: 'n’importe quoi' } }))
+    expect(l.ok).toBe(true)
+    if (l.ok) expect(l.fichier.donnees.tags).toEqual([])
+  })
+
+  it('format 1 incomplet ou abîmé : toujours refusé proprement (la migration ne répare rien)', () => {
+    const f = formatUn()
+    const { idees: _i, ...sansIdees } = f.donnees
+    expect(lireFichier(json({ ...f, donnees: sansIdees }))).toMatchObject({ ok: false, motif: 'invalide' })
+    expect(lireFichier(json({ ...f, donnees: [] }))).toMatchObject({ ok: false, motif: 'invalide' })
+    expect(lireFichier(json({ ...f, donnees: null }))).toMatchObject({ ok: false, motif: 'invalide' })
+  })
+
+  it('format 2 : les deux tables sont obligatoires', () => {
+    const v = valide()
+    delete v.donnees.tags
+    expect(lireFichier(json(v))).toMatchObject({ ok: false, motif: 'invalide' })
+  })
+
+  it('format inconnu (3, 99) : refusé avec « Mets l’appli à jour », rien n’est lu', () => {
+    for (const schemaVersion of [3, 99]) {
+      const l = lireFichier(json({ ...valide(), schemaVersion }))
+      expect(l).toMatchObject({ ok: false, motif: 'version-recente' })
+      if (!l.ok) expect(l.message).toContain(`format ${schemaVersion}, cette appli lit jusqu'au format 2`)
+    }
+  })
+
+  it('aller-retour format 2 : tags (fusionné, supprimé) et liens (avec evenements) relus à l’identique', () => {
+    const l = lireFichier(serialiser(fichier(complet())))
+    expect(l.ok).toBe(true)
+    if (!l.ok) return
+    expect(l.fichier.formatOrigine).toBe(2)
+    expect(l.fichier.donnees.tags).toEqual(complet().tags)
+    expect(l.fichier.donnees.questionTags).toEqual(complet().questionTags)
+  })
+
+  it('tag abîmé : clé incohérente, nom vide ou trop long, champ manquant → refus qui dit où', () => {
+    const casse = (modif: (t: Record<string, unknown>) => void) => {
+      const v = valide()
+      modif(v.donnees.tags[0])
+      return lireFichier(json(v))
+    }
+    const l = casse((t) => (t.cle = 'autre'))
+    expect(l).toMatchObject({ ok: false, motif: 'invalide' })
+    if (!l.ok) expect(l.message).toContain('(tags n°1, champ « cle »)')
+    expect(casse((t) => ((t.nom = '  '), (t.cle = '')))).toMatchObject({ ok: false })
+    expect(casse((t) => ((t.nom = 'x'.repeat(41)), (t.cle = 'x'.repeat(41))))).toMatchObject({ ok: false })
+    expect(casse((t) => delete t.modifieLe)).toMatchObject({ ok: false })
+    expect(casse((t) => (t.fusionneDans = ''))).toMatchObject({ ok: false })
+    // 40 caractères (emoji compris) : accepté.
+    expect(casse((t) => ((t.nom = '🌱'.repeat(40)), (t.cle = '🌱'.repeat(40)))).ok).toBe(true)
+  })
+
+  it('lien question-tag : id déterministe vérifié (sans découper sur « > », la clé peut en contenir)', () => {
+    const v = valide()
+    v.donnees.questionTags[0].id = 'autre>seed-vie'
+    const l = lireFichier(json(v))
+    expect(l).toMatchObject({ ok: false, motif: 'invalide' })
+    if (!l.ok) expect(l.message).toContain('tags de questions n°1')
+    const ok = valide()
+    ok.donnees.tags.push({ id: 'tag:a>b', nom: 'a>b', cle: 'a>b', creeLe: J(1), modifieLe: J(1) })
+    ok.donnees.questionTags.push({ id: 'tag:a>b>q2', tagId: 'tag:a>b', questionId: 'q2', creeLe: J(1), modifieLe: J(1) })
+    expect(lireFichier(json(ok)).ok).toBe(true)
+  })
+
+  it('dates dans le futur dans les tags ou leurs evenements : refus « date-future »', () => {
+    const futur = '2027-06-01T00:00:00.000Z'
+    const a = valide()
+    a.donnees.tags[0].modifieLe = futur
+    expect(lireFichier(json(a), new Date(J(20)))).toMatchObject({ ok: false, motif: 'date-future' })
+    const b = valide()
+    b.donnees.questionTags[1].evenements[0].le = futur
+    const l = lireFichier(json(b), new Date(J(20)))
+    expect(l).toMatchObject({ ok: false, motif: 'date-future' })
+    if (!l.ok) expect(l.message).toContain('tags de questions n°2, champ « evenements »')
+  })
+
+  it('un même tag deux fois dans un fichier : dédoublonné avec les champs collants', () => {
+    const v = valide()
+    v.donnees.tags.push({ ...v.donnees.tags[0], nom: 'SANTÉ', modifieLe: J(5) })
+    v.donnees.tags[0].supprimeLe = J(4)
+    v.donnees.tags[0].modifieLe = J(4)
+    const l = lireFichier(json(v), new Date(J(20)))
+    expect(l.ok).toBe(true)
+    if (l.ok) expect(l.fichier.donnees.tags.find((t) => t.id === 'tag:sante')).toMatchObject({ nom: 'SANTÉ', supprimeLe: J(4) })
+  })
+})
+
 describe('fusionner (CA-7, CA-8)', () => {
   it('appareil vide : tout le fichier est ajouté', () => {
     const d = complet()
     const { ecritures, bilan } = fusionner(vide(), d)
-    expect(bilan).toEqual({ ajouts: 16, misesAJour: 0 })
-    expect(ecritures).toHaveLength(16)
+    expect(bilan).toEqual({ ajouts: 21, misesAJour: 0 })
+    expect(ecritures).toHaveLength(21)
     expect(trie(apresFusion(vide(), d))).toEqual(trie(d))
   })
 

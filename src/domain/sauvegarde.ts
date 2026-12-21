@@ -1,13 +1,15 @@
 /**
  * Sauvegarde (SPEC §4 « Format d'export » et « Fusion », CA-6 à CA-11). Pur : ni React ni Dexie.
  *
- * - Format v1 : `{ app, schemaVersion, exporteLe, donnees: { <10 tables> } }` (`sessions` et `meta` ne sont pas exportées).
+ * - Format 2 : `{ app, schemaVersion, exporteLe, donnees: { <12 tables> } }` (`sessions` et `meta` ne sont pas exportées).
+ *   Le format 1 (10 tables, sans `tags` ni `questionTags`) est encore lu : `MIGRATIONS[1]` ajoute deux tableaux vides.
  * - Lecture d'un fichier : JSON → en-tête (app, version) → validation zod complète → dédoublonnage.
  *   Aucune écriture n'a lieu tant que tout n'est pas valide (CA-9).
  * - Fusion : tables AJOUT SEUL → union par id (une fiche existante n'est jamais touchée) ;
  *   tables modifiables → union par id, le plus grand `modifieLe` l'emporte, à égalité le local reste
  *   (les suppressions logiques se propagent puisqu'elles mettent `modifieLe` à jour) ; pour les liens à id
- *   déterministe (rangements, contradictions, soutiens), les cycles passés (`evenements`) des deux côtés sont unis.
+ *   déterministe (rangements, contradictions, soutiens, tags de questions), les cycles passés (`evenements`) des deux
+ *   côtés sont unis ; pour un tag, `supprimeLe` et `fusionneDans` sont collants (`fusionnerTag`).
  *   La fusion ne renvoie que les écritures nécessaires : réimporter le même fichier ne produit rien (idempotent).
  */
 import { z } from './zod'
@@ -19,19 +21,22 @@ import type {
   Idee,
   Meta,
   Question,
+  QuestionTag,
   Rattachement,
   Reponse,
   ReponseVersion,
   Soutien,
+  Tag,
 } from '../db/types'
 import { fmtJourAnnee, joursCalendaires } from './dates'
 import { TABLES, TABLES_AJOUT_SEUL, type Donnees, type Ecritures, type Etat, type NomTable } from './etat'
-import { idContradiction, idRattachement, idSoutien } from './ids'
+import { idContradiction, idQuestionTag, idRattachement, idSoutien } from './ids'
 import { fusionnerLiens, memesEvenements, type Lien } from './liens'
+import { longueurNom, NOM_TAG_MAX, normaliserTag } from './tags'
 
 export const APP = 'guide-de-vie'
 /** Version du format d'export. À augmenter (avec une migration) à chaque changement de schéma. */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 /** Au-delà, on refuse de lire le fichier (protège la mémoire du téléphone). */
 export const TAILLE_MAX_OCTETS = 50 * 1024 * 1024
 
@@ -40,6 +45,11 @@ export interface FichierExport {
   schemaVersion: number
   exporteLe: string
   donnees: Donnees
+  /**
+   * Format du fichier lu, avant migration (absent d'un export produit ici). Sert à « Tout remplacer » : les tables
+   * qu'un ancien format ne connaissait pas (tags avec un fichier format 1) restent intactes (CA-74).
+   */
+  formatOrigine?: number
 }
 
 /* ---------- Export ---------- */
@@ -48,6 +58,25 @@ export interface FichierExport {
 export function donneesDepuisEtat(etat: Etat): Donnees {
   return Object.fromEntries(TABLES.map((t) => [t, [...etat[t].values()]])) as unknown as Donnees
 }
+
+/** Format à partir duquel chaque table existe dans les fichiers d'export. */
+const FORMAT_DE_TABLE: Readonly<Record<NomTable, number>> = {
+  questions: 1,
+  rattachements: 1,
+  reponses: 1,
+  reponseVersions: 1,
+  classementVersions: 1,
+  contradictions: 1,
+  astuces: 1,
+  soutiens: 1,
+  evaluationsScience: 1,
+  idees: 1,
+  tags: 2,
+  questionTags: 2,
+}
+
+/** Tables que contient réellement un fichier de ce format (les autres ne doivent pas être vidées par « Tout remplacer »). */
+export const tablesDuFormat = (format: number = SCHEMA_VERSION): NomTable[] => TABLES.filter((t) => FORMAT_DE_TABLE[t] <= format)
 
 export function construireExport(donnees: Donnees, exporteLe: string): FichierExport {
   return { app: APP, schemaVersion: SCHEMA_VERSION, exporteLe, donnees }
@@ -70,7 +99,7 @@ const via = z.enum(['saisie', 'idee', 'approfondir'])
 const modifiable = { creeLe: date, modifieLe: date, supprimeLe: date.optional() }
 /** Nombre maximal d'événements passés gardés par lien (un fichier abîmé ne doit pas faire exploser la mémoire). */
 export const EVENEMENTS_MAX = 10_000
-/** Cycles passés d'un lien refait (`domain/liens.ts`) : champ facultatif, l'export reste au format 1. */
+/** Cycles passés d'un lien refait (`domain/liens.ts`) : champ facultatif (déjà accepté par le format 1). */
 const evenements = z
   .array(z.object({ type: z.enum(['fait', 'retire']), le: date, via: via.optional() }))
   .max(EVENEMENTS_MAX)
@@ -168,6 +197,20 @@ const schemaIdee: z.ZodType<Idee> = z.object({
   ...modifiable,
 })
 
+const schemaTag: z.ZodType<Tag> = z
+  .object({
+    id,
+    nom: z.string().refine((n) => longueurNom(n) <= NOM_TAG_MAX, `Au plus ${NOM_TAG_MAX} caractères.`),
+    cle: z.string().min(1),
+    fusionneDans: id.optional(),
+    ...modifiable,
+  })
+  // La clé est recalculée : une clé fausse fausserait la réutilisation des tags et les doublons (fichier abîmé).
+  .refine((t) => t.cle === normaliserTag(t.nom), { message: 'Clé de tag incohérente.', path: ['cle'] })
+const schemaQuestionTag: z.ZodType<QuestionTag> = z
+  .object({ id, tagId: id, questionId: id, evenements, ...modifiable })
+  .refine(...idAttendu<QuestionTag>((f) => idQuestionTag(f.tagId, f.questionId)))
+
 const schemaDonnees = z.object({
   questions: z.array(schemaQuestion),
   rattachements: z.array(schemaRattachement),
@@ -179,6 +222,8 @@ const schemaDonnees = z.object({
   soutiens: z.array(schemaSoutien),
   evaluationsScience: z.array(schemaEvaluationScience),
   idees: z.array(schemaIdee),
+  tags: z.array(schemaTag),
+  questionTags: z.array(schemaQuestionTag),
 }) satisfies z.ZodType<Donnees>
 
 const schemaEntete = z.object({
@@ -189,9 +234,12 @@ const schemaEntete = z.object({
 
 /**
  * Migrations des anciens formats : `MIGRATIONS[n]` transforme les `donnees` du format n en format n + 1.
- * Aucune pour l'instant (v1 est le premier format).
+ * Elles ne valident rien (la validation zod complète vient après) : une forme inattendue passe telle quelle.
  */
-const MIGRATIONS: Record<number, (donnees: unknown) => unknown> = {}
+const MIGRATIONS: Record<number, (donnees: unknown) => unknown> = {
+  // 1 → 2 (fonctionnalité 3) : pas de tags dans un fichier format 1. Ce qui s'y trouverait sous ces noms est ignoré.
+  1: (d) => (d && typeof d === 'object' && !Array.isArray(d) ? { ...d, tags: [], questionTags: [] } : d),
+}
 
 /* ---------- Lecture d'un fichier ---------- */
 
@@ -221,6 +269,8 @@ const NOMS_TABLES: Record<NomTable, string> = {
   soutiens: 'soutiens',
   evaluationsScience: 'évaluations science',
   idees: 'idées',
+  tags: 'tags',
+  questionTags: 'tags de questions',
 }
 
 /** Où se trouve la première erreur, en français (« idées n°3, champ « texte » »). */
@@ -320,6 +370,7 @@ export function lireFichier(texte: string, maintenant: Date = new Date()): Lectu
       schemaVersion: SCHEMA_VERSION,
       exporteLe: entete.data.exporteLe,
       donnees: dedoublonner(donnees.data),
+      formatOrigine: entete.data.schemaVersion,
     },
   }
 }
@@ -331,18 +382,41 @@ const plusRecente = (distant: { modifieLe: string }, local: { modifieLe: string 
   instant(distant.modifieLe) > instant(local.modifieLe)
 
 /** Liens à id déterministe : leurs cycles passés (`evenements`) sont unis à la fusion (`domain/liens.ts`). */
-const TABLES_LIENS: ReadonlySet<NomTable> = new Set<NomTable>(['rattachements', 'contradictions', 'soutiens'])
+const TABLES_LIENS: ReadonlySet<NomTable> = new Set<NomTable>(['rattachements', 'contradictions', 'soutiens', 'questionTags'])
+
+/**
+ * Fusion de deux versions d'un même tag : la plus récente (`gagnant`) donne le nom, mais `supprimeLe` et
+ * `fusionneDans` sont COLLANTS : s'ils manquent au gagnant, ils sont repris du perdant (CA-73 : une suppression ou une
+ * fusion de tags l'emporte toujours sur un renommage concurrent). S'ils existent des deux côtés, la valeur du gagnant
+ * reste. Aucune action ne retire jamais ces deux champs : le résultat est le même dans les deux sens et un réimport
+ * ne change plus rien.
+ */
+export function fusionnerTag(gagnant: Tag, perdant: Tag): Tag {
+  const fiche = { ...gagnant }
+  if (!fiche.supprimeLe && perdant.supprimeLe) fiche.supprimeLe = perdant.supprimeLe
+  if (!fiche.fusionneDans && perdant.fusionneDans) fiche.fusionneDans = perdant.fusionneDans
+  return fiche
+}
 
 /**
  * Fiche à garder quand le même id existe des deux côtés (`null` : rien à écrire, `local` reste tel quel).
  * Tables modifiables : la plus récente l'emporte (à égalité, le local) ; pour un lien, la gagnante reçoit en plus
- * les cycles passés de l'autre (`fusionnerLiens`), même quand c'est la locale : alors seul `evenements` change.
+ * les cycles passés de l'autre (`fusionnerLiens`), même quand c'est la locale : alors seul `evenements` change ; pour
+ * un tag, elle reçoit les champs collants de l'autre (`fusionnerTag`).
  */
 type FicheBrute = { id: string; modifieLe?: string }
 
 function ficheGagnante(t: NomTable, local: FicheBrute, distant: FicheBrute): FicheBrute | null {
   if (TABLES_AJOUT_SEUL.has(t)) return null
   const distantGagne = plusRecente(distant as { modifieLe: string }, local as { modifieLe: string })
+  if (t === 'tags') {
+    const [gagnant, perdant] = (distantGagne ? [distant, local] : [local, distant]) as unknown as [Tag, Tag]
+    const fusion = fusionnerTag(gagnant, perdant)
+    if (distantGagne) return fusion as unknown as FicheBrute
+    return fusion.supprimeLe === gagnant.supprimeLe && fusion.fusionneDans === gagnant.fusionneDans
+      ? null
+      : (fusion as unknown as FicheBrute)
+  }
   if (!TABLES_LIENS.has(t)) return distantGagne ? distant : null
   const [gagnant, perdant] = (distantGagne ? [distant, local] : [local, distant]) as unknown as [Lien, Lien]
   const fusion = fusionnerLiens(gagnant, perdant) as unknown as FicheBrute

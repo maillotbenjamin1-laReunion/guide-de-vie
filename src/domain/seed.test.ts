@@ -34,6 +34,8 @@ const vide = (): Donnees => ({
   soutiens: [],
   evaluationsScience: [],
   idees: [],
+  tags: [],
+  questionTags: [],
 })
 const appareilNeuf = (): Donnees => ({ ...vide(), ...fichesSeed() })
 const ctx = (maintenant: string): Contexte => ({ maintenant: () => maintenant, nouvelId: () => 'id' })
