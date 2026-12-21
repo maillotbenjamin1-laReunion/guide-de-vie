@@ -6,6 +6,7 @@ import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
 import { pluriel } from './messages'
 import { useExporter } from './useExporter'
+import { guillemets } from '../../ui/texte'
 
 interface Props {
   fichier: FichierExport
@@ -47,7 +48,7 @@ export function ConfirmerRemplacement({ fichier, nom, onFermer, onFait }: Props)
     <Feuille titre="Tout remplacer ?" onFermer={onFermer} centre bloquante={remplacementEnCours}>
       <p>
         Toutes les données de cet appareil seront remplacées par celles du fichier{' '}
-        <strong className="texte-libre">« {nom} »</strong> (exporté le {fmtJourAnnee(fichier.exporteLe)},{' '}
+        <strong className="texte-libre">{guillemets(nom)}</strong> (exporté le {fmtJourAnnee(fichier.exporteLe)},{' '}
         {pluriel(n, 'élément')}).
       </p>
       {n === 0 && (

@@ -26,6 +26,7 @@ import { grandesQuestions } from './questions'
 import { versionCourante } from './reponses'
 import { evaluationCourante, NIVEAUX } from './science'
 import { estUrlWeb } from './sauvegarde'
+import { evenementsApresReprise } from './liens'
 
 /** Horloge et générateur d'ids injectables (tests). */
 export interface Contexte {
@@ -132,7 +133,9 @@ function rattacher(etat: Etat, parentId: string, questionId: string, ordre: numb
   const origine = via !== 'saisie' ? { via } : {}
   if (ancien) {
     const { supprimeLe: _retire, via: _ancienne, ...reste } = ancien
-    return { table: 'rattachements', fiche: { ...reste, ordre, ...origine, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) } }
+    const fiche = { ...reste, ordre, ...origine, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) }
+    // Rangement retiré puis refait : son cycle précédent rejoint `evenements` (historique, `domain/liens.ts`).
+    return { table: 'rattachements', fiche: ancien.supprimeLe ? { ...fiche, evenements: evenementsApresReprise(ancien) } : fiche }
   }
   return { table: 'rattachements', fiche: { id, questionId, parentId, ordre, ...origine, creeLe: now, modifieLe: now } }
 }
@@ -287,9 +290,6 @@ export function suppressionQuestion(etat: Etat, id: string, ctx: Contexte = cont
   return avecPlacement(etat, [{ table: 'questions', fiche: { ...q, supprimeLe: now, modifieLe: modifieApres(q.modifieLe, now) } }], now)
 }
 
-export const supprimerQuestion = (etat: Etat, id: string, ctx: Contexte = contexteParDefaut): Ecritures =>
-  suppressionQuestion(etat, id, ctx).ecritures
-
 /**
  * Suppression logique d'une réponse (CA-29) : elle quitte le classement (le classement effectif l'ignore), ses
  * sous-questions sans autre endroit sont placées dans les grandes questions. Rien n'est effacé de la base.
@@ -299,9 +299,6 @@ export function suppressionReponse(etat: Etat, id: string, ctx: Contexte = conte
   const now = ctx.maintenant()
   return avecPlacement(etat, [{ table: 'reponses', fiche: { ...r, supprimeLe: now, modifieLe: modifieApres(r.modifieLe, now) } }], now)
 }
-
-export const supprimerReponse = (etat: Etat, id: string, ctx: Contexte = contexteParDefaut): Ecritures =>
-  suppressionReponse(etat, id, ctx).ecritures
 
 /* ---------- Réponses (CA-19, CA-24) ---------- */
 
@@ -509,7 +506,8 @@ export function marquerContradiction(
   if (ancien && !ancien.supprimeLe) throw new ErreurAction('Elles sont déjà marquées comme contradictoires.')
   if (ancien) {
     const { supprimeLe: _retire, ...reste } = ancien
-    return [{ table: 'contradictions', fiche: { ...reste, a, b, via, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) } }]
+    const evenements = evenementsApresReprise(ancien)
+    return [{ table: 'contradictions', fiche: { ...reste, a, b, via, evenements, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) } }]
   }
   return [{ table: 'contradictions', fiche: { id, a, b, via, creeLe: now, modifieLe: now } }]
 }
@@ -736,7 +734,8 @@ export function soutenirReponse(etat: Etat, astuceId: string, reponseId: string,
   const now = ctx.maintenant()
   if (ancien) {
     const { supprimeLe: _retire, ...reste } = ancien
-    return [{ table: 'soutiens', fiche: { ...reste, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) } }]
+    const evenements = evenementsApresReprise(ancien)
+    return [{ table: 'soutiens', fiche: { ...reste, evenements, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) } }]
   }
   return [{ table: 'soutiens', fiche: { id, astuceId, reponseId, creeLe: now, modifieLe: now } }]
 }

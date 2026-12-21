@@ -74,7 +74,7 @@ describe('SelecteurReponse', () => {
     expect(champ).toHaveFocus()
     // Sans requête : fil vert d'abord (pastille), r2 exclue.
     const lignes = () => within(f).getAllByRole('button').filter((b) => b.classList.contains('ligne-lien'))
-    expect(lignes().map((b) => b.textContent)).toEqual([
+    expect(lignes().map((b) => b.textContent?.replace(/\s/g, ' '))).toEqual([
       expect.stringContaining('Fil vert : « La raison est un outil »'),
       expect.stringContaining('« Une raison parmi d’autres »'),
     ])

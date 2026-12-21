@@ -22,7 +22,7 @@ const TXT = {
   v1: 'La vie est chimie',
   v2: 'La vie est un mystère',
 }
-const AVERTISSEMENT = /Cette réponse de ton fil vert va contre les preuves disponibles\. Tu peux la garder : c.est ton choix\./
+const AVERTISSEMENT = /Cette réponse de ton fil vert va contre les preuves disponibles\. Tu peux la garder\s:\sc.est ton choix\./
 
 type Code = 'etabli' | 'soutenu' | 'debattu' | 'hypothese' | 'contraire' | 'hors_science' | 'non_evalue'
 const NIVEAUX: Array<{ code: Code; libelle: string; court: string }> = [

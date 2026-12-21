@@ -127,15 +127,16 @@ const ARBRE: Def = {
 
 const RENVOI_RACINE = 'déjà développée sous tes grandes questions'
 
-/** Plan attendu de l'arbre de référence, au chargement (tout déplié, 2 niveaux). */
+/**
+ * Plan attendu de l'arbre de référence, au chargement (tout déplié, 2 niveaux). Les questions encore ouvertes
+ * (n°1 = « ? ») n'y sont pas : elles sont dans « Encore ouvertes (N) » (décision de B, CA-32).
+ */
 const PLAN_ARBRE = [
   `0:${GQ.vie} => Rép Vie`,
   '1:Sous A1 => Rép A1',
   '2:… 3 questions plus loin',
-  '1:Sous A2 => ?',
   `1:↔ ${GQ.hasard} [${RENVOI_RACINE}]`,
   `0:${GQ.machine} => Rép Machine 1`,
-  `0:${GQ.conscience} => ?`,
   `0:${GQ.libre} => Rép Libre`,
   '1:Question pont => Rép Pont',
   `0:${GQ.univers} => Rép Univers`,
@@ -144,22 +145,43 @@ const PLAN_ARBRE = [
   `0:${GQ.vrai} => Rép Vrai`,
   '1:Boucle Y => Rép Y',
   '2:… 1 question plus loin',
-  `0:${GQ.bienVivre} => ?`,
   `0:${GQ.bonheur} => Rép Bonheur`,
   `1:↔ ${GQ.bonheur} [${RENVOI_RACINE}]`,
-  `0:${GQ.autres} => ?`,
-  `0:${GQ.corps} => ?`,
-  `0:${GQ.societe} => ?`,
-  `0:${GQ.sens} => ?`,
-  `0:${GQ.mort} => ?`,
 ]
+
+/** « Encore ouvertes » de l'arbre de référence, dans l'ordre du parcours (8 = les 8 « je ne sais pas » du bilan). */
+const OUVERTES_ARBRE = ['Sous A2', GQ.conscience, GQ.bienVivre, GQ.autres, GQ.corps, GQ.societe, GQ.sens, GQ.mort]
 
 /* ------------------------------------------------------------------ outils */
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation principale' })
 const titre = (page: Page, texte: string | RegExp) => page.getByRole('heading', { level: 1, name: texte, exact: typeof texte === 'string' })
 const arbreEl = (page: Page) => page.locator('ul.fv-arbre').first()
-const arianeDe = (page: Page) => page.getByRole('navigation', { name: "Fil d'Ariane" }).locator('li').allInnerTexts()
+/** Espaces typographiques de l'affichage (fines, insécables) ramenées à des espaces. */
+const sp = (t: string) => t.replace(/[\u00A0\u202F]/g, ' ')
+/** Texte → motif d'expression régulière, espaces typographiques tolérées. */
+const motif = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s')
+const arianeDe = async (page: Page) => (await page.getByRole('navigation', { name: "Fil d'Ariane" }).locator('li').allInnerTexts()).map(sp)
+/** Ligne (`li`) d'une question développée ; son titre ouvre la question, son chevron (s'il y en a un) plie/déplie. */
+const ligneQ = (page: Page, texte: string) => page.locator('li').filter({ has: page.locator(':scope > .fv-ligne > button.fv-q', { hasText: texte }) }).first()
+const chevron = (page: Page, texte: string) => ligneQ(page, texte).locator(':scope > .fv-ligne > button.fv-chevron')
+const boutonOuvertes = (page: Page) => page.getByRole('button', { name: /^Encore ouvertes \(\d+\)$/ })
+
+/** Questions de « Encore ouvertes (N) » (dépliée au besoin) ; [] si la section est absente. */
+async function ouvertes(page: Page): Promise<string[]> {
+  const b = boutonOuvertes(page)
+  if ((await b.count()) === 0) return []
+  if ((await b.getAttribute('aria-expanded')) === 'false') await b.click()
+  await expect(page.locator('.fv-ouvertes ul')).toBeVisible()
+  return (await page.locator('.fv-ouvertes .lq').allInnerTexts()).map(sp)
+}
+
+/** Ouvre une question depuis « Encore ouvertes ». */
+async function ouvrirOuverte(page: Page, texte: string) {
+  await ouvertes(page)
+  await page.locator('.fv-ouvertes button.ligne-lien').filter({ has: page.locator('.lq', { hasText: new RegExp(`^${motif(texte)}$`) }) }).click()
+  await expect(titre(page, texte)).toBeVisible()
+}
 
 async function attendreAccueil(page: Page) {
   await expect(page.getByRole('region', { name: 'Mes grandes questions' })).toBeVisible()
@@ -247,7 +269,7 @@ async function plan(page: Page): Promise<string[]> {
           out.push(`${d}:↔ ${net(renvoi.querySelector('.fv-renvoi-q'))} [${net(renvoi.querySelector('.fv-vu'))}]`)
           continue
         }
-        const q = li.querySelector(':scope > button.fv-q')
+        const q = li.querySelector(':scope > .fv-ligne > button.fv-q')
         const r = li.querySelector(':scope > button.fv-r')
         if (q) out.push(`${d}:${net(q)} => ${r?.classList.contains('jsnp') ? '?' : net(r)}`)
         const loin = li.querySelector(':scope > button.fv-loin')
@@ -261,7 +283,7 @@ async function plan(page: Page): Promise<string[]> {
   })
 }
 
-const boutonQ = (page: Page, texte: string) => page.locator('button.fv-q').filter({ hasText: new RegExp(`^${texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(↔)?`) }).first()
+const boutonQ = (page: Page, texte: string) => page.locator('button.fv-q').filter({ hasText: new RegExp(`^${motif(texte)}\\s*(↔)?`) }).first()
 const boutonR = (page: Page, texte: string) => page.locator('button.fv-r').filter({ hasText: texte }).first()
 const bilanEl = (page: Page) => page.locator('.fv-bilan')
 const retour = (page: Page) => page.getByRole('button', { name: /^Retour/ })
@@ -340,6 +362,7 @@ test.describe('Le plan du fil vert (CA-31, CA-32)', () => {
     await injecter(page, fiches(ARBRE))
     await expect(boutonQ(page, GQ.vie)).toBeVisible()
     expect(await plan(page)).toEqual(PLAN_ARBRE)
+    expect(await ouvertes(page)).toEqual(OUVERTES_ARBRE)
     // Aucune réponse non n°1 ni branche non retenue n'est affichée, aucun niveau 3+ (affiché seulement dans une branche).
     for (const absent of ['Rép Machine 2', 'Branche non retenue', 'Rép branche non retenue', 'Sous cachée', 'Rép cachée', 'Niveau 3 B1', 'Rép B1', 'Niveau 4 C1', 'Rép Conscience'])
       await expect(arbreEl(page).getByText(absent, { exact: true }), absent).toHaveCount(0)
@@ -348,24 +371,28 @@ test.describe('Le plan du fil vert (CA-31, CA-32)', () => {
   test('les grandes questions suivent l\'ordre de l\'Accueil (et celui-ci change quand on réordonne)', async ({ page }) => {
     await injecter(page, fiches(ARBRE), '/#/')
     await attendreAccueil(page)
-    const accueil = await page.locator('.liste-gq .lq').allInnerTexts()
+    const accueil = (await page.locator('.liste-gq .lq').allInnerTexts()).map(sp)
     expect(accueil).toEqual(ORDRE_GQ)
     await nav(page).getByRole('button', { name: 'Fil vert' }).click()
     await expect(titre(page, 'Fil vert')).toBeVisible()
     const racines = (await plan(page)).filter((l) => l.startsWith('0:')).map((l) => l.slice(2).split(' => ')[0])
-    expect(racines).toEqual(accueil)
+    // Les grandes questions encore ouvertes sont dans « Encore ouvertes », dans le même ordre.
+    expect(racines).toEqual(accueil.filter((q) => !OUVERTES_ARBRE.includes(q)))
+    expect((await ouvertes(page)).filter((q) => ORDRE_GQ.includes(q))).toEqual(accueil.filter((q) => OUVERTES_ARBRE.includes(q)))
   })
 
-  test('« ? » en tête : « ? Je ne sais pas encore », la branche s\'arrête là, même si la réponse porte des sous-questions', async ({ page }) => {
+  test('« ? » en tête : hors de l\'arbre, dans « Encore ouvertes » (repliée, avec l\'endroit), sans ses sous-questions', async ({ page }) => {
     await injecter(page, fiches(ARBRE))
-    const ligne = page.locator('li').filter({ has: page.locator(':scope > button.fv-q', { hasText: GQ.conscience }) }).first()
-    const r = ligne.locator(':scope > button.fv-r')
-    await expect(r).toHaveClass(/jsnp/)
-    await expect(r).toContainText(JSNP)
-    await expect(r).toContainText('?')
-    await expect(ligne.locator('ul, .fv-loin')).toHaveCount(0)
-    // Le bouton de la question n'est pas un bouton qui se déplie.
-    await expect(ligne.locator(':scope > button.fv-q')).not.toHaveAttribute('aria-expanded', /.*/)
+    await expect(boutonQ(page, GQ.conscience)).toHaveCount(0)
+    await expect(arbreEl(page).getByText(JSNP)).toHaveCount(0)
+    await expect(boutonOuvertes(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(boutonOuvertes(page)).toHaveText(/Encore ouvertes \(8\)/)
+    expect(await ouvertes(page)).toContain(GQ.conscience)
+    const ligne = page.locator('.fv-ouvertes li').filter({ hasText: GQ.conscience })
+    await expect(ligne).toContainText('Grande question')
+    await expect(page.locator('.fv-ouvertes li').filter({ hasText: 'Sous A2' })).toContainText(`Sous « ${GQ.vie} »`)
+    // La branche s'arrête là : « Sous cachée » (sous une réponse qui n'est pas la n°1) n'apparaît nulle part.
+    await expect(page.getByText('Sous cachée')).toHaveCount(0)
   })
 
   test('une branche non retenue est absente ; la rendre n°1 la fait apparaître, immédiatement', async ({ page }) => {
@@ -391,7 +418,7 @@ test.describe('Le plan du fil vert (CA-31, CA-32)', () => {
     expect(p).not.toContain(`0:${GQ.machine} => Rép Machine 1`)
     await expect(bilanEl(page)).toContainText('14 réponses · 8 « je ne sais pas »')
     // Et inversement : « Je ne sais pas encore » en tête retire la branche.
-    // La machine a maintenant des sous-questions : son titre se replie ; on ouvre la question par son URL.
+    // On ouvre la question par son URL.
     await page.goto('/#/q/seed-machine')
     await expect(titre(page, GQ.machine)).toBeVisible()
     await page.getByRole('button', { name: 'Réordonner', exact: true }).click()
@@ -404,7 +431,8 @@ test.describe('Le plan du fil vert (CA-31, CA-32)', () => {
     await nav(page).getByRole('button', { name: 'Fil vert' }).click()
     await expect(titre(page, 'Fil vert')).toBeVisible()
     const p2 = await plan(page)
-    expect(p2).toContain(`0:${GQ.machine} => ?`)
+    expect(p2.some((l) => l.includes(GQ.machine))).toBe(false)
+    expect(await ouvertes(page)).toContain(GQ.machine)
     expect(p2.some((l) => l.includes('Branche non retenue'))).toBe(false)
     await expect(bilanEl(page)).toContainText('12 réponses · 9 « je ne sais pas »')
   })
@@ -412,8 +440,9 @@ test.describe('Le plan du fil vert (CA-31, CA-32)', () => {
   test('une première réponse écrite en n°1 depuis le fil vert apparaît au retour ; le bilan suit', async ({ page }) => {
     await ouvrirFilVert(page)
     await expect(bilanEl(page)).toContainText('0 réponse · 14 « je ne sais pas »')
-    await boutonQ(page, GQ.bienVivre).click()
-    await expect(titre(page, GQ.bienVivre)).toBeVisible()
+    // Aucune réponse : tout est dans « Encore ouvertes », pas d'arbre.
+    await expect(page.locator('ul.fv-arbre')).toHaveCount(0)
+    await ouvrirOuverte(page, GQ.bienVivre)
     await page.getByRole('button', { name: /Écrire ta première réponse|Ajouter une réponse/ }).click()
     const d = page.getByRole('dialog', { name: 'Nouvelle réponse' })
     await d.getByRole('textbox', { name: 'Réponse', exact: true }).fill('Avec calme')
@@ -423,6 +452,7 @@ test.describe('Le plan du fil vert (CA-31, CA-32)', () => {
     await retour(page).click()
     await expect(titre(page, 'Fil vert')).toBeVisible()
     expect(await plan(page)).toContain(`0:${GQ.bienVivre} => Avec calme`)
+    expect(await ouvertes(page)).not.toContain(GQ.bienVivre)
     await expect(bilanEl(page)).toContainText('1 réponse · 13 « je ne sais pas »')
     await expect(page.getByText('Ton fil vert se remplit quand tu mets une réponse en n°1.')).toHaveCount(0)
   })
@@ -502,7 +532,7 @@ test.describe('Une question partagée n\'est développée qu\'une fois (CA-33)',
     await expect(renvoi).toHaveCount(1)
     await expect(renvoi).toContainText(`déjà développée sous « ${GQ.libre} »`)
     // Il est dans la liste de l'univers.
-    const univers = page.locator('li').filter({ has: page.locator(':scope > button.fv-q', { hasText: GQ.univers }) }).first()
+    const univers = ligneQ(page, GQ.univers)
     await expect(univers.locator('button.fv-renvoi')).toHaveCount(1)
     // Un tap entre dans la branche où elle est développée.
     await renvoi.click()
@@ -569,7 +599,7 @@ test.describe('Boucles issues d\'une fusion (CA-34)', () => {
     const p = await plan(page)
     expect(p).toContain('1:Boucle Y => Rép Y')
     // Boucle Y est au niveau 2 : sa suite est derrière « 1 question plus loin » ; on y entre.
-    const li = page.locator('li').filter({ has: page.locator(':scope > button.fv-q', { hasText: 'Boucle Y' }) }).first()
+    const li = ligneQ(page, 'Boucle Y')
     await li.locator(':scope > button.fv-loin').click()
     await expect(titre(page, 'Fil vert : Boucle Y')).toBeAttached()
     expect(await plan(page)).toEqual(['0:Boucle Y => Rép Y', `1:↔ ${GQ.vrai} [${RENVOI_RACINE}]`])
@@ -625,7 +655,7 @@ test.describe('Boucles issues d\'une fusion (CA-34)', () => {
 test.describe('Déplier, replier, tout déplier / tout replier', () => {
   test('une ligne se replie et se déplie (aria-expanded) ; replier masque aussi « plus loin » du niveau 2', async ({ page }) => {
     await injecter(page, fiches(ARBRE))
-    const vie = boutonQ(page, GQ.vie)
+    const vie = chevron(page, GQ.vie)
     await expect(vie).toHaveAttribute('aria-expanded', 'true')
     await vie.click()
     await expect(vie).toHaveAttribute('aria-expanded', 'false')
@@ -636,7 +666,7 @@ test.describe('Déplier, replier, tout déplier / tout replier', () => {
     await expect(vie).toHaveAttribute('aria-expanded', 'true')
     expect(await plan(page)).toEqual(PLAN_ARBRE)
     // Niveau 2 : replier « Sous A1 » masque son « plus loin ».
-    const a1 = boutonQ(page, 'Sous A1')
+    const a1 = chevron(page, 'Sous A1')
     await expect(a1).toHaveAttribute('aria-expanded', 'true')
     await a1.click()
     await expect(a1).toHaveAttribute('aria-expanded', 'false')
@@ -645,12 +675,19 @@ test.describe('Déplier, replier, tout déplier / tout replier', () => {
     expect(await plan(page)).toContain('2:… 3 questions plus loin')
   })
 
-  test('les questions sans sous-question n\'ont pas d\'aria-expanded (le titre ouvre la question) ; celles qui en ont, oui', async ({ page }) => {
+  test('le titre ouvre toujours la question ; seul un chevron séparé (si elle a des sous-questions) plie et déplie', async ({ page }) => {
     await injecter(page, fiches(ARBRE))
+    await expect(chevron(page, GQ.machine)).toHaveCount(0)
     await expect(boutonQ(page, GQ.machine)).not.toHaveAttribute('aria-expanded', /.*/)
-    await expect(boutonQ(page, GQ.vie)).toHaveAttribute('aria-expanded', 'true')
-    await boutonQ(page, GQ.mort).click()
-    await expect(titre(page, GQ.mort)).toBeVisible()
+    await expect(chevron(page, GQ.vie)).toHaveAttribute('aria-expanded', 'true')
+    await expect(chevron(page, GQ.vie)).toHaveAccessibleName(/^Replier «\sQu'est-ce que la vie\s\?\s»$/)
+    await expect(boutonQ(page, GQ.vie)).not.toHaveAttribute('aria-expanded', /.*/)
+    // Une question qui a des sous-questions s'ouvre aussi par son titre (décision de B).
+    await boutonQ(page, GQ.vie).click()
+    await expect(titre(page, GQ.vie)).toBeVisible()
+    await retour(page).click()
+    await boutonQ(page, GQ.machine).click()
+    await expect(titre(page, GQ.machine)).toBeVisible()
   })
 
   test('Tout replier puis Tout déplier ; annonce pour VoiceOver ; une ligne se rouvre ensuite seule', async ({ page }) => {
@@ -658,19 +695,18 @@ test.describe('Déplier, replier, tout déplier / tout replier', () => {
     await page.getByRole('button', { name: 'Tout replier' }).click()
     await expect(page.getByRole('status').filter({ hasText: 'Tout est replié.' })).toBeAttached()
     const p = await plan(page)
-    expect(p).toHaveLength(14)
+    expect(p).toHaveLength(7) // 14 grandes questions, dont 7 encore ouvertes (hors de l'arbre)
     expect(p.every((l) => l.startsWith('0:'))).toBe(true)
-    for (const nom of [GQ.vie, GQ.bonheur]) await expect(boutonQ(page, nom)).toHaveAttribute('aria-expanded', 'false')
+    for (const nom of [GQ.vie, GQ.bonheur]) await expect(chevron(page, nom)).toHaveAttribute('aria-expanded', 'false')
     // Rouvrir la vie seule : ses sous-questions apparaissent, mais « Sous A1 » reste repliée.
-    await boutonQ(page, GQ.vie).click()
+    await chevron(page, GQ.vie).click()
     expect(await plan(page)).toEqual([
       `0:${GQ.vie} => Rép Vie`,
       '1:Sous A1 => Rép A1',
-      '1:Sous A2 => ?',
       `1:↔ ${GQ.hasard} [${RENVOI_RACINE}]`,
       ...p.slice(1),
     ])
-    await expect(boutonQ(page, 'Sous A1')).toHaveAttribute('aria-expanded', 'false')
+    await expect(chevron(page, 'Sous A1')).toHaveAttribute('aria-expanded', 'false')
     await page.getByRole('button', { name: 'Tout déplier' }).click()
     await expect(page.getByRole('status').filter({ hasText: 'Tout est déplié.' })).toBeAttached()
     expect(await plan(page)).toEqual(PLAN_ARBRE)
@@ -683,21 +719,21 @@ test.describe('Déplier, replier, tout déplier / tout replier', () => {
     await attendreAccueil(page)
     await nav(page).getByRole('button', { name: 'Fil vert' }).click()
     await expect(titre(page, 'Fil vert')).toBeVisible()
-    expect(await plan(page)).toHaveLength(14)
+    expect(await plan(page)).toHaveLength(7)
     // Rechargement (sessionStorage) : toujours replié.
     expect(await page.evaluate((k) => sessionStorage.getItem(k), SESSION_REPLIS)).toBeTruthy()
     await page.reload()
     await expect(titre(page, 'Fil vert')).toBeVisible()
-    expect(await plan(page)).toHaveLength(14)
+    expect(await plan(page)).toHaveLength(7)
     await page.getByRole('button', { name: 'Tout déplier' }).click()
     expect(await plan(page)).toEqual(PLAN_ARBRE)
     // Partagé avec les branches : on replie « Sous A1 » dans sa branche, le fil vert la voit repliée.
     await page.locator('button.fv-loin').first().click()
     await expect(titre(page, 'Fil vert : Sous A1')).toBeAttached()
-    await boutonQ(page, 'Sous A1').click()
+    await chevron(page, 'Sous A1').click()
     expect(await plan(page)).toEqual(['0:Sous A1 => Rép A1'])
     await retour(page).click()
-    await expect(boutonQ(page, 'Sous A1')).toHaveAttribute('aria-expanded', 'false')
+    await expect(chevron(page, 'Sous A1')).toHaveAttribute('aria-expanded', 'false')
     await expect(page.locator('button.fv-loin')).toHaveCount(1) // celui de « Boucle Y » seulement
   })
 
@@ -736,25 +772,23 @@ test.describe('Ouvrir une fiche depuis le fil vert', () => {
     expect(await plan(page)).toEqual(PLAN_ARBRE)
   })
 
-  test('un tap sur « ? Je ne sais pas encore » ouvre la question ; sur une question sans enfant aussi', async ({ page }) => {
+  test('une question encore ouverte s\'ouvre depuis « Encore ouvertes » (par son endroit) ; le retour revient au fil vert', async ({ page }) => {
     await injecter(page, fiches(ARBRE))
-    const a2 = page.locator('li').filter({ has: page.locator(':scope > button.fv-q', { hasText: 'Sous A2' }) }).first()
-    await a2.locator(':scope > button.fv-r').click()
-    await expect(titre(page, 'Sous A2')).toBeVisible()
-    // Fil d'Ariane de la question atteinte par le fil vert : par la vie.
-    expect(await arianeDe(page)).toEqual(['Accueil', GQ.vie, 'Sous A2'])
+    await ouvrirOuverte(page, 'Sous A2')
+    // Fil d'Ariane de la question atteinte par le fil vert : par la vie (sans la question elle-même, déjà en titre).
+    expect(await arianeDe(page)).toEqual(['Accueil', GQ.vie])
     await retour(page).click()
-    await boutonR(page, JSNP).first().click()
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(titre(page, 'Fil vert')).toBeVisible()
+    await expect(boutonOuvertes(page)).toHaveAttribute('aria-expanded', 'true') // état gardé
   })
 
-  test('« ? » sous une question de la branche ouvre la question depuis la branche', async ({ page }) => {
+  test('« Encore ouvertes » d\'une branche ouvre la question depuis la branche', async ({ page }) => {
     await injecter(page, fiches(ARBRE), '/#/filvert/seed-vie')
     await expect(titre(page, `Fil vert : ${GQ.vie}`)).toBeAttached()
     expect(await arianeDe(page)).toEqual(['Fil vert', GQ.vie])
-    const a2 = page.locator('li').filter({ has: page.locator(':scope > button.fv-q', { hasText: 'Sous A2' }) }).first()
-    await a2.locator(':scope > button.fv-r').click()
-    await expect(titre(page, 'Sous A2')).toBeVisible()
+    // Dans une branche, « Encore ouvertes » ne liste que celles de la branche.
+    expect(await ouvertes(page)).toEqual(['Sous A2'])
+    await ouvrirOuverte(page, 'Sous A2')
     await retour(page).click()
     await expect(titre(page, `Fil vert : ${GQ.vie}`)).toBeAttached()
   })
@@ -799,14 +833,14 @@ test.describe('Bilan (CA-35)', () => {
 /* ------------------------------------------------------------------ états vides */
 
 test.describe('États vides', () => {
-  test('aucune réponse : note « Ton fil vert se remplit… », toutes les lignes en « ? », boutons présents', async ({ page }) => {
+  test('aucune réponse : note « Ton fil vert se remplit… », pas d\'arbre, les 14 dans « Encore ouvertes »', async ({ page }) => {
     await ouvrirFilVert(page)
     await expect(page.getByText('Ton fil vert se remplit quand tu mets une réponse en n°1.')).toBeVisible()
-    const p = await plan(page)
-    expect(p).toHaveLength(14)
-    expect(p.every((l) => l.endsWith(' => ?'))).toBe(true)
-    await expect(page.getByRole('button', { name: 'Tout déplier' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Tout replier' })).toBeVisible()
+    // Tout est encore ouvert : pas d'arbre (ni « Tout déplier / replier »), les 14 dans « Encore ouvertes ».
+    await expect(page.locator('ul.fv-arbre')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Tout déplier' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Tout replier' })).toHaveCount(0)
+    expect(await ouvertes(page)).toEqual(ORDRE_GQ)
   })
 
   test('aucune grande question : message dédié, pas d\'arbre, pas de bilan, pas de plantage', async ({ page }) => {
@@ -844,11 +878,12 @@ test.describe('États vides', () => {
     await expect(page.getByText('Ton fil vert se remplit')).toHaveCount(0)
   })
 
-  test('la grande question n\'a que des réponses écartées : « ? »', async ({ page }) => {
+  test('la grande question n\'a que des réponses écartées : « ? », donc dans « Encore ouvertes »', async ({ page }) => {
     const f = fiches({ reponses: { rx: ['seed-vie', 'Rép écartée'] }, classements: { 'seed-vie': ['?'] } })
     f.classementVersions[0].ecartees = ['rx']
     await injecter(page, f)
-    expect(await plan(page)).toContain(`0:${GQ.vie} => ?`)
+    await expect(page.locator('ul.fv-arbre')).toHaveCount(0)
+    expect(await ouvertes(page)).toContain(GQ.vie)
   })
 })
 
@@ -860,7 +895,7 @@ test.describe('Accessibilité et mobile (CA-54)', () => {
     await expect(page.getByRole('list', { name: 'Ton fil vert' })).toBeVisible()
     await expect(page.locator('[role="tree"], [role="treeitem"]')).toHaveCount(0)
     expect(await page.locator('ul.fv-arbre ul.fv-enfants').count()).toBeGreaterThan(0)
-    expect(await page.locator('ul.fv-arbre > li').count()).toBe(14)
+    expect(await page.locator('ul.fv-arbre > li').count()).toBe(7) // les 7 autres sont encore ouvertes
     // Chaque contrôle est un vrai <button> ; aria-controls pointe un élément existant quand il est déplié.
     const orphelins = await page.evaluate(() =>
       [...document.querySelectorAll('[aria-controls]')].filter((e) => !document.getElementById(e.getAttribute('aria-controls')!)).length,
@@ -952,7 +987,7 @@ test.describe('Accessibilité et mobile (CA-54)', () => {
       const ctx = await browser.newContext({ ...testInfo.project.use, baseURL, colorScheme: mode })
       const page = await ctx.newPage()
       await injecter(page, fiches(ARBRE))
-      const r = await contrastes(page, ['.fv-q', '.fv-r', '.fv-r.jsnp', '.fv-loin', '.fv-vu', '.fv-renvoi-q', '.fv-bilan', 'p.doux'])
+      const r = await contrastes(page, ['.fv-q', '.fv-r', '.fv-chevron', '.fv-ouvertes .btn-deplier', '.fv-loin', '.fv-vu', '.fv-renvoi-q', '.fv-bilan', 'p.doux'])
       for (const c of r) {
         expect(c.ratio, `${mode} ${c.s} présent`).not.toBe(-1)
         expect(c.ratio, `${mode} ${c.s}`).toBeGreaterThanOrEqual(4.5)
@@ -969,19 +1004,21 @@ test.describe('Accessibilité et mobile (CA-54)', () => {
 
   test('les réponses du fil vert sont vertes (réservé au fil vert) et les « ? » sont neutres', async ({ page }) => {
     await injecter(page, fiches(ARBRE))
-    const couleurs = await page.evaluate(() => ({
-      r: getComputedStyle(document.querySelector('button.fv-r:not(.jsnp)')!).color,
-      j: getComputedStyle(document.querySelector('button.fv-r.jsnp')!).color,
-    }))
-    expect(couleurs.r).not.toBe(couleurs.j)
+    const r = await page.locator('button.fv-r:not(.jsnp)').first().evaluate((el) => getComputedStyle(el).color)
+    // Un « ? » ne s'affiche plus que pour la question d'entrée d'une branche encore ouverte.
+    await page.goto('/#/filvert/qa2')
+    const j = await page.locator('button.fv-r.jsnp').evaluate((el) => getComputedStyle(el).color)
+    expect(r).not.toBe(j)
   })
 
-  test('la navigation au clavier : les lignes sont atteintes dans l\'ordre de lecture (Tab) et Entrée déplie', async ({ page, browserName }) => {
+  test('la navigation au clavier : les lignes sont atteintes dans l\'ordre de lecture (Tab) et Entrée sur le chevron replie', async ({ page, browserName }) => {
     test.skip(browserName === 'webkit', 'Tab sous WebKit/Linux ne parcourt pas les boutons par défaut')
     await injecter(page, fiches(ARBRE))
-    await boutonQ(page, GQ.vie).focus()
+    await chevron(page, GQ.vie).focus()
     await page.keyboard.press('Enter')
-    await expect(boutonQ(page, GQ.vie)).toHaveAttribute('aria-expanded', 'false')
+    await expect(chevron(page, GQ.vie)).toHaveAttribute('aria-expanded', 'false')
+    await page.keyboard.press('Tab')
+    await expect(page.locator('button.fv-q:focus')).toContainText('la vie')
     await page.keyboard.press('Tab')
     await expect(page.locator('button.fv-r:focus')).toContainText('Rép Vie')
   })

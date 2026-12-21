@@ -25,7 +25,7 @@ import { Icone } from '../../ui/Icone'
 import { IndicateurScience } from '../../ui/IndicateurScience'
 import { cheminHistorique, cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { Introuvable } from '../bientot/Bientot'
 import { BoutonApprofondir } from '../approfondir/BoutonApprofondir'
@@ -112,6 +112,9 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
   /** Réponse qui vient d'être rétablie : quand elle a quitté les écartées, le focus est replacé. */
   const retablie = useRef<string | null>(null)
   const deplierEcartees = useRef<HTMLButtonElement>(null)
+  /** Réponse dont on vient de fermer la feuille « Nouvelle sous-question » : la première sous-question remplace
+   * le bouton d'origine par celui de la liste dépliée, le focus y est replacé (au lieu du titre). */
+  const ajoutSous = useRef<string | null>(null)
   const q = questionActive(etat, id)
   const { ordre, ecartees } = classementEffectif(etat, id)
 
@@ -122,6 +125,15 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
     ;(deplierEcartees.current ?? document.getElementById('titre-ecran'))?.focus()
   })
 
+  // Après la fermeture de la feuille (rendu suivant) : cet effet passe après le retour de focus de la feuille.
+  useEffect(() => {
+    const r = ajoutSous.current
+    if (r === null || feuille) return
+    ajoutSous.current = null
+    const b = [...document.querySelectorAll<HTMLElement>('[data-ajout-sous]')].find((el) => el.dataset.ajoutSous === r)
+    if (b && document.activeElement !== b) b.focus({ preventScroll: true })
+  })
+
   if (!q) return <Introuvable />
 
   const filVert = questionDansFilVert(etat, id)
@@ -130,7 +142,8 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
   const changements = historiqueQuestion(etat, id).length
   // Le sommet de la pile est cet écran ; `parent` y est déjà (route) : le contexte en tient compte.
   const ctx = contexteQuestion(etat, nav.pile) ?? { chemin: [id], ici: parent ?? null }
-  const ariane = libellesAriane(etat, ctx.chemin)
+  // Fil d'Ariane sans la question courante (déjà en titre), masqué s'il ne reste que « Accueil » (Design, phase 2).
+  const ariane = libellesAriane(etat, ctx.chemin.slice(0, -1))
   const ici = ctx.ici
   const retirable = ici !== null && !(ici === RACINE && estDernierEndroit(etat, id, RACINE))
   const fermer = () => {
@@ -205,17 +218,17 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
         </>
       }
     >
-      <nav className="ariane" aria-label="Fil d'Ariane">
-        <ol>
-          {ariane.map((a, i) => (
-            <li key={i} aria-current={i === ariane.length - 1 ? 'page' : undefined}>
-              {a}
-            </li>
-          ))}
-        </ol>
-      </nav>
+      {ariane.length > 1 && (
+        <nav className="ariane" aria-label="Fil d'Ariane">
+          <ol>
+            {ariane.map((a, i) => (
+              <li key={i}>{typo(a)}</li>
+            ))}
+          </ol>
+        </nav>
+      )}
       <h1 className="titre-page texte-libre" id="titre-ecran" tabIndex={-1}>
-        {q.texte}
+        {typo(q.texte)}
       </h1>
       {ici === null && (
         <div className="note">
@@ -226,6 +239,12 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
         </div>
       )}
       <AussiSous id={id} ici={ici} />
+      {ici !== null && !filVert && (
+        // Design, phase 2 : dire pourquoi sa n°1 n'est pas verte.
+        <p className="note petit note-hors-fil">
+          Hors de ton fil vert : elle est rangée sous une réponse qui n'est pas une n°1 (ici ou plus haut).
+        </p>
+      )}
       <section aria-labelledby="t-rep">
         <div className="titre-section">
           <div>
@@ -297,30 +316,49 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
                         <IndicateurScience niveau={niveau} />
                       </p>
                     )}
-                    <button
-                      type="button"
-                      className="btn-deplier"
-                      aria-expanded={ouvert}
-                      aria-controls={`sous-${i}`}
-                      aria-label={`Sous-questions (${nbSous}) de la réponse n°${rang}`}
-                      onClick={() => setDeplies((d) => ({ ...d, [x]: !ouvert }))}
-                    >
-                      <Icone nom={ouvert ? 'bas' : 'droite'} petite /> Sous-questions ({nbSous})
-                    </button>
-                    {ouvert && (
-                      <ul className="sousq" id={`sous-${i}`}>
-                        <LignesSousQuestions reponseId={x} />
-                        <li>
-                          <button
-                            type="button"
-                            className="btn-texte btn-sous-q"
-                            aria-label={`Sous-question sous la réponse n°${rang}`}
-                            onClick={() => setFeuille({ type: 'sousQuestion', reponseId: x })}
-                          >
-                            <Icone nom="plus" petite /> Sous-question
-                          </button>
-                        </li>
-                      </ul>
+                    {nbSous === 0 ? (
+                      // Pas de « Sous-questions (0) » (Design, phase 2) : seulement « + Sous-question » sur la n°1 ;
+                      // pour les autres, depuis l'écran de la réponse.
+                      tete && (
+                        <button
+                          type="button"
+                          className="btn-texte btn-sous-q"
+                          aria-label={`Sous-question sous la réponse n°${rang}`}
+                          data-ajout-sous={x}
+                          onClick={() => setFeuille({ type: 'sousQuestion', reponseId: x })}
+                        >
+                          <Icone nom="plus" petite /> Sous-question
+                        </button>
+                      )
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="btn-deplier"
+                          aria-expanded={ouvert}
+                          aria-controls={`sous-${i}`}
+                          aria-label={`Sous-questions (${nbSous}) de la réponse n°${rang}`}
+                          onClick={() => setDeplies((d) => ({ ...d, [x]: !ouvert }))}
+                        >
+                          <Icone nom={ouvert ? 'bas' : 'droite'} petite /> Sous-questions ({nbSous})
+                        </button>
+                        {ouvert && (
+                          <ul className="sousq" id={`sous-${i}`}>
+                            <LignesSousQuestions reponseId={x} />
+                            <li>
+                              <button
+                                type="button"
+                                className="btn-texte btn-sous-q"
+                                aria-label={`Sous-question sous la réponse n°${rang}`}
+                                data-ajout-sous={x}
+                                onClick={() => setFeuille({ type: 'sousQuestion', reponseId: x })}
+                              >
+                                <Icone nom="plus" petite /> Sous-question
+                              </button>
+                            </li>
+                          </ul>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -396,7 +434,7 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
       {ajout && <FormulaireReponse questionId={id} onFermer={() => setAjout(false)} />}
       {feuille?.type === 'menu' && (
         <Feuille titre="Cette question" onFermer={fermer}>
-          <p className="apercu-idee texte-libre">{q.texte}</p>
+          <p className="apercu-idee texte-libre">{typo(q.texte)}</p>
           <button type="button" className="btn btn-plein" data-focus onClick={() => setFeuille({ type: 'renommer' })}>
             Renommer
           </button>
@@ -409,7 +447,7 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
                 {ici === RACINE ? 'Retirer des grandes questions' : "Retirer d'ici"}
               </button>
               {ici !== RACINE && (
-                <p className="petit doux texte-libre">Ici : sous « {couper(surUneLigne(texteReponse(etat, ici)), 60)} »</p>
+                <p className="petit doux texte-libre">Ici : sous {guillemets(couper(surUneLigne(texteReponse(etat, ici)), 60))}</p>
               )}
             </>
           )}
@@ -446,10 +484,13 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
         <FormulaireQuestion
           titre="Nouvelle sous-question"
           bouton="Ajouter"
-          note={`Sous « ${couper(surUneLigne(texteReponse(etat, feuille.reponseId)), 60)} »`}
+          note={`Sous ${guillemets(couper(surUneLigne(texteReponse(etat, feuille.reponseId)), 60))}`}
           action={(e, t) => ajouterSousQuestion(e, feuille.reponseId, t)}
           messageOk="Sous-question ajoutée"
-          onFermer={fermer}
+          onFermer={() => {
+            ajoutSous.current = feuille.reponseId
+            fermer()
+          }}
         />
       )}
       {reordonner && <Reordonner questionId={id} onFermer={() => setReordonner(false)} />}

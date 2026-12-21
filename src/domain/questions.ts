@@ -36,17 +36,6 @@ export function grandesQuestions(etat: Etat): GrandeQuestion[] {
   return sortie
 }
 
-export function estGrandeQuestion(etat: Etat, questionId: string): boolean {
-  return grandesQuestions(etat).some((g) => g.question.id === questionId)
-}
-
-/** Prochain `ordre` en bas des grandes questions. */
-export function ordreSuivantRacine(etat: Etat): number {
-  let max = -1
-  for (const r of indexDe(etat).rattachementsParParent.get(RACINE) ?? []) if (!r.supprimeLe && r.ordre > max) max = r.ordre
-  return Math.floor(max) + 1
-}
-
 /** Questions proposées pour y ranger une réponse : grandes questions dans l'ordre de l'Accueil, puis les autres. */
 export function questionsPourRanger(etat: Etat): Question[] {
   const gq = grandesQuestions(etat).map((g) => g.question)

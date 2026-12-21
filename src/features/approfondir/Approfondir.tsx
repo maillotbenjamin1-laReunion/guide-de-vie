@@ -11,14 +11,14 @@ import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
 import { libelleEcran } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { useEcritureControlee } from '../contradictions/ecritureControlee'
 import { CarteProposition } from './Cartes'
 import { Etape1 } from './Etape1'
 import { Etape2, type ErreurAnalyse } from './Etape2'
 import { lireReprise, oublierReprise } from './reprise'
-import { messageFin, sujetDe, texteCompte, texteIgnorees, texteNonTraitees, texteTerminer } from './textes'
+import { MESSAGE_NON_CLOSE, messageFin, sujetDe, texteCompte, texteIgnorees, texteNonTraitees, texteTerminer } from './textes'
 
 /**
  * Écritures de la session en file : une seule à la fois, la plus récente l'emporte (une frappe = une demande).
@@ -233,10 +233,19 @@ export function Approfondir() {
         enCours.current = false // rien n'est écrit, on reste sur les cartes
         return
       }
-      await persistance.fermer()
+      // L'écriture est faite : à partir d'ici, plus jamais de réécriture (le verrou reste pris), même si la
+      // clôture de la session échoue (relecture finale, point 3).
+      let close = true
+      try {
+        await persistance.fermer()
+      } catch {
+        close = false
+      }
       // « Revoir » a déjà ouvert l'autre question ; revenir ici plus tard ramène à l'écran précédent.
       if (issue !== 'revoir') nav.retour()
-      if (issue === 'ecrit') toast(message)
+      if (!close) toast(MESSAGE_NON_CLOSE, { duree: 8000 })
+      else if (issue === 'ecrit') toast(message)
+      return
     } catch {
       // Verrou gardé après un succès : l'écran se ferme, un 2e tap sur « Terminer » ne doit rien réécrire.
       enCours.current = false
@@ -286,22 +295,20 @@ export function Approfondir() {
         </div>
         <p className="petit doux">L’IA ne change jamais ton fil vert : c’est toi qui réordonnes.</p>
         <ul className="liste-props">
-          {ORDRE_TYPES.flatMap((t) => {
-            const groupe = s.propositions.filter((p) => p.type === t)
-            return groupe.map((p, i) => (
+          {/* Compteur global « k sur N » (Design, phase 2), dans l'ordre d'affichage (par type). */}
+          {ORDRE_TYPES.flatMap((t) => s.propositions.filter((p) => p.type === t)).map((p, i, toutes) => (
               <CarteProposition
                 key={p.id}
                 p={p}
                 k={i + 1}
-                n={groupe.length}
+                n={toutes.length}
                 ctx={ctx}
                 rangSiAcceptee={rangs.get(p.id)}
                 focus={focusCarte === p.id}
                 onDecider={(d) => deciderCarte(p.id, d)}
                 onModifier={modifierCarte}
               />
-            ))
-          })}
+          ))}
         </ul>
       </>
     )
@@ -333,7 +340,7 @@ export function Approfondir() {
       {reprise && (
         <Feuille titre="Reprendre ton approfondissement ?" centre bloquante onFermer={() => setReprise(false)}>
           <p className="texte-libre">
-            Sur « {couper(surUneLigne(sujet), 80)} », étape {etape} sur 3.
+            Sur {guillemets(couper(surUneLigne(sujet), 80))}, étape {etape} sur 3.
           </p>
           <button type="button" className="btn btn-principal btn-plein" data-focus onClick={() => setReprise(false)}>
             Reprendre

@@ -82,7 +82,7 @@ describe('écran Sauvegarde', () => {
   it('jamais sauvegardé : le dit, et indique stockage protégé / appli installée', async () => {
     await ouvrirSauvegarde()
     expect(await screen.findByText('Jamais sauvegardé')).toBeInTheDocument()
-    expect(screen.getByText('Aucun changement depuis')).toBeInTheDocument()
+    expect(screen.getByText('Aucun changement non sauvegardé')).toBeInTheDocument()
     expect(screen.getByText(/Stockage protégé :/)).toHaveTextContent('Stockage protégé : non')
     expect(screen.getByText(/Appli installée sur l'écran d'accueil :/)).toHaveTextContent(
       "Appli installée sur l'écran d'accueil : non",
@@ -96,7 +96,7 @@ describe('écran Sauvegarde', () => {
       { cle: 'modifsDepuisSauvegarde', valeur: 14 },
     ])
     await ouvrirSauvegarde()
-    expect(await screen.findByText('14 changements depuis')).toBeInTheDocument()
+    expect(await screen.findByText('14 changements non sauvegardés')).toBeInTheDocument()
     expect(screen.getByText(/\(il y a 9 jours\)/)).toBeInTheDocument()
   })
 
@@ -113,7 +113,7 @@ describe('écran Sauvegarde', () => {
     expect(contenu.donnees.idees).toEqual([idee('i1', 'Une idée à garder')])
 
     expect(await screen.findByText(/\(aujourd'hui\)/)).toBeInTheDocument()
-    expect(screen.getByText('Aucun changement depuis')).toBeInTheDocument()
+    expect(screen.getByText('Aucun changement non sauvegardé')).toBeInTheDocument()
     expect(lireSuivi(await db.meta.toArray()).derniereSauvegardeLe).toBeDefined()
     expect(screen.getByRole('status')).toHaveTextContent(`Fichier téléchargé : ${telechargements[0].nom}`)
   })
@@ -153,13 +153,13 @@ describe('écran Sauvegarde', () => {
         await ecrire([{ table: 'idees', fiche: idee('i3', 'pendant le partage') }])
       })
       const u = await ouvrirSauvegarde()
-      expect(await screen.findByText('2 changements depuis')).toBeInTheDocument()
+      expect(await screen.findByText('2 changements non sauvegardés')).toBeInTheDocument()
       await u.click(screen.getByRole('button', { name: 'Exporter maintenant' }))
       await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
       const f: File = share.mock.calls[0][0].files[0]
       expect(JSON.parse(await f.text()).donnees.idees.map((i: Idee) => i.id).sort()).toEqual(['i1', 'i2'])
       expect(await screen.findByText(/\(aujourd'hui\)/)).toBeInTheDocument()
-      expect(await screen.findByText('1 changement depuis')).toBeInTheDocument()
+      expect(await screen.findByText('1 changement non sauvegardé')).toBeInTheDocument()
       expect(lireSuivi(await db.meta.toArray()).modifsDepuisSauvegarde).toBe(1)
     })
 
@@ -322,7 +322,7 @@ describe('bandeau Safari (CA-13)', () => {
   it('dans un onglet Safari sur iPhone : bandeau + « Comment installer »', async () => {
     iPhone(false)
     const u = await ouvrir('#/')
-    expect(await screen.findByText("Tu es dans Safari : ces données sont séparées de l'appli installée.")).toBeInTheDocument()
+    expect(await screen.findByText("Safari : ces données sont séparées de l'appli installée.")).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Comment installer' }))
     const feuille = await screen.findByRole('dialog', { name: "Installer l'appli" })
     expect(feuille).toHaveTextContent("Sur l'écran d'accueil")
@@ -334,7 +334,7 @@ describe('bandeau Safari (CA-13)', () => {
     iPhone(true)
     await ouvrir('#/')
     await screen.findByRole('heading', { level: 1, name: 'Guide de vie' })
-    expect(screen.queryByText(/Tu es dans Safari/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Safari : ces données/)).not.toBeInTheDocument()
     window.location.hash = '#/sauvegarde'
     expect(await screen.findByText(/Appli installée sur l'écran d'accueil :/)).toHaveTextContent('oui ✓')
   })
@@ -342,6 +342,6 @@ describe('bandeau Safari (CA-13)', () => {
   it('sur ordinateur : pas de bandeau', async () => {
     await ouvrir('#/')
     await screen.findByRole('heading', { level: 1, name: 'Guide de vie' })
-    expect(screen.queryByText(/Tu es dans Safari/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Safari : ces données/)).not.toBeInTheDocument()
   })
 })

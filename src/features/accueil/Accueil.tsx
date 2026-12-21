@@ -2,7 +2,7 @@ import { fmtIdee } from '../../domain/dates'
 import { ideesATrier } from '../../domain/idees'
 import { useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets } from '../../ui/texte'
 import { Icone } from '../../ui/Icone'
 import { useNavigation } from '../../ui/Navigation'
 import { BandeauContradictions } from '../contradictions/Marques'
@@ -39,7 +39,7 @@ export function Accueil() {
             <span className="lq">Idées à trier ({idees.length})</span>
             {derniere ? (
               <span className="petit doux idees-apercu">
-                « {couper(surUneLigne(derniere.texte), 60)} » · {fmtIdee(derniere.creeLe)}
+                {guillemets(couper(surUneLigne(derniere.texte), 60))} · {fmtIdee(derniere.creeLe)}
               </span>
             ) : (
               <span className="petit doux">Rien à trier</span>

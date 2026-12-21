@@ -14,7 +14,7 @@ import {
   retirerSoutien,
   soutenirReponse,
   supprimerAstuce,
-  supprimerReponse,
+  suppressionReponse,
   type Contexte,
 } from './actions'
 import { astucesTriees, lireDeclencheurs, soutiensDeLAstuce, soutiensDeLaReponse, texteDeclencheurs } from './astuces'
@@ -131,7 +131,17 @@ describe('liens « soutient » (CA-47)', () => {
     expect(soutiensDeLaReponse(retire, 'a1')).toEqual([])
     expect(() => retirerSoutien(retire, `${id}>a1`)).toThrow("Ce lien « soutient » n'existe plus.")
     const refait = soutenirReponse(retire, id, 'a1', horloge(8))
-    expect(refait[0].fiche).toEqual({ id: `${id}>a1`, astuceId: id, reponseId: 'a1', creeLe: J(8), modifieLe: J(8) })
+    expect(refait[0].fiche).toEqual({
+      id: `${id}>a1`,
+      astuceId: id,
+      reponseId: 'a1',
+      creeLe: J(8),
+      modifieLe: J(8),
+      evenements: [
+        { type: 'fait', le: J(6) },
+        { type: 'retire', le: J(7) },
+      ],
+    })
     expect(retire.soutiens.size).toBe(1)
   })
 
@@ -139,7 +149,7 @@ describe('liens « soutient » (CA-47)', () => {
     const { etat, id } = avecAstuce()
     let e = appliquer([...soutenirReponse(etat, id, 'a1', horloge(6)), ...soutenirReponse(etat, id, 'b1', horloge(6))], etat)
     // Réponse supprimée : plus dans « Soutient ».
-    e = appliquer(supprimerReponse(e, 'a1', horloge(7)), e)
+    e = appliquer(suppressionReponse(e, 'a1', horloge(7)).ecritures, e)
     expect(soutiensDeLAstuce(e, id).map((s) => s.reponseId)).toEqual(['b1'])
     // Astuce supprimée : plus dans « Soutenue par ».
     e = appliquer(supprimerAstuce(e, id, horloge(8)), e)

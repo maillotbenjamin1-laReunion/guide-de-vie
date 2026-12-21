@@ -33,7 +33,7 @@ import { useNavigation } from '../../ui/Navigation'
 import { CorpsAstuce } from '../../ui/Resultats'
 import { SelecteurAstuce, SelecteurReponse } from '../../ui/Selecteur'
 import { MESSAGE_SOUTIEN } from '../astuces/textes'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { Introuvable } from '../bientot/Bientot'
 import { BoutonApprofondir } from '../approfondir/BoutonApprofondir'
 import { useEcritureControlee } from '../contradictions/ecritureControlee'
@@ -47,7 +47,7 @@ import { etiquetteRang } from './etiquette'
 import { ModifierReponse } from './ModifierReponse'
 import { useVerrou } from '../../ui/verrou'
 
-const raisonDe = (e: { raison?: string }) => e.raison && <p className="citation texte-libre">« {e.raison} »</p>
+const raisonDe = (e: { raison?: string }) => e.raison && <p className="citation texte-libre">{guillemets(e.raison)}</p>
 
 function Entree({ e }: { e: EntreeReponse }) {
   if (e.type === 'sousQuestion' || e.type === 'sousQuestionRetiree') return <EntreeSousQuestion e={e} />
@@ -71,7 +71,7 @@ function Entree({ e }: { e: EntreeReponse }) {
           <strong>{fmtJourAnnee(e.date)}</strong> · {e.enN1 ? 'réponse ajoutée en n°1' : 'réponse ajoutée'}
           {via && <span className="doux"> ({via})</span>}
         </p>
-        <p className="petit texte-libre">« {e.texte} »</p>
+        <p className="petit texte-libre">{guillemets(e.texte)}</p>
       </li>
     )
   return (
@@ -81,10 +81,10 @@ function Entree({ e }: { e: EntreeReponse }) {
       </p>
       {e.texteChange && (
         <>
-          <p className="petit texte-libre">« {e.texte} »</p>
+          <p className="petit texte-libre">{guillemets(e.texte)}</p>
           <details>
-            <summary className="petit">Avant : « {couper(surUneLigne(e.ancienTexte), 30)} »</summary>
-            <p className="citation texte-libre">« {e.ancienTexte} »</p>
+            <summary className="petit">Avant : {guillemets(couper(surUneLigne(e.ancienTexte), 30))}</summary>
+            <p className="citation texte-libre">{guillemets(e.ancienTexte)}</p>
           </details>
         </>
       )}
@@ -106,7 +106,7 @@ type Feuilles = 'modifier' | 'sousQuestion' | 'supprimer' | 'marquer' | 'accroch
  * « Contredit (N) » avec « Marquer une contradiction » (CA-36, CA-39), « Sous-questions (N) » (CA-25), son
  * historique (versions, rangs, sous-questions, contradictions) et « Supprimer cette réponse… » avec « Écarter »
  * proposé d'abord (CA-29). Écarter ou supprimer la n°1 fait monter la suivante : simulé d'abord (CA-37).
- * « Ce qu'en dit la science » juste après « Pourquoi j'y crois » (CA-S1, étape 10). « Soutenue par (N astuces) » avec
+ * « Ce qu'en dit la science » juste après « Pourquoi j'y crois » (CA-S1, étape 10). « Astuces qui la soutiennent (N) » avec
  * « Accrocher une astuce » et « Retirer » par lien (CA-47, étape 12 ; ne touche ni au classement ni au fil vert).
  */
 export function Reponse({ id }: { id: string }) {
@@ -255,10 +255,10 @@ export function Reponse({ id }: { id: string }) {
         {etiquetteRang(rang, ecartee, filVert)}
       </p>
       <h1 className={filVert ? 'grand-texte n1 texte-libre' : 'grand-texte texte-libre'} id="titre-ecran" tabIndex={-1}>
-        {v.texte}
+        {typo(v.texte)}
       </h1>
       <button type="button" className="btn-texte petit repond-a" onClick={() => aller(cheminQuestion(q.id))}>
-        Répond à : {q.texte}
+        Répond à : {typo(q.texte)}
       </button>
       <section className="carte carte-pad" aria-labelledby="t-pourquoi">
         <h2 id="t-pourquoi" className="section-titre">
@@ -287,10 +287,10 @@ export function Reponse({ id }: { id: string }) {
                 <button
                   type="button"
                   className="btn-texte btn-retirer-contra"
-                  aria-label={`Retirer le lien « contredit » avec « ${couper(surUneLigne(texteReponse(etat, l.autre)), 40)} »`}
+                  aria-label={`Ce n'est plus une contradiction avec « ${couper(surUneLigne(texteReponse(etat, l.autre)), 40)} »`}
                   onClick={() => void retirerLien(l.contradiction.id)}
                 >
-                  Retirer
+                  Ce n'est plus une contradiction
                 </button>
               </li>
             ))}
@@ -309,7 +309,7 @@ export function Reponse({ id }: { id: string }) {
       </section>
       <section className="carte carte-pad" aria-labelledby="t-soutenue">
         <h2 id="t-soutenue" className="section-titre">
-          Soutenue par ({soutiens.length} astuce{soutiens.length > 1 ? 's' : ''})
+          Astuces qui la soutiennent ({soutiens.length})
         </h2>
         {soutiens.length > 0 && (
           <ul className="liste liste-contredit">
@@ -327,7 +327,7 @@ export function Reponse({ id }: { id: string }) {
                     aria-label={`Retirer le lien avec l'astuce « ${couper(surUneLigne(astuce?.situation ?? ''), 40)} »`}
                     onClick={() => void retirerAstuce(s.id)}
                   >
-                    Retirer
+                    Retirer le lien
                   </button>
                 </li>
               )
@@ -399,7 +399,7 @@ export function Reponse({ id }: { id: string }) {
       {feuille === 'supprimer' && (
         <Feuille titre="Supprimer cette réponse ?" onFermer={fermer} centre>
           <p>
-            « {couper(surUneLigne(v.texte), 80)} » sera masquée. Rien n'est effacé : elle reste dans tes sauvegardes.
+            {guillemets(couper(surUneLigne(v.texte), 80))} sera masquée. Rien n'est effacé : elle reste dans tes sauvegardes.
             {phraseOrphelins(orphelins)}
           </p>
           {!ecartee && (

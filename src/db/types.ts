@@ -7,6 +7,18 @@
 
 export type Via = 'saisie' | 'idee' | 'approfondir'
 
+/**
+ * Un marquage (`fait`) ou un retrait (`retire`) PASSÉ d'un lien à id déterministe (rangement, contradiction,
+ * soutien). Le cycle en cours reste dans `creeLe` / `supprimeLe` de la fiche ; quand un lien retiré est refait, son
+ * cycle précédent est recopié ici (`domain/liens.ts`). À la fusion, les événements des deux appareils sont unis.
+ */
+export interface EvenementLien {
+  type: 'fait' | 'retire'
+  le: string
+  /** Origine d'un marquage (`fait`), si ce n'est pas une saisie. */
+  via?: Via
+}
+
 /** Champs communs aux entités modifiables. */
 export interface Modifiable {
   creeLe: string
@@ -32,6 +44,8 @@ export interface Rattachement extends Modifiable {
   ordre: number
   /** Question créée là par Approfondir (« via Approfondir » dans l'historique, CA-45). Absent : saisie. */
   via?: Via
+  /** Cycles passés (lien retiré puis refait). Facultatif : absent tant que le lien n'a jamais été refait. */
+  evenements?: EvenementLien[]
 }
 
 /** Une réponse appartient à UNE question ; son texte est dans ReponseVersion. */
@@ -72,6 +86,8 @@ export interface Contradiction extends Modifiable {
   b: string
   note?: string
   via?: Via
+  /** Cycles passés (lien retiré puis remarqué), voir `EvenementLien`. */
+  evenements?: EvenementLien[]
 }
 
 export interface Astuce extends Modifiable {
@@ -87,6 +103,8 @@ export interface Soutien extends Modifiable {
   id: string
   astuceId: string
   reponseId: string
+  /** Cycles passés (lien retiré puis refait), voir `EvenementLien`. */
+  evenements?: EvenementLien[]
 }
 
 export type NiveauScience =

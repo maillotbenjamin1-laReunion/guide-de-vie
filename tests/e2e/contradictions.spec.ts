@@ -349,7 +349,7 @@ test.describe('Marquer une contradiction (CA-36)', () => {
   test('marquer deux réponses déjà marquées, ou retirer puis remarquer : la même fiche est reprise', async ({ page }) => {
     await injecter(page, base({ liens: [lien(ID.l2, ID.h1)] }))
     await aller(page, `/r/${ID.l2}`)
-    await page.getByRole('button', { name: `Retirer le lien « contredit » avec « ${TXT.h1} »` }).click()
+    await page.getByRole('button', { name: `Ce n'est plus une contradiction avec « ${TXT.h1} »` }).click()
     await expect(toast(page, 'Lien « contredit » retiré')).toBeVisible()
     await expect(page.locator('section[aria-labelledby="t-contredit"]')).toContainText('Aucune contradiction marquée.')
     let toutes = (await dump(page)).contradictions
@@ -425,7 +425,7 @@ test.describe('Alerte avant écriture : Réordonner (CA-37)', () => {
     await expect(a).toContainText(`« ${TXT.h1} »`)
     await expect(a).toContainText(Q_HASARD)
     // Trois choix, dans l'ordre.
-    expect(await a.getByRole('button').allInnerTexts()).toEqual([GARDER, `Revoir « ${Q_HASARD} »`, ANNULER])
+    expect((await a.getByRole('button').allInnerTexts()).map((t) => t.replace(/[\u00A0\u202F]/g, ' '))).toEqual([GARDER, `Revoir « ${Q_HASARD} »`, ANNULER])
     // Rien n'est écrit tant que je n'ai pas décidé.
     expect((await classementsDe(page, 'seed-libre-arbitre')).length).toBe(avant)
   })
@@ -889,10 +889,10 @@ test.describe('Historique : « contradiction marquée / retirée » (CA-30)', ()
     await injecter(page, base())
     await marquer(page, ID.l2, TXT.h1)
     await expect(toast(page, 'Contradiction marquée des deux côtés')).toBeVisible()
-    await page.getByRole('button', { name: `Retirer le lien « contredit » avec « ${TXT.h1} »` }).click()
+    await page.getByRole('button', { name: `Ce n'est plus une contradiction avec « ${TXT.h1} »` }).click()
     await expect(toast(page, 'Lien « contredit » retiré')).toBeVisible()
     // Vue réponse.
-    const texteReponse = await page.locator('main').innerText()
+    const texteReponse = (await page.locator('main').innerText()).replace(/[\u00A0\u202F]/g, ' ')
     expect(texteReponse).toContain('contradiction marquée')
     expect(texteReponse).toContain('contradiction retirée')
     expect(texteReponse).toContain(`Contredit « ${TXT.h1} »`)

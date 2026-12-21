@@ -3,9 +3,7 @@ import { RACINE, type Question, type Rattachement } from '../db/types'
 import { construireEtat } from './etat'
 import { idRattachement } from './ids'
 import {
-  estGrandeQuestion,
   grandesQuestions,
-  ordreSuivantRacine,
   questionActive,
   questionsPourRanger,
 } from './questions'
@@ -36,8 +34,6 @@ describe('grandesQuestions', () => {
       ],
     })
     expect(grandesQuestions(etat).map((g) => g.question.id)).toEqual(['c', 'b', 'a'])
-    expect(estGrandeQuestion(etat, 'a')).toBe(true)
-    expect(estGrandeQuestion(etat, 'e')).toBe(false)
     expect(questionActive(etat, 'd')).toBeUndefined()
   })
 
@@ -49,14 +45,6 @@ describe('grandesQuestions', () => {
     expect(grandesQuestions(etat).map((g) => g.question.id)).toEqual(['x', 'z', 'y'])
   })
 
-  it('ordreSuivantRacine : après le plus grand ordre actif (0 si aucune)', () => {
-    expect(ordreSuivantRacine(construireEtat())).toBe(0)
-    const etat = construireEtat({
-      questions: [q('a'), q('b')],
-      rattachements: [ra('a', 3), ra('b', 9, { supprimeLe: J(2) })],
-    })
-    expect(ordreSuivantRacine(etat)).toBe(4)
-  })
 
   it('questionsPourRanger : grandes questions dans l’ordre, puis les autres par ordre alphabétique', () => {
     const etat = construireEtat({

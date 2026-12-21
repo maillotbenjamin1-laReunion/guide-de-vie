@@ -66,7 +66,7 @@ describe('alerte de contradiction (CA-37)', () => {
     expect(a.getByText('« Bêta »', { exact: false })).toBeInTheDocument()
     expect(a.getByText('Elle contredit ta n°1 :')).toBeInTheDocument()
     expect(a.getByText(MACHINE)).toBeInTheDocument()
-    const boutons = a.getAllByRole('button').map((b) => b.textContent)
+    const boutons = a.getAllByRole('button').map((b) => b.textContent?.replace(/\s/g, ' '))
     expect(boutons).toEqual(['Garder les deux, je tranche plus tard', 'Revoir « L\'être humain n\'est-il qu\'une machine b… »', 'Annuler mon changement'])
     expect(a.getByRole('button', { name: 'Garder les deux, je tranche plus tard' })).toHaveFocus()
     expect(alerte()).toHaveAttribute('aria-describedby')
@@ -175,7 +175,7 @@ describe('« Marquer une contradiction » (CA-36, CA-39)', () => {
     expect(ligne).not.toHaveTextContent('à trancher')
     expect(screen.getByRole('heading', { name: 'Contredit (1)' }).closest('section')).not.toHaveClass('bloc-contredit')
 
-    await u.click(screen.getByRole('button', { name: 'Retirer le lien « contredit » avec « Bêta »' }))
+    await u.click(screen.getByRole('button', { name: "Ce n'est plus une contradiction avec « Bêta »" }))
     expect(await screen.findByText('Lien « contredit » retiré')).toBeInTheDocument()
     expect(await screen.findByText('Aucune contradiction marquée.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Marquer une contradiction' })).toHaveFocus()

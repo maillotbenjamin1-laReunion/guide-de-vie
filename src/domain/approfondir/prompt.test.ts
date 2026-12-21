@@ -10,10 +10,9 @@ import {
   OPTIONS_PAR_DEFAUT,
   optionsEffectives,
   PREMIERE_LIGNE,
-  PRE_REMPLISSAGE_MAX,
   raisonIndisponible,
-  urlClaude,
   URL_CHATGPT,
+  URL_CLAUDE,
 } from './prompt'
 
 const tout = OPTIONS_PAR_DEFAUT
@@ -141,9 +140,8 @@ describe('construirePrompt (SPEC §4)', () => {
 })
 
 describe('ouvrir un service', () => {
-  it('claude.ai pré-rempli par ?q= si le texte est assez court ; sinon sans', () => {
-    expect(urlClaude('Bonjour & à toi ?')).toBe('https://claude.ai/new?q=Bonjour%20%26%20%C3%A0%20toi%20%3F')
-    expect(urlClaude('x'.repeat(PRE_REMPLISSAGE_MAX + 1))).toBe('https://claude.ai/new')
+  it('claude.ai et ChatGPT s’ouvrent sans pré-remplissage : le texte ne passe jamais par l’URL (décision de B)', () => {
+    expect(URL_CLAUDE).toBe('https://claude.ai/new')
     expect(URL_CHATGPT).toBe('https://chatgpt.com/')
   })
 })

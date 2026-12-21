@@ -5,6 +5,7 @@ import { useExporter } from '../sauvegarde/useExporter'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
 import { estInstallee, estIOS } from '../../ui/plateforme'
+import { typo } from '../../ui/texte'
 
 /**
  * CA-13 : appli ouverte dans un onglet Safari sur iOS (pas en mode installé).
@@ -18,7 +19,7 @@ export function BandeauSafari() {
     <>
       <div className="alerte">
         <Icone nom="alerte" />
-        <p>Tu es dans Safari : ces données sont séparées de l'appli installée.</p>
+        <p>{typo("Safari : ces données sont séparées de l'appli installée.")}</p>
         <button type="button" className="btn" onClick={() => setAide(true)}>
           Comment installer
         </button>

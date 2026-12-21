@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { fmtJourAnnee } from '../../domain/dates'
-import { arbreFilVert, bilanFilVert, cheminFilVert } from '../../domain/filVert'
+import { arbreFilVert, bilanFilVert, cheminFilVert, estMasqueDansLArbre, questionsOuvertes } from '../../domain/filVert'
 import { questionActive } from '../../domain/questions'
 import { libellesAriane } from '../../ui/ariane'
 import { useDonnees } from '../../ui/Donnees'
@@ -11,13 +11,16 @@ import { Introuvable } from '../bientot/Bientot'
 import { BandeauContradictions } from '../contradictions/Marques'
 import { TaVerite } from '../science/TaVerite'
 import { ArbreFilVert } from './Arbre'
+import { EncoreOuvertes } from './EncoreOuvertes'
 import { useReplis } from './replis'
 import { texteBilan } from './textes'
+import { guillemets } from '../../ui/texte'
 
 /**
  * Onglet Fil vert (CA-31 à CA-35) : « ce que je pense aujourd'hui », les réponses n°1 de question en question
  * depuis les grandes questions, sur 2 niveaux, puis « N questions plus loin » ; tout déplier / tout replier ;
- * bilan daté en bas, puis « Ta vérité » (CA-S8). Bandeau « N contradictions à trancher » en haut (CA-38).
+ * questions encore ouvertes regroupées en fin de liste (« Encore ouvertes (N) », CA-32) ; bilan daté en bas.
+ * Bandeau « N contradictions à trancher » en haut (CA-38), puis « Ta vérité » (CA-S8).
  */
 export function FilVert() {
   const etat = useDonnees()
@@ -25,6 +28,8 @@ export function FilVert() {
   const [annonce, setAnnonce] = useState('')
   const { racines } = arbreFilVert(etat)
   const bilan = bilanFilVert(etat)
+  const ouvertes = questionsOuvertes(etat)
+  const visibles = racines.filter((n) => !estMasqueDansLArbre(etat, n)).length
   // Date du jour à l'ouverture de l'écran.
   const [aujourdhui] = useState(() => fmtJourAnnee(new Date().toISOString()))
 
@@ -32,11 +37,14 @@ export function FilVert() {
     <Ecran titre="Fil vert">
       <p className="doux">Ce que je pense aujourd'hui : mes réponses n°1, de question en question.</p>
       <BandeauContradictions />
+      {/* Résumé « Ta vérité » (CA-S8, Design D9.6) en haut, sous le bandeau éventuel (décision de B, 2026-12-21). */}
+      {racines.length > 0 && <TaVerite etat={etat} />}
       {racines.length === 0 ? (
         <div className="note">Pas encore de grande question. Ajoute-en depuis l'Accueil : ton fil vert part de là.</div>
       ) : (
         <>
           {bilan.reponses === 0 && <div className="note">Ton fil vert se remplit quand tu mets une réponse en n°1.</div>}
+          {visibles > 0 && (
           <div className="rangee-btn">
             <button
               type="button"
@@ -59,15 +67,15 @@ export function FilVert() {
               Tout replier
             </button>
           </div>
+          )}
           <p className="sr" role="status">
             {annonce}
           </p>
-          <ArbreFilVert noeuds={racines} niveau={1} libelle="Ton fil vert" />
+          {visibles > 0 && <ArbreFilVert noeuds={racines} niveau={1} libelle="Ton fil vert" />}
+          <EncoreOuvertes ouvertes={ouvertes} />
           <p className="fv-bilan">
             Au {aujourdhui} : {texteBilan(bilan.reponses, bilan.jsnp)}
           </p>
-          {/* Résumé « Ta vérité » (CA-S8, Design D9.6), sous le bilan. */}
-          <TaVerite etat={etat} />
         </>
       )}
     </Ecran>
@@ -102,11 +110,14 @@ export function BrancheFilVert({ id }: { id: string }) {
         Fil vert : {q.texte}
       </h1>
       {noeud ? (
-        <ArbreFilVert noeuds={[noeud]} niveau={0} libelle={`Fil vert sous « ${q.texte} »`} />
+        <>
+          <ArbreFilVert noeuds={[noeud]} niveau={0} libelle={`Fil vert sous « ${q.texte} »`} />
+          <EncoreOuvertes ouvertes={questionsOuvertes(etat, noeud)} />
+        </>
       ) : (
         // La n°1 d'une question au-dessus a changé depuis (ou lien ancien) : la branche n'est plus retenue.
         <div className="note">
-          <p className="texte-libre">« {q.texte} » n'est plus dans ton fil vert : une réponse n°1 au-dessus a changé.</p>
+          <p className="texte-libre">{guillemets(q.texte)} n'est plus dans ton fil vert : une réponse n°1 au-dessus a changé.</p>
           <button type="button" className="btn" onClick={() => aller(cheminQuestion(id))}>
             Ouvrir la question
           </button>

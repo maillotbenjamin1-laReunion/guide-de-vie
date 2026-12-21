@@ -9,7 +9,7 @@ import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
 import { GlypheScience } from '../../ui/IndicateurScience'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { brouillonInitial, memeBrouillon, sourcesSaisies, type Brouillon, type Depart } from './brouillon'
 import { messageApresEvaluation } from './messages'
@@ -126,7 +126,7 @@ export function FeuilleEvaluation({ cible, cibleId, texte, onFermer, proposition
           {proposition ? 'Choisis un niveau pour valider.' : 'Choisis un niveau pour enregistrer.'}
         </p>
       )}
-      <p className="citation texte-libre sc-rappel">« {couper(surUneLigne(texte), 140)} »</p>
+      <p className="citation texte-libre sc-rappel">{guillemets(couper(surUneLigne(texte), 140))}</p>
       <form
         noValidate
         onSubmit={(e) => {

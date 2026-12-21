@@ -9,7 +9,7 @@ import {
   rangerIdeeEnQuestion,
   rangerIdeeEnReponse,
   renommerQuestion,
-  supprimerQuestion,
+  suppressionQuestion,
   type Contexte,
 } from './actions'
 import { classementEffectif, n1, rang } from './classement'
@@ -50,7 +50,7 @@ describe('grandes questions (CA-16)', () => {
     const e = renommerQuestion(etat, 'seed-vie', ' La vie ? ', ctx())
     expect(e).toEqual([{ table: 'questions', fiche: expect.objectContaining({ id: 'seed-vie', texte: 'La vie ?', modifieLe: J(17) }) }])
     expect(renommerQuestion(etat, 'seed-vie', "Qu'est-ce que la vie ?", ctx())).toEqual([])
-    const sup = faire(etat, supprimerQuestion(etat, 'seed-vie', ctx()))
+    const sup = faire(etat, suppressionQuestion(etat, 'seed-vie', ctx()).ecritures)
     expect(() => renommerQuestion(sup, 'seed-vie', 'x', ctx())).toThrow("Cette question n'existe plus.")
   })
 
@@ -86,7 +86,7 @@ describe('grandes questions (CA-16)', () => {
 
   it('supprimer : suppression logique (la fiche reste), disparaît des grandes questions', () => {
     const etat = seed()
-    const e = supprimerQuestion(etat, 'seed-mort', ctx())
+    const e = suppressionQuestion(etat, 'seed-mort', ctx()).ecritures
     expect(e[0].fiche).toMatchObject({ id: 'seed-mort', texte: 'Que penser de la mort ?', supprimeLe: J(17) })
     const apres = faire(etat, e)
     expect(apres.questions.has('seed-mort')).toBe(true)
@@ -192,7 +192,7 @@ describe('modifierReponse (CA-24)', () => {
 
   it('réponse de question supprimée : refusée', () => {
     const etat = avecReponse()
-    const sup = faire(etat, supprimerQuestion(etat, 'seed-vie', ctx()))
+    const sup = faire(etat, suppressionQuestion(etat, 'seed-vie', ctx()).ecritures)
     expect(() => modifierReponse(sup, 'id-1', { texte: 'x', pourquoi: '' }, ctx())).toThrow()
   })
 })

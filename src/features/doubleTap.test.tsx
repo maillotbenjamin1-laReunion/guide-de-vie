@@ -259,7 +259,7 @@ describe('double tap sur les actions qui écrivent sans formulaire : une seule �
 
   it('retirer un lien « contredit » depuis la réponse', async () => {
     const { avant } = await ouvrirSur('#/r/r1', 'Réponse Un')
-    await tapsRepetes(screen.getByRole('button', { name: /^Retirer le lien « contredit »/ }))
+    await tapsRepetes(screen.getByRole('button', { name: /^Ce n'est plus une contradiction avec/ }))
     await uneSeuleEcriture(avant)
   })
 
@@ -295,7 +295,7 @@ describe('double tap sur les actions qui écrivent sans formulaire : une seule �
     const { u, avant } = await ouvrirSur('#/r/r1', 'Réponse Un')
     await tapsRepetes(await boutonJaiVerifie(u))
     await uneSeuleEcriture(avant)
-    await u.click(await screen.findByRole('button', { name: /^Retirer le lien « contredit »/ }))
+    await u.click(await screen.findByRole('button', { name: /^Ce n'est plus une contradiction avec/ }))
     await waitFor(async () => expect(await modifs()).toBe(avant + 2))
   })
 })

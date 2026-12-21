@@ -12,6 +12,7 @@ import { JSNP, type ClassementVersion, type EvaluationScience, type NiveauScienc
 import { classementsDe, normaliser, type Classement } from './classement'
 import type { Etat } from './etat'
 import { indexDe } from './index'
+import { evenementsDuLien } from './liens'
 import { ajouteeEnN1, historiqueVersions, texteReponse, versionsDe, type EntreeVersion } from './reponses'
 import { evaluationsDe } from './science'
 
@@ -97,8 +98,12 @@ function entreesSousQuestions(etat: Etat, reponseId: string): EntreeSousQuestion
     const q = etat.questions.get(r.questionId)
     if (!q) continue
     const base = { questionId: q.id, texte: q.texte, reponseId }
-    sortie.push({ type: 'sousQuestion', date: r.creeLe, ...base, ...(r.via && r.via !== 'saisie' ? { via: r.via } : {}) })
-    if (r.supprimeLe) sortie.push({ type: 'sousQuestionRetiree', date: r.supprimeLe, ...base })
+    for (const e of evenementsDuLien(r))
+      sortie.push(
+        e.type === 'fait'
+          ? { type: 'sousQuestion', date: e.le, ...base, ...(e.via ? { via: e.via } : {}) }
+          : { type: 'sousQuestionRetiree', date: e.le, ...base },
+      )
   }
   return sortie
 }
@@ -120,8 +125,8 @@ export type EntreeContradiction =
   | ({ type: 'contradictionRetiree' } & ChampsContradiction)
 
 /**
- * Liens « contredit » d'une réponse, y compris retirés. Un lien retiré puis remarqué reprend la même fiche : seul
- * son dernier marquage (et son retrait éventuel) apparaît, comme pour un rangement.
+ * Liens « contredit » d'une réponse, y compris retirés. Un lien retiré puis remarqué reprend la même fiche ; tous ses
+ * cycles apparaissent (cycles passés dans `evenements`, `domain/liens.ts`), comme pour un rangement.
  */
 function entreesContradictions(etat: Etat, reponseId: string): (EntreeContradiction & { cle: string })[] {
   const sortie: (EntreeContradiction & { cle: string })[] = []
@@ -133,10 +138,13 @@ function entreesContradictions(etat: Etat, reponseId: string): (EntreeContradict
       texte: texteReponse(etat, reponseId),
       autreId,
       autreTexte: texteReponse(etat, autreId),
-      ...(c.via && c.via !== 'saisie' ? { via: c.via } : {}),
     }
-    sortie.push({ type: 'contradiction', date: c.creeLe, ...base, cle: c.id })
-    if (c.supprimeLe) sortie.push({ type: 'contradictionRetiree', date: c.supprimeLe, ...base, cle: c.id })
+    for (const e of evenementsDuLien(c))
+      sortie.push(
+        e.type === 'fait'
+          ? { type: 'contradiction', date: e.le, ...base, ...(e.via ? { via: e.via } : {}), cle: `${c.id}@${e.le}` }
+          : { type: 'contradictionRetiree', date: e.le, ...base, cle: `${c.id}@${e.le}` },
+      )
   }
   return sortie
 }
@@ -247,7 +255,7 @@ export function historiqueQuestion(etat: Etat, questionId: string): EntreeQuesti
         })
       else sortie.push({ ...e, reponseId: r.id, cle: `${r.id}:${e.date}` })
     }
-    for (const e of entreesSousQuestions(etat, r.id)) sortie.push({ ...e, cle: `${r.id}>${e.questionId}` })
+    for (const e of entreesSousQuestions(etat, r.id)) sortie.push({ ...e, cle: `${r.id}>${e.questionId}@${e.date}` })
     sortie.push(...entreesScience(etat, r.id))
   }
   // Un lien entre deux réponses de la même question n'apparaît qu'une fois.

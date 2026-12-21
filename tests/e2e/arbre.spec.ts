@@ -24,11 +24,12 @@ async function ouvrir(page: Page, route = '/') {
 }
 
 const liste = (page: Page) => page.locator('.liste-gq')
-const textesGQ = (page: Page) => page.locator('.liste-gq .lq').allInnerTexts()
+const textesGQ = async (page: Page) => (await page.locator('.liste-gq .lq').allInnerTexts()).map((t) => t.replace(/[\u00A0\u202F]/g, ' '))
 const ligneGQ = (page: Page, texte: string) => liste(page).locator('li.ligne-gq').filter({ has: page.locator('.lq', { hasText: texte }) })
 const toast = (page: Page, texte: string | RegExp) => page.getByRole('status').filter({ hasText: texte })
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation principale' })
-const arianeDe = (page: Page) => page.getByRole('navigation', { name: "Fil d'Ariane" }).locator('li').allInnerTexts()
+/** Fil d'Ariane de la vue question : sans la question affichée (déjà en titre), absent ([]) s'il ne resterait que « Accueil ». */
+const arianeDe = async (page: Page) => (await page.getByRole('navigation', { name: "Fil d'Ariane" }).locator('li').allInnerTexts()).map((t) => t.replace(/[\u00A0\u202F]/g, ' '))
 const titre = (page: Page, texte: string) => page.getByRole('heading', { level: 1, name: texte, exact: true })
 
 async function dump(page: Page): Promise<Dump> {
@@ -154,12 +155,30 @@ async function ajouterReponse(page: Page, texte: string, o: { pourquoi?: string;
 /** Vue question : ajoute une sous-question sous la réponse de rang `rang` (dépliée si besoin). */
 async function ajouterSousQuestion(page: Page, rang: number, texte: string) {
   const bouton = page.getByRole('button', { name: `Sous-question sous la réponse n°${rang}`, exact: true })
-  // Attendre l'un ou l'autre (isVisible ne patiente pas) : le bouton d'ajout, ou le bouton « Sous-questions (n) » replié.
   const replie = page.getByRole('button', { name: new RegExp(`^Sous-questions \\(\\d+\\) de la réponse n°${rang}$`), expanded: false })
+  const deplie = page.getByRole('button', { name: new RegExp(`^Sous-questions \\(\\d+\\) de la réponse n°${rang}$`), expanded: true })
+  await expect(page.locator('ol.liste-rep .rep-texte-btn').nth(rang - 1)).toBeVisible()
+  const d = page.getByRole('dialog', { name: 'Nouvelle sous-question' })
+  if ((await bouton.or(replie).count()) === 0) {
+    // Réponse autre que la n°1 sans sous-question : pas de « Sous-questions (0) » ni d'ajout dans la vue question
+    // (Design, phase 2) → depuis l'écran de la réponse, puis retour, sous-questions dépliées.
+    await page.locator('ol.liste-rep .rep-texte-btn').nth(rang - 1).click()
+    await page.getByRole('button', { name: 'Sous-question', exact: true }).click()
+    await expect(d).toBeVisible()
+    await d.getByRole('textbox', { name: 'Question' }).fill(texte)
+    await d.getByRole('button', { name: 'Ajouter', exact: true }).click()
+    await expect(d).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 2, name: /^Sous-questions \(\d+\)$/ })).toBeVisible()
+    await retour(page)
+    await expect(replie.or(deplie)).toBeVisible()
+    if (await replie.isVisible()) await replie.click()
+    await expect(page.locator('.sousq').getByText(texte, { exact: true })).toBeVisible()
+    return
+  }
+  // Attendre l'un ou l'autre (isVisible ne patiente pas) : le bouton d'ajout, ou le bouton « Sous-questions (n) » replié.
   await expect(bouton.or(replie)).toBeVisible()
   if (!(await bouton.isVisible())) await replie.click()
   await bouton.click()
-  const d = page.getByRole('dialog', { name: 'Nouvelle sous-question' })
   await expect(d).toBeVisible()
   await d.getByRole('textbox', { name: 'Question' }).fill(texte)
   await d.getByRole('button', { name: 'Ajouter', exact: true }).click()
@@ -170,12 +189,12 @@ async function ajouterSousQuestion(page: Page, rang: number, texte: string) {
 /** Vue question : touche une sous-question (dépliée) et attend son écran. */
 async function entrer(page: Page, texte: string) {
   // Les sous-questions des réponses repliées (autres que la n°1) sont dépliées au besoin.
-  const cible = (p: Page) => p.locator('.sousq .ligne-lien').filter({ has: p.locator('.lq', { hasText: new RegExp(`^${texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) })
+  const cible = (p: Page) => p.locator('.sousq .ligne-lien').filter({ has: p.locator('.lq', { hasText: new RegExp(`^${texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s')}$`) }) })
   if ((await cible(page).count()) === 0) {
     const replies = page.locator('ol.liste-rep .btn-deplier[aria-expanded="false"]')
     for (let i = (await replies.count()) - 1; i >= 0; i--) await replies.nth(i).click()
   }
-  await page.locator('.sousq .ligne-lien').filter({ has: page.locator('.lq', { hasText: new RegExp(`^${texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first().click()
+  await page.locator('.sousq .ligne-lien').filter({ has: page.locator('.lq', { hasText: new RegExp(`^${texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s')}$`) }) }).first().click()
   await expect(titre(page, texte)).toBeVisible()
 }
 
@@ -256,7 +275,7 @@ async function allerPar(page: Page, grande: string, ...suite: string[]) {
 test.describe('Sous-questions sous une réponse (CA-25, CA-18)', () => {
   test('une branche de 3 niveaux se construit : la sous-question apparaît sous sa réponse (vue question et vue réponse)', async ({ page }) => {
     await branche(page)
-    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B', 'Question C'])
+    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B'])
     await expect(page.locator('.rep.est-n1')).toContainText('Rép C1')
     // Vue réponse de B1 : « Sous-questions (1) » avec C.
     await retour(page)
@@ -302,11 +321,9 @@ test.describe('Sous-questions sous une réponse (CA-25, CA-18)', () => {
     await ajouterReponse(page, 'Un')
     await ajouterReponse(page, 'Deux')
     await ajouterSousQuestion(page, 1, 'Sous Un')
-    const bDeux = page.getByRole('button', { name: 'Sous-questions (0) de la réponse n°2' })
-    await expect(bDeux).toHaveAttribute('aria-expanded', 'false')
+    // Sans sous-question, la n°2 n'a ni « Sous-questions (0) » ni « + Sous-question » (Design, phase 2).
+    await expect(page.getByRole('button', { name: /^Sous-questions \(0\)/ })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Sous-question sous la réponse n°2' })).toHaveCount(0)
-    await bDeux.click()
-    await expect(bDeux).toHaveAttribute('aria-expanded', 'true')
     await ajouterSousQuestion(page, 2, 'Sous Deux')
     await expect(page.getByRole('button', { name: 'Sous-questions (1) de la réponse n°2' })).toHaveAttribute('aria-expanded', 'true')
     const bUn = page.getByRole('button', { name: 'Sous-questions (1) de la réponse n°1' })
@@ -387,7 +404,7 @@ test.describe('« Ranger aussi sous… » : un pont, la même question aux deux 
     await sousH1.click()
     // Même question : même titre, mêmes réponses, même classement.
     await expect(titre(page, 'Question C renommée')).toBeVisible()
-    expect(await arianeDe(page)).toEqual(['Accueil', H, 'Question C renommée'])
+    expect(await arianeDe(page)).toEqual(['Accueil', H])
     await expect.poll(() => page.locator('ol.liste-rep > li').evaluateAll((l) => l.map((li) => (li.querySelector('.jsnp') ? '?' : (li.querySelector('.rep-texte-btn .texte-libre')?.textContent ?? '').trim())))).toEqual(['Rép C1', '?', 'Rép C2'])
     // Et de ce côté, « Aussi sous » ramène vers B1.
     const retourB = page.locator('.liste-aussi button.aussi')
@@ -418,10 +435,10 @@ test.describe('« Ranger aussi sous… » : un pont, la même question aux deux 
     await allerPar(page, G, H)
     const aussi = page.locator('.liste-aussi button.aussi')
     await expect(aussi).toContainText('Aussi dans tes grandes questions')
-    expect(await arianeDe(page)).toEqual(['Accueil', G, H])
+    expect(await arianeDe(page)).toEqual(['Accueil', G])
     await aussi.click()
     await expect(titre(page, H)).toBeVisible()
-    expect(await arianeDe(page)).toEqual(['Accueil', H])
+    expect(await arianeDe(page)).toEqual([])
     await expect(page.locator('.liste-aussi')).toContainText(`Aussi sous : « ${G} › Rép G1 »`)
   })
 
@@ -437,7 +454,7 @@ test.describe('« Ranger aussi sous… » : un pont, la même question aux deux 
     await expect(d.getByText('Aucune réponse trouvée.')).toBeVisible()
     await d.getByRole('button', { name: 'Annuler' }).click()
     await expect(d).toHaveCount(0)
-    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B', 'Question C'])
+    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B'])
     // Déjà rangée sous B1 : B1 n'est pas proposée à C.
     const m2 = await menuQuestion(page)
     await m2.getByRole('button', { name: 'Ranger aussi sous…' }).click()
@@ -472,33 +489,38 @@ test.describe('Fil d\'Ariane (CA-17, CA-26)', () => {
     await rangerAussiSous(page, 'Rép H1')
     await expect(toast(page, 'Rangée aussi sous')).toBeVisible()
     // Chemin d'arrivée par G > B.
-    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B', 'Question C'])
+    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B'])
     // Chemin d'arrivée par H.
     await allerPar(page, H, 'Question C')
-    expect(await arianeDe(page)).toEqual(['Accueil', H, 'Question C'])
+    expect(await arianeDe(page)).toEqual(['Accueil', H])
     // Depuis la recherche : le plus court (2 niveaux par H, pas 3 par G).
     await nav(page).getByRole('button', { name: 'Chercher' }).click()
     await page.getByRole('searchbox', { name: 'Chercher' }).fill('Question C')
     await page.getByRole('region', { name: /^Questions/ }).getByRole('button', { name: /Question C/ }).first().click()
     await expect(titre(page, 'Question C')).toBeVisible()
-    expect(await arianeDe(page)).toEqual(['Accueil', H, 'Question C'])
+    expect(await arianeDe(page)).toEqual(['Accueil', H])
     // Rechargement : plus de pile, le plus court chemin aussi.
     await page.reload()
     await expect(titre(page, 'Question C')).toBeVisible()
-    expect(await arianeDe(page)).toEqual(['Accueil', H, 'Question C'])
+    expect(await arianeDe(page)).toEqual(['Accueil', H])
   })
 
   test('recherche : une question à un seul endroit profond donne le chemin complet ; le fil se tronque au-delà de 3 niveaux (« … »)', async ({ page }) => {
     await branche(page)
     await ajouterSousQuestion(page, 1, 'Question D')
     await entrer(page, 'Question D')
-    // 4 questions : G, B, C, D → « Accueil › … › C › D ».
+    // Le fil d'Ariane s'arrête au-dessus de la question affichée (déjà en titre) : G, B, C → pas encore tronqué.
+    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B', 'Question C'])
+    await ajouterReponse(page, 'Rép D1')
+    await ajouterSousQuestion(page, 1, 'Question E')
+    await entrer(page, 'Question E')
+    // Au-dessus de E, 4 questions : G, B, C, D → « Accueil › … › C › D ».
     expect(await arianeDe(page)).toEqual(['Accueil', '…', 'Question C', 'Question D'])
     await nav(page).getByRole('button', { name: 'Chercher' }).click()
     await page.getByRole('searchbox', { name: 'Chercher' }).fill('Question B')
     await page.getByRole('region', { name: /^Questions/ }).getByRole('button', { name: /Question B/ }).first().click()
     await expect(titre(page, 'Question B')).toBeVisible()
-    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B'])
+    expect(await arianeDe(page)).toEqual(['Accueil', G])
     // Les dernières libellés sont complets (jamais « undefined »).
     expect((await arianeDe(page)).join('|')).not.toMatch(/undefined|null/)
   })
@@ -511,9 +533,9 @@ test.describe('Fil d\'Ariane (CA-17, CA-26)', () => {
     await expect(toast(page, 'Rangée aussi sous')).toBeVisible()
     await retour(page)
     await expect(titre(page, 'Question B')).toBeVisible()
-    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B'])
-    await retour(page)
     expect(await arianeDe(page)).toEqual(['Accueil', G])
+    await retour(page)
+    expect(await arianeDe(page)).toEqual([])
     // Menu : « Ici : sous … » reflète le chemin d'arrivée.
     await allerPar(page, H, 'Question C')
     let m = await menuQuestion(page)
@@ -531,12 +553,12 @@ test.describe('Fil d\'Ariane (CA-17, CA-26)', () => {
     await page.goto(`/#/q/${encodeURIComponent(idC)}/sous/${encodeURIComponent('parent-qui-n-existe-pas')}`)
     await page.reload()
     await expect(titre(page, 'Question C')).toBeVisible()
-    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B', 'Question C'])
+    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B'])
     // Parent réel valide : respecté.
     await page.goto(`/#/q/${encodeURIComponent(idC)}/sous/${encodeURIComponent(idR(d, 'Rép B1'))}`)
     await page.reload()
     await expect(titre(page, 'Question C')).toBeVisible()
-    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B', 'Question C'])
+    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B'])
   })
 })
 
@@ -610,8 +632,10 @@ test.describe('« Retirer d\'ici » (CA-28)', () => {
     await m.getByRole('button', { name: "Retirer d'ici" }).click()
     await expect(toast(page, "Retirée d'ici")).toBeVisible()
     await expect(titre(page, 'Question B')).toBeVisible()
-    await expect(page.locator('.sousq')).not.toContainText('Question C')
-    await expect(page.getByRole('button', { name: /^Sous-questions \(0\)/ })).toBeVisible()
+    await expect(page.locator('.sousq').filter({ hasText: 'Question C' })).toHaveCount(0)
+    // Plus de sous-question : pas de « Sous-questions (0) », seulement « + Sous-question » sur la n°1 (Design, phase 2).
+    await expect(page.getByRole('button', { name: /^Sous-questions \(0\)/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Sous-question sous la réponse n°1' })).toBeVisible()
     // Elle est toujours sous H1 ; son contenu est intact.
     const d = await dump(page)
     const idC = idQ(d, 'Question C')
@@ -621,7 +645,7 @@ test.describe('« Retirer d\'ici » (CA-28)', () => {
     expect(d.reponses.filter((r) => r.questionId === idC && !r.supprimeLe)).toHaveLength(1)
     await allerPar(page, H, 'Question C')
     await expect(page.locator('ol.liste-rep')).toContainText('Rép C1')
-    expect(await arianeDe(page)).toEqual(['Accueil', H, 'Question C'])
+    expect(await arianeDe(page)).toEqual(['Accueil', H])
     // Et l'ancien endroit n'est plus proposé en « Aussi sous ».
     await expect(page.locator('.liste-aussi')).toHaveCount(0)
   })
@@ -653,7 +677,7 @@ test.describe('« Retirer d\'ici » (CA-28)', () => {
     expect(rattActifs(d, idQ(d, 'Question C')).map((r) => r.parentId)).toEqual(['racine'])
     // La question a gardé ses réponses ; sa seule place est maintenant la racine : plus de « Retirer ».
     await ouvrirQuestion(page, 'Question C')
-    expect(await arianeDe(page)).toEqual(['Accueil', 'Question C'])
+    expect(await arianeDe(page)).toEqual([])
     await expect(page.locator('ol.liste-rep')).toContainText('Rép C1')
     const m3 = await menuQuestion(page)
     await expect(m3.getByRole('button', { name: /Retirer/ })).toHaveCount(0)
@@ -670,7 +694,7 @@ test.describe('« Retirer d\'ici » (CA-28)', () => {
     await c.getByRole('button', { name: 'Supprimer', exact: true }).click()
     await expect(toast(page, 'Question supprimée')).toBeVisible()
     await expect(titre(page, 'Question B')).toBeVisible()
-    await expect(page.locator('.sousq')).not.toContainText('Question C')
+    await expect(page.locator('.sousq').filter({ hasText: 'Question C' })).toHaveCount(0)
     const d = await dump(page)
     expect(d.questions.find((q) => q.texte === 'Question C')!.supprimeLe).toBeTruthy()
     expect(d.reponseVersions.some((v) => v.texte === 'Rép C1')).toBe(true) // rien d'effacé
@@ -697,7 +721,7 @@ test.describe('« Retirer d\'ici » (CA-28)', () => {
     // Elle reste accessible sous G > Rép G1, avec « Retirer d'ici » proposé… mais c'est son dernier endroit.
     await ouvrirQuestion(page, G)
     await entrer(page, H)
-    expect(await arianeDe(page)).toEqual(['Accueil', G, H])
+    expect(await arianeDe(page)).toEqual(['Accueil', G])
     const mq = await menuQuestion(page)
     await mq.getByRole('button', { name: "Retirer d'ici" }).click()
     await expect(page.getByRole('alertdialog', { name: "C'est son dernier endroit" })).toBeVisible()
@@ -758,7 +782,7 @@ test.describe('Suppression et placement des orphelines (CA-29)', () => {
     await ouvrirQuestion(page, 'Orpheline')
     await expect(page.locator('ol.liste-rep')).toContainText('Rép O1')
     await expect(page.locator('.sousq')).toContainText('Petite-fille')
-    expect(await arianeDe(page)).toEqual(['Accueil', 'Orpheline'])
+    expect(await arianeDe(page)).toEqual([])
     // « Pont » reste sous H1, intacte, et n'a pas été déplacée.
     await versAccueil(page)
     await ouvrirQuestion(page, H)
@@ -825,7 +849,7 @@ test.describe('Suppression et placement des orphelines (CA-29)', () => {
     await c.getByRole('button', { name: 'Supprimer', exact: true }).click()
     await expect(toast(page, 'Question supprimée. « Question C » n\'avait plus de place : elle est dans tes grandes questions.')).toBeVisible()
     await expect(titre(page, G)).toBeVisible()
-    await expect(page.locator('.sousq')).not.toContainText('Question B')
+    await expect(page.locator('.sousq').filter({ hasText: 'Question B' })).toHaveCount(0)
     await versAccueil(page)
     const t = await textesGQ(page)
     expect(t).toHaveLength(NB_SEED + 1)
@@ -849,7 +873,7 @@ test.describe('Suppression et placement des orphelines (CA-29)', () => {
     await expect(c).toContainText('« Comment bien vivre ? » sera masquée, avec sa réponse')
     await expect(c).toContainText("Sa sous-question « Question B »")
     await c.getByRole('button', { name: 'Supprimer', exact: true }).click()
-    await expect(toast(page, /Question B » n'avait plus de place/)).toBeVisible()
+    await expect(toast(page, /Question B\s» n'avait plus de place/)).toBeVisible()
     await expect(ligneGQ(page, G)).toHaveCount(0)
     const t = await textesGQ(page)
     expect(t).toHaveLength(NB_SEED) // -1 +1
@@ -915,7 +939,7 @@ test.describe('Ranger une idée en sous-question (CA-3)', () => {
     await ouvrirQuestion(page, G)
     await expect(page.locator('.sousq')).toContainText('Et si on essayait autrement, vraiment ?')
     await entrer(page, 'Et si on essayait autrement, vraiment ?')
-    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Et si on essayait autrement,…'])
+    expect(await arianeDe(page)).toEqual(['Accueil', G])
     const base = await dump(page)
     const idee = base.idees[0]
     expect(idee.rangeeLe).toBeTruthy()
@@ -1280,7 +1304,7 @@ test.describe('Deux appareils : rangements qui, combinés, font une boucle (CA-8
     await section.getByRole('button', { name: new RegExp(X.replace('?', '\\?')) }).click()
     await expect(titre(b.page, X)).toBeVisible()
     await expect(b.page.locator('.note')).toContainText("n'est rangée nulle part")
-    expect(await arianeDe(b.page)).toEqual(['Accueil', X]) // aucun chemin : jamais de boucle dans le fil
+    expect(await arianeDe(b.page)).toEqual([]) // aucun chemin : jamais de boucle dans le fil
     await b.page.getByRole('button', { name: 'La mettre dans les grandes questions' }).click()
     await expect(toast(b.page, 'Elle est dans tes grandes questions')).toBeVisible()
     await expect(b.page.locator('.note')).toHaveCount(0)
@@ -1290,7 +1314,7 @@ test.describe('Deux appareils : rangements qui, combinés, font une boucle (CA-8
     expect((await textesGQ(b.page)).at(-1)).toBe(X)
     await ouvrirQuestion(b.page, X)
     await entrer(b.page, Y)
-    expect(await arianeDe(b.page)).toEqual(['Accueil', X, Y])
+    expect(await arianeDe(b.page)).toEqual(['Accueil', X])
     // Y contient Rép Y1 qui contient X (boucle) : la vue de X depuis Y se termine normalement.
     await expect(b.page.locator('.sousq')).toContainText(X)
     await entrer(b.page, X)
@@ -1310,7 +1334,7 @@ test.describe('Deux appareils : rangements qui, combinés, font une boucle (CA-8
     await b.page.getByRole('searchbox', { name: 'Chercher' }).fill('bonheur')
     await b.page.getByRole('region', { name: /^Questions/ }).getByRole('button').first().click()
     await expect(titre(b.page, Y)).toBeVisible()
-    expect(await arianeDe(b.page)).toEqual(['Accueil', Y]) // sans place : pas de chemin
+    expect(await arianeDe(b.page)).toEqual([]) // sans place : pas de chemin
     // Sélecteur « Ranger aussi sous… » : ne boucle pas.
     const m = await menuQuestion(b.page)
     await m.getByRole('button', { name: 'Ranger aussi sous…' }).click()
@@ -1409,7 +1433,7 @@ test.describe('Persistance', () => {
     await ouvrirQuestion(page, G)
     await entrer(page, 'Question B')
     await entrer(page, 'Question C')
-    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B', 'Question C'])
+    expect(await arianeDe(page)).toEqual(['Accueil', G, 'Question B'])
   })
 })
 
@@ -1593,7 +1617,7 @@ test.describe('Accessibilité et mobile (CA-54)', () => {
       const surB = await contrastes(page, ['.sousq .lq', '.sousq .n1', '.btn-deplier', '.btn-sous-q', '.ariane li', '.rang-n1', '.petit.doux'])
       for (const c of surB) expect(c.ratio, `${mode} B ${c.s}`).toBeGreaterThanOrEqual(4.5)
       await entrer(page, 'Question C')
-      const surC = await contrastes(page, ['.liste-aussi .aussi', '.liste-aussi .aussi strong', '.btn-deplier'])
+      const surC = await contrastes(page, ['.liste-aussi .aussi', '.liste-aussi .aussi strong', '.btn-sous-q'])
       for (const c of surC) expect(c.ratio, `${mode} C ${c.s}`).toBeGreaterThanOrEqual(4.5)
       const m = await menuQuestion(page)
       await m.getByRole('button', { name: "Retirer d'ici" }).click()
@@ -1644,7 +1668,7 @@ test.describe('Texte hostile dans les sous-questions et les ponts (XSS)', () => 
     await allerPar(page, G, HOSTILES[1] + 'Q1', HOSTILES[3] + 'Q2')
     await rangerAussiSous(page, 'RH')
     await expect(toast(page, 'Rangée aussi sous')).toBeVisible()
-    expect(await arianeDe(page)).toEqual(['Accueil', G, expect.stringContaining('<script>'), expect.stringContaining('<a href')])
+    expect(await arianeDe(page)).toEqual(['Accueil', G, expect.stringContaining('<script>')])
     await expect(page.locator('.liste-aussi')).toContainText('<img src=x')
     // Feuilles de retrait et de suppression.
     const m = await menuQuestion(page)
@@ -1698,10 +1722,10 @@ test.describe('Texte hostile dans les sous-questions et les ponts (XSS)', () => 
     await ouvrirQuestion(page, "Qu'est-ce que la vie ?")
     await page.getByRole('button', { name: /^Sous-questions \(1\)/ }).click().catch(() => {})
     await entrer(page, "Question à l'id étrange")
-    expect(await arianeDe(page)).toEqual(['Accueil', "Qu'est-ce que la vie ?", "Question à l'id étrange"])
+    expect(await arianeDe(page)).toEqual(['Accueil', "Qu'est-ce que la vie ?"])
     await page.reload()
     await expect(titre(page, "Question à l'id étrange")).toBeVisible()
-    expect(await arianeDe(page)).toEqual(['Accueil', "Qu'est-ce que la vie ?", "Question à l'id étrange"])
+    expect(await arianeDe(page)).toEqual(['Accueil', "Qu'est-ce que la vie ?"])
     await expect(page.locator('.liste-aussi')).toHaveCount(0)
     expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined()
   })

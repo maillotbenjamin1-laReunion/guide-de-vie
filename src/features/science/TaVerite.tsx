@@ -4,7 +4,7 @@ import { motResume, resumeFilVert, texteLigneResume } from '../../domain/science
 import { GlypheScience } from '../../ui/IndicateurScience'
 
 /**
- * Résumé « Ta vérité » en bas du fil vert (CA-S8, Design D9.6) : une ligne par niveau présent, dans l'ordre de
+ * Résumé « Ta vérité » en haut du fil vert (CA-S8, Design D9.6 ; en haut depuis la décision de B du 2026-12-21) : une ligne par niveau présent, dans l'ordre de
  * l'échelle, glyphe compact + mot accordé + nombre aligné à droite. Non interactif au MVP. Absent si le fil vert
  * n'a aucune réponse.
  */

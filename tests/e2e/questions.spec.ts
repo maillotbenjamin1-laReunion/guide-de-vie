@@ -38,7 +38,8 @@ async function ouvrir(page: Page, route = '/') {
 }
 
 const liste = (page: Page) => page.locator('.liste-gq')
-const textesGQ = (page: Page) => page.locator('.liste-gq .lq').allInnerTexts()
+/** Textes des grandes questions, espaces typographiques (fines, insécables) ramenées à des espaces. */
+const textesGQ = async (page: Page) => (await page.locator('.liste-gq .lq').allInnerTexts()).map((t) => t.replace(/[\u00A0\u202F]/g, ' '))
 const ligneGQ = (page: Page, texte: string) => liste(page).locator('li.ligne-gq').filter({ has: page.locator('.lq', { hasText: texte }) })
 const toast = (page: Page, texte: string | RegExp) => page.getByRole('status').filter({ hasText: texte })
 
@@ -132,7 +133,7 @@ async function lignesReponses(page: Page): Promise<string[]> {
   return page.locator('ol.liste-rep > li').evaluateAll((lis) =>
     lis.map((li) => {
       if (li.querySelector('.jsnp')) return '?'
-      return (li.querySelector('.texte-libre')?.textContent ?? '').trim()
+      return (li.querySelector('.texte-libre')?.textContent ?? '').replace(/[\u00A0\u202F]/g, ' ').trim()
     }),
   )
 }
@@ -363,7 +364,9 @@ test.describe('Gérer les grandes questions (CA-16)', () => {
     await d.getByRole('textbox', { name: 'Question' }).fill('Et après la mort ?')
     await d.getByRole('button', { name: 'Enregistrer' }).click()
     await ouvrirQuestion(page, 'Et après la mort ?')
-    await expect(page.getByRole('navigation', { name: "Fil d'Ariane" })).toContainText('Et après la mort ?')
+    // Grande question : pas de fil d'Ariane (il ne resterait que « Accueil »), le nouveau texte est le titre.
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Et après la mort ?')
+    await expect(page.getByRole('navigation', { name: "Fil d'Ariane" })).toHaveCount(0)
   })
 
   test('monter / descendre : ordre, bornes désactivées, persistance', async ({ page }) => {
@@ -488,10 +491,9 @@ test.describe('Vue question et ajout de réponse (CA-17, CA-19)', () => {
   test('vue question vide : fil d\'Ariane, titre, rang « ? », première réponse, Réordonner absent', async ({ page }) => {
     await ouvrir(page)
     await ouvrirQuestion(page, "Qu'est-ce que le bonheur ?")
-    const ariane = page.getByRole('navigation', { name: "Fil d'Ariane" })
-    await expect(ariane).toContainText('Accueil')
-    await expect(ariane).toContainText("Qu'est-ce que le bonheur ?")
-    await expect(ariane.locator('[aria-current="page"]')).toContainText("Qu'est-ce que le bonheur ?")
+    // Grande question : le fil d'Ariane ne contiendrait que « Accueil » → masqué (Design, phase 2).
+    await expect(page.getByRole('heading', { level: 1 })).toContainText("Qu'est-ce que le bonheur ?")
+    await expect(page.getByRole('navigation', { name: "Fil d'Ariane" })).toHaveCount(0)
     await expect(page.getByRole('heading', { level: 2, name: 'Mes réponses' })).toBeVisible()
     await expect.poll(() => lignesReponses(page)).toEqual(['?'])
     await expect(page.getByRole('button', { name: 'Écrire ta première réponse' })).toBeVisible()
@@ -783,7 +785,7 @@ test.describe('Vue réponse et versions (CA-23, CA-24)', () => {
     // Historique : modifiée, avec l'ancien texte consultable, et la raison.
     await expect(page.locator('.histo').getByText(/· réponse modifiée$/)).toBeVisible()
     await expect(page.getByText("« J'ai relu un livre »")).toBeVisible()
-    await page.getByText(/Avant : « Texte initial »/).click()
+    await page.getByText(/Avant\s:\s«\sTexte initial\s»/).click()
     await expect(page.locator('.citation', { hasText: '« Texte initial »' })).toBeVisible()
     await expect(page.getByText(/réponse ajoutée en n°1/)).toBeVisible()
     // Base : 2 versions pour cette réponse, l'ancienne strictement identique.
@@ -822,9 +824,9 @@ test.describe('Vue réponse et versions (CA-23, CA-24)', () => {
     const versions = db.reponseVersions.filter((v) => ['Texte initial', 'V2', 'V3', 'V4'].includes(v.texte))
     expect(versions).toHaveLength(4)
     expect(new Set(versions.map((v) => v.creeLe)).size).toBe(4) // dates strictement croissantes
-    await expect(page.getByText(/Avant : « V3 »/)).toBeVisible()
-    await expect(page.getByText(/Avant : « V2 »/)).toBeVisible()
-    await expect(page.getByText(/Avant : « Texte initial »/)).toBeVisible()
+    await expect(page.getByText(/Avant\s:\s«\sV3\s»/)).toBeVisible()
+    await expect(page.getByText(/Avant\s:\s«\sV2\s»/)).toBeVisible()
+    await expect(page.getByText(/Avant\s:\s«\sTexte initial\s»/)).toBeVisible()
   })
 
   test('CA-24 : changer seulement le « pourquoi » → nouvelle version, historique « Pourquoi j\'y crois modifié »', async ({ page }) => {
@@ -1445,7 +1447,7 @@ test.describe('Mobile et accessibilité (CA-54)', () => {
       // Déterministe : la feuille est fermée, mais la 2e réponse doit être affichée avant de mesurer.
       await expect(page.locator('.rep:not(.est-n1) .rep-texte-btn')).toContainText('Réponse grise')
       await expect(page.locator('.rep.est-n1 .rep-texte-btn')).toContainText('Réponse verte')
-      const sur_question = await contrastes(page, ['.titre-page', '.rep.est-n1 .rep-texte-btn', '.rep:not(.est-n1) .rep-texte-btn', '.rep-texte.jsnp', '.petit.doux', '.ariane li', '.btn-texte', '.rang-n1'])
+      const sur_question = await contrastes(page, ['.titre-page', '.rep.est-n1 .rep-texte-btn', '.rep:not(.est-n1) .rep-texte-btn', '.rep-texte.jsnp', '.petit.doux', '.btn-texte', '.rang-n1'])
       for (const c of sur_question) expect(c.ratio, `${mode} question ${c.s}`).toBeGreaterThanOrEqual(4.5)
       await page.locator('.rep-texte-btn').first().click()
       const sur_reponse = await contrastes(page, ['.grand-texte', '.etiquette.vert', '.texte-section', '.citation', '.btn-texte'])

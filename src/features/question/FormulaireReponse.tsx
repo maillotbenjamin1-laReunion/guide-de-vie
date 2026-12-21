@@ -6,7 +6,7 @@ import { questionActive, questionsPourRanger } from '../../domain/questions'
 import { ChampTexte } from '../../ui/ChampTexte'
 import { useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, typo } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { aideCaseN1, caseN1ParDefaut, messageAjout } from './caseN1'
 
@@ -68,7 +68,7 @@ export function FormulaireReponse({ questionId, idee, onFermer }: Props) {
       onFermer={onFermer}
       bloquante={texte !== initial || pourquoi !== ''}
     >
-      {!idee && question && <p className="petit doux texte-libre">{question.texte}</p>}
+      {!idee && question && <p className="petit doux texte-libre">{typo(question.texte)}</p>}
       <form
         noValidate
         onSubmit={(e) => {

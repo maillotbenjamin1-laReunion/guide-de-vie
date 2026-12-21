@@ -51,3 +51,6 @@ export function messageFin(app: Pick<Application, 'appliquees' | 'ignorees'>): s
   const n = app.ignorees.length
   return `${debut}. ${pluriel(n, 'proposition non appliquée', 'propositions non appliquées')} : ${app.ignorees[0].raison.replace(/\.$/, '')}`
 }
+
+/** « Terminer » a écrit, mais la session n'a pas pu être supprimée : rien n'est réécrit (relecture finale). */
+export const MESSAGE_NON_CLOSE = 'Enregistré ; la session n’a pas pu être close.'

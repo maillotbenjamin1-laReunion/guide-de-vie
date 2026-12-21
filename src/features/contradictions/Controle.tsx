@@ -20,7 +20,7 @@ import { Feuille } from '../../ui/Feuille'
 import { cheminQuestion } from '../../ui/libelleEcran'
 import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { avecAvertissement } from '../science/messages'
 import { ContexteControle, MESSAGE_ANNULE, MESSAGE_GARDEE, type Controler, type Issue } from './ecritureControlee'
@@ -129,7 +129,7 @@ function Citation({ etat, intro, reponseId }: { etat: Etat; intro: string; repon
     <div className="citation-rep">
       <p className="petit doux">{intro}</p>
       <strong className="n1 texte-libre">
-        <Pastille />« {texteReponse(etat, reponseId)} »
+        <Pastille />{guillemets(texteReponse(etat, reponseId))}
       </strong>
       <span className="petit doux texte-libre">{texteQuestion(etat, reponseId)}</span>
     </div>
@@ -179,7 +179,7 @@ function AlerteContradiction({
         Garder les deux, je tranche plus tard
       </button>
       <button type="button" className="btn btn-plein texte-libre" onClick={() => onRevoir(questionB)}>
-        Revoir « {couper(surUneLigne(texteQuestion(apres, p.b)), 40)} »
+        Revoir {guillemets(couper(surUneLigne(texteQuestion(apres, p.b)), 40))}
       </button>
       <button type="button" className="btn btn-plein btn-danger" onClick={onAnnuler}>
         Annuler mon changement

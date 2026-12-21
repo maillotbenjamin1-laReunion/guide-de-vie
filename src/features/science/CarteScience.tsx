@@ -18,7 +18,7 @@ import type { Source } from '../../db/types'
 import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
 import { Icone } from '../../ui/Icone'
 import { IndicateurScience } from '../../ui/IndicateurScience'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { FeuilleEvaluation } from './FeuilleEvaluation'
 import { useVerrou } from '../../ui/verrou'
@@ -79,7 +79,7 @@ function EntreeHistorique({ e }: { e: EvaluationScience }) {
       {e.justification && (
         <details>
           <summary className="petit">Justification</summary>
-          <p className="citation texte-libre">« {e.justification} »</p>
+          <p className="citation texte-libre">{guillemets(e.justification)}</p>
         </details>
       )}
     </li>
@@ -153,7 +153,7 @@ export function CarteScience({ cible, cibleId, texte, titre = "Ce qu'en dit la s
         <IndicateurScience niveau={niveau} taille="detaillee" />
       </p>
       <p className="petit doux">{nonEvalue ? 'Est-ce établi par la science, débattu, ou hors de son champ ?' : infoNiveau(niveau).explication}</p>
-      {courante && !nonEvalue && courante.justification && <p className="citation texte-libre">« {courante.justification} »</p>}
+      {courante && !nonEvalue && courante.justification && <p className="citation texte-libre">{guillemets(courante.justification)}</p>}
       {sources.length > 0 && (
         <div>
           <h3 className="sc-sous-titre">Sources</h3>

@@ -329,11 +329,11 @@ test.describe('Export (CA-6)', () => {
     await expect(page.getByText('Jamais sauvegardé')).toBeVisible()
     await declencherTelechargement(page, boutonExporter(page))
     await expect(page.getByText("(aujourd'hui)")).toBeVisible()
-    await expect(page.getByText('Aucun changement depuis')).toBeVisible()
+    await expect(page.getByText('Aucun changement non sauvegardé')).toBeVisible()
     await page.getByRole('button', { name: 'Retour : Accueil' }).click()
     await noterIdees(page, ['Après export'])
     await versSauvegarde(page)
-    await expect(page.getByText('1 changement depuis')).toBeVisible()
+    await expect(page.getByText('1 changement non sauvegardé')).toBeVisible()
     await expect(page.getByText("(aujourd'hui)")).toBeVisible()
   })
 
@@ -351,7 +351,7 @@ test.describe('Export (CA-6)', () => {
     expect(partages[0].type).toBe('application/json')
     expect(JSON.parse(partages[0].texte).donnees.idees[0].texte).toBe('Partagée')
     expect(telechargements).toBe(0)
-    await expect(page.getByText('Aucun changement depuis')).toBeVisible()
+    await expect(page.getByText('Aucun changement non sauvegardé')).toBeVisible()
   })
 
   test("partage annulé par l'utilisateur : aucune erreur, aucun téléchargement, rien n'est marqué sauvegardé", async ({ page }) => {
@@ -365,7 +365,7 @@ test.describe('Export (CA-6)', () => {
     await expect(page.getByRole('alert')).toHaveCount(0)
     await expect(page.getByText(/échoué/)).toHaveCount(0)
     await expect(page.getByText('Jamais sauvegardé')).toBeVisible()
-    await expect(page.getByText('1 changement depuis')).toBeVisible()
+    await expect(page.getByText('1 changement non sauvegardé')).toBeVisible()
     expect(telechargements).toBe(0)
     await expect(boutonExporter(page)).toBeEnabled()
   })
@@ -445,7 +445,7 @@ test.describe('Import en Fusionner (CA-7, CA-8)', () => {
     await importer(page, 'Fusionner avec mes données', contenu(f.texte))
     await expect(messageSv(page)).toContainText('Rien de nouveau')
     expect(await dump(page)).toEqual(avant)
-    await expect(page.getByText('Aucun changement depuis')).toBeVisible()
+    await expect(page.getByText('Aucun changement non sauvegardé')).toBeVisible()
   })
 
   test("fusion : l'ajout est compté comme une modification (bandeau 7 jours), fiche locale non perdue", async ({ page }) => {
@@ -453,11 +453,11 @@ test.describe('Import en Fusionner (CA-7, CA-8)', () => {
     await noterIdees(page, ['Locale'])
     await versSauvegarde(page)
     await declencherTelechargement(page, boutonExporter(page))
-    await expect(page.getByText('Aucun changement depuis')).toBeVisible()
+    await expect(page.getByText('Aucun changement non sauvegardé')).toBeVisible()
     await importer(page, 'Fusionner avec mes données', contenu(fichierExport({ idees: [ideeFichier('d1', 'Distante')] })))
     await expect(messageSv(page)).toHaveText('Fusion faite : 1 élément ajouté.')
     expect(await textesIdees(page)).toEqual(['Distante', 'Locale'])
-    await expect(page.getByText('1 changement depuis')).toBeVisible()
+    await expect(page.getByText('1 changement non sauvegardé')).toBeVisible()
   })
 
   test('fiches modifiables : la plus récente gagne (fichier plus récent remplace, fichier plus ancien est ignoré)', async ({ page }) => {
@@ -821,7 +821,7 @@ test.describe('Fichiers invalides : message clair, rien n\'est modifié (CA-9)',
       await expect(alerte).toContainText("Rien n'a été modifié.")
       await expect(messageSv(page).filter({ hasText: 'Fusion faite' })).toHaveCount(0)
       expect(await dump(page)).toEqual(avant) // aucune table, ni meta, n'a bougé
-      await expect(page.getByText('Aucun changement depuis')).toHaveCount(0) // le compteur n'a pas été remis à zéro non plus
+      await expect(page.getByText('Aucun changement non sauvegardé')).toHaveCount(0) // le compteur n'a pas été remis à zéro non plus
       expect(await debordement(page)).toBeLessThanOrEqual(0)
     })
   }
@@ -936,7 +936,7 @@ test.describe('Bandeau « dernière sauvegarde » (CA-11)', () => {
     await expect(bandeau(page)).toHaveCount(0)
     await versSauvegarde(page)
     await expect(page.getByText("(aujourd'hui)")).toBeVisible()
-    await expect(page.getByText('Aucun changement depuis')).toBeVisible()
+    await expect(page.getByText('Aucun changement non sauvegardé')).toBeVisible()
   })
 
   test('« Sauvegarder » avec partage annulé : le bandeau reste', async ({ page }) => {
@@ -1078,12 +1078,12 @@ test.describe('Stockage persistant et installation (CA-12)', () => {
 /* ------------------------------------------------------------------ CA-13 */
 
 test.describe('Bandeau Safari (CA-13)', () => {
-  const bandeauSafari = (page: Page) => page.locator('.alerte').filter({ hasText: 'Tu es dans Safari' })
+  const bandeauSafari = (page: Page) => page.locator('.alerte').filter({ hasText: 'Safari : ces données' })
 
   test('iPhone dans un onglet Safari : bandeau + « Comment installer »', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'iphone-webkit', 'UA iPhone seulement')
     await ouvrir(page)
-    await expect(bandeauSafari(page)).toContainText("Tu es dans Safari : ces données sont séparées de l'appli installée.")
+    await expect(bandeauSafari(page)).toContainText("Safari : ces données sont séparées de l'appli installée.")
     await bandeauSafari(page).getByRole('button', { name: 'Comment installer' }).click()
     const feuille = page.getByRole('dialog', { name: "Installer l'appli" })
     await expect(feuille).toBeVisible()
@@ -1457,11 +1457,11 @@ test.describe('Compteur de modifications et export (correctif relecteur)', () =>
     // Le partage est simulé : on ajoute une idée via IndexedDB pendant qu'il est en cours est irréalisable
     // de façon fiable ; on vérifie donc le cas nominal puis qu'une idée suivante est bien comptée.
     await boutonExporter(page).click()
-    await expect(page.getByText('Aucun changement depuis')).toBeVisible()
+    await expect(page.getByText('Aucun changement non sauvegardé')).toBeVisible()
     await versAccueil(page)
     await noter(page, 'Après')
     await expect(page.getByText('Idées à trier (2)')).toBeVisible()
     await versSauvegarde(page)
-    await expect(page.getByText(/1 changement depuis/)).toBeVisible()
+    await expect(page.getByText(/1 changement non sauvegardé/)).toBeVisible()
   })
 })

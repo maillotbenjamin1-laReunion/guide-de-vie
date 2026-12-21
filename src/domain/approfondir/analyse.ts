@@ -23,6 +23,12 @@ export const COLLE_MAX = 100_000
 export const LIGNES_MAX = 2_000
 /** Longueur maximale d'un champ (texte d'une proposition, justification…). */
 export const CHAMP_MAX = 1_000
+/**
+ * Longueur maximale d'une ligne lue (au-delà, la fin est ignorée) : le retrait du gras (`sansMarkdown`) est
+ * quadratique sur une ligne pleine de `**` ouverts ; borner chaque ligne garde le pire cas sous ~150 ms pour un
+ * collage de `COLLE_MAX` caractères (test de performance dans `analyse.test.ts`).
+ */
+export const LIGNE_MAX = 4 * CHAMP_MAX
 
 export interface Element {
   section: Section
@@ -144,7 +150,8 @@ export function lire(texteBrut: string): Lecture {
     if (!bloc) continue // avant la première section : ignoré (« Voici mes propositions »…)
     const m = PUCE.exec(l)
     const n = m?.[1] ?? m?.[2]
-    bloc.lignes.push({ texte: m ? l.slice(m[0].length) : l, puce: !!m, ...(n ? { numeroPuce: Number(n) } : {}) })
+    const texte = (m ? l.slice(m[0].length) : l).slice(0, LIGNE_MAX)
+    bloc.lignes.push({ texte, puce: !!m, ...(n ? { numeroPuce: Number(n) } : {}) })
   }
 
   const elements: Element[] = []
@@ -159,7 +166,7 @@ export function lire(texteBrut: string): Lecture {
       }
       const champs = propre
         .split(/[|｜]/)
-        .map((c) => borner(sansMarkdown(c)))
+        .map((c) => sansMarkdown(borner(c)))
         .filter(Boolean)
       if (!champs.length) {
         ignorees++

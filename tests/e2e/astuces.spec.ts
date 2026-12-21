@@ -366,7 +366,7 @@ test.describe('Fiche, modification, suppression', () => {
     await injecter(page, base({}, { astuces: [A1] }), '/#/a/a1')
     await expect(titre(page, 'Quand je rumine')).toBeVisible()
     const ordre = await page.locator('main h2').allTextContents()
-    expect(ordre.map(norm)).toEqual(['Astuce', 'Pourquoi ça marche', 'Le pourquoi, selon la science', 'Mots-déclencheurs', 'Soutient (0 réponse)'])
+    expect(ordre.map(norm)).toEqual(['Astuce', 'Pourquoi ça marche', 'Le pourquoi, selon la science', 'Mots-déclencheurs', "Réponses qu'elle soutient (0)"])
     await expect(page.getByText('Nommer l\'émotion à voix haute')).toBeVisible()
     await expect(page.getByText('Nommer réduit l\'activation')).toBeVisible()
     await expect(page.locator('ul.tags li.tag')).toHaveText(['ruminer', 'émotion'])
@@ -632,7 +632,7 @@ test.describe('Lien « soutient » (CA-47)', () => {
     await expect(toast(page).first()).toContainText("L'astuce soutient maintenant cette réponse")
 
     // Côté astuce.
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutient (1 réponse)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (1)" })).toBeVisible()
     await expect(page.locator('section[aria-labelledby="t-soutient"]')).toContainText(TXT.l1)
     // Base : id déterministe.
     const s = await soutiensDb(page)
@@ -643,7 +643,7 @@ test.describe('Lien « soutient » (CA-47)', () => {
     // Côté réponse.
     await page.locator('section[aria-labelledby="t-soutient"]').getByRole('button', { name: new RegExp(TXT.l1) }).first().click()
     await expect(titre(page, TXT.l1)).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutenue par (1 astuce)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (1)' })).toBeVisible()
     const bloc = page.locator('section[aria-labelledby="t-soutenue"]')
     await expect(bloc).toContainText('Quand je doute')
     await expect(bloc).toContainText('→ Respirer')
@@ -659,7 +659,7 @@ test.describe('Lien « soutient » (CA-47)', () => {
 
   test('depuis la réponse : « Accrocher une astuce » (astuces récentes d\'abord, déjà liées exclues) ; visible des deux côtés', async ({ page }) => {
     await injecter(page, base({}, { astuces: [A1, A2], soutiens: [soutienFiche('a1', ID.l1)] }), `/#/r/${ID.l1}`)
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutenue par (1 astuce)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (1)' })).toBeVisible()
     await page.getByRole('button', { name: 'Accrocher une astuce' }).click()
     const sel = selecteurAstuce(page)
     await expect(sel).toBeVisible()
@@ -672,13 +672,13 @@ test.describe('Lien « soutient » (CA-47)', () => {
     await sel.getByRole('searchbox').fill('rumin')
     await sel.getByRole('button', { name: /Quand je rumine/ }).click()
     await expect(sel).toHaveCount(0)
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutenue par (2 astuces)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (2)' })).toBeVisible()
     const bloc = page.locator('section[aria-labelledby="t-soutenue"]')
     await expect(bloc).toContainText('Quand je rumine')
     await expect(bloc).toContainText('Quand je doute')
     // Côté astuce.
     await aller(page, '/a/a2')
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutient (1 réponse)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (1)" })).toBeVisible()
     await expect(page.locator('section[aria-labelledby="t-soutient"]')).toContainText(TXT.l1)
     // Vue question : « 2 astuces ».
     await aller(page, '/q/seed-libre-arbitre')
@@ -704,14 +704,14 @@ test.describe('Lien « soutient » (CA-47)', () => {
     await injecter(page, base({}, { astuces: [A1], soutiens: [soutienFiche('a1', ID.l1)] }), '/#/a/a1')
     // Retirer côté astuce.
     await page.getByRole('button', { name: /^Retirer le lien avec/ }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutient (0 réponse)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (0)" })).toBeVisible()
     await expect(toast(page).first()).toContainText('Lien « soutient » retiré')
     await expect(page.getByRole('button', { name: 'Soutenir une réponse' })).toBeFocused()
     let s = await soutiensDb(page)
     expect(s).toHaveLength(1)
     expect(s[0].supprimeLe).toBeTruthy()
     await aller(page, `/r/${ID.l1}`)
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutenue par (0 astuce)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (0)' })).toBeVisible()
     await aller(page, '/q/seed-libre-arbitre')
     await expect(page.locator('li.rep', { hasText: TXT.l1 }).locator('.rep-meta')).toHaveCount(0)
 
@@ -719,7 +719,7 @@ test.describe('Lien « soutient » (CA-47)', () => {
     await aller(page, `/r/${ID.l1}`)
     await page.getByRole('button', { name: 'Accrocher une astuce' }).click()
     await selecteurAstuce(page).getByRole('button', { name: /Quand|Situation/ }).first().click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutenue par (1 astuce)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (1)' })).toBeVisible()
     s = await soutiensDb(page)
     expect(s).toHaveLength(1)
     expect(s[0].id).toBe(`a1>${ID.l1}`)
@@ -727,13 +727,13 @@ test.describe('Lien « soutient » (CA-47)', () => {
 
     // Retirer côté réponse, puis refaire côté astuce : toujours une seule fiche.
     await page.getByRole('button', { name: /^Retirer le lien avec l'astuce/ }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutenue par (0 astuce)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (0)' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Accrocher une astuce' })).toBeFocused()
     await aller(page, '/a/a1')
     await page.getByRole('button', { name: 'Soutenir une réponse' }).click()
     await selecteurReponse(page).getByRole('searchbox').fill('libres')
     await selecteurReponse(page).getByRole('button', { name: new RegExp(TXT.l1) }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutient (1 réponse)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (1)" })).toBeVisible()
     s = await soutiensDb(page)
     expect(s).toHaveLength(1)
     expect(s[0].supprimeLe).toBeUndefined()
@@ -741,11 +741,11 @@ test.describe('Lien « soutient » (CA-47)', () => {
 
   test('une astuce peut soutenir plusieurs réponses, une réponse plusieurs astuces', async ({ page }) => {
     await injecter(page, base({}, { astuces: [A1, A2], soutiens: [soutienFiche('a1', ID.l1), soutienFiche('a1', ID.h1), soutienFiche('a2', ID.l1)] }), '/#/a/a1')
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutient (2 réponses)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (2)" })).toBeVisible()
     await aller(page, `/r/${ID.l1}`)
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutenue par (2 astuces)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (2)' })).toBeVisible()
     await aller(page, `/r/${ID.h1}`)
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutenue par (1 astuce)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (1)' })).toBeVisible()
   })
 
   test('le soutien n\'a aucun effet sur le classement, le fil vert, ni les contradictions', async ({ page }) => {
@@ -786,7 +786,7 @@ test.describe('Lien « soutient » (CA-47)', () => {
     await page.getByRole('button', { name: 'Accrocher une astuce' }).click()
     await selecteurAstuce(page).getByRole('button', { name: /Quand je rumine/ }).click()
     await expect(alerteBloquante(page)).toHaveCount(0)
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutenue par (2 astuces)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (2)' })).toBeVisible()
 
     const apresDb = await etatAvant()
     expect(apresDb).toEqual(avantDb) // classements, réponses, versions, contradictions : intacts
@@ -811,7 +811,7 @@ test.describe('Lien « soutient » (CA-47)', () => {
     await alerteBloquante(page).getByRole('button', { name: 'Supprimer' }).click()
     await expect(titre(page, /^Astuces/)).toBeVisible()
     await aller(page, `/r/${ID.l1}`)
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutenue par (1 astuce)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (1)' })).toBeVisible()
     await expect(page.locator('section[aria-labelledby="t-soutenue"]')).not.toContainText('Quand je doute')
     await aller(page, '/q/seed-libre-arbitre')
     expect(norm(await page.locator('li.rep', { hasText: TXT.l1 }).locator('.rep-meta').textContent())).toBe('1 astuce')
@@ -821,7 +821,7 @@ test.describe('Lien « soutient » (CA-47)', () => {
     await ecrireFiches(page, { reponses: [{ id: ID.h1, questionId: 'seed-hasard', creeLe: T, modifieLe: jour(13), supprimeLe: jour(13) }] })
     await page.reload()
     await aller(page, '/a/a2')
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutient (1 réponse)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (1)" })).toBeVisible()
     await expect(page.locator('section[aria-labelledby="t-soutient"]')).not.toContainText(TXT.h1)
   })
 
@@ -930,7 +930,7 @@ test.describe('Chercher : les astuces (CA-49)', () => {
       await champ(page).fill(requete)
       await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('Astuces (1)')
       const titres = await page.getByRole('heading', { level: 2 }).allTextContents()
-      expect(titres.map(norm)).toEqual(['Astuces (1)', 'Questions (1)', 'Réponses (0)', 'Idées à trier (0)'])
+      expect(titres.map(norm)).toEqual(['Astuces (1)', 'Questions (1)']) // groupes vides masqués (Design, phase 2)
       const g = page.getByRole('region', { name: 'Astuces (1)' })
       await expect(g).toContainText('Quand je dois décider vite')
       await expect(g).toContainText('→ Choisir sans attendre')
@@ -977,7 +977,7 @@ test.describe('Chercher : les astuces (CA-49)', () => {
   test('sans résultat : « Rien trouvé » et « L\'ajouter en idée » (CA-50) ; les astuces ne sont pas bloquantes', async ({ page }) => {
     await injecter(page, donnees, '/#/chercher')
     await champ(page).fill('qwertyuiop')
-    await expect(page.getByText(/Rien trouvé pour « qwertyuiop »/)).toBeVisible()
+    await expect(page.getByText(/Rien trouvé pour\s«\sqwertyuiop\s»/)).toBeVisible()
     await expect(page.getByRole('button', { name: /L'ajouter en idée/ })).toBeVisible()
   })
 })
@@ -1065,6 +1065,8 @@ test.describe('Le pourquoi, selon la science (CA-S10)', () => {
     await page.getByRole('button', { name: 'Modifier' }).click()
     await remplir(dialogue(page, "Modifier l'astuce"), { pourquoi: 'Un tout autre pourquoi' })
     await dialogue(page, "Modifier l'astuce").getByRole('button', { name: 'Enregistrer' }).click()
+    // La feuille se ferme après la mise à jour de l'écran : attendre sa fermeture (sinon 2 « Un tout autre pourquoi »).
+    await expect(dialogue(page, "Modifier l'astuce")).toHaveCount(0)
     await expect(page.getByText('Un tout autre pourquoi')).toBeVisible()
     await expect(carteScience(page).locator('.sc-detaillee')).toContainText('Bien soutenu')
     await expect(carteScience(page).locator('.sc-revoir')).toHaveCount(0)
@@ -1138,7 +1140,7 @@ test.describe('Double tap (verrou)', () => {
     await sel.getByRole('searchbox').fill('libres')
     await deuxClics(sel.getByRole('button', { name: new RegExp(TXT.l1) }))
     await expect(sel).toHaveCount(0)
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutient (1 réponse)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (1)" })).toBeVisible()
     await expect(toast(page).first()).toContainText("L'astuce soutient maintenant cette réponse")
     await expect(toast(page).first()).not.toContainText('déjà')
     const s = await soutiensDb(page)
@@ -1152,7 +1154,7 @@ test.describe('Double tap (verrou)', () => {
     const sel = dialogue(page, 'Accrocher quelle astuce ?')
     await deuxClics(sel.getByRole('button', { name: /Quand je doute/ }))
     await expect(sel).toHaveCount(0)
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutenue par (1 astuce)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (1)' })).toBeVisible()
     await expect(toast(page).first()).not.toContainText('déjà')
     expect(await soutiensDb(page)).toHaveLength(1)
   })
@@ -1171,7 +1173,7 @@ test.describe('Double tap (verrou)', () => {
   test('« Retirer » deux fois : retiré une fois, aucune erreur affichée, lien refait ensuite sans problème', async ({ page }) => {
     await injecter(page, base({}, { astuces: [A1], soutiens: [soutienFiche('a1', ID.l1)] }), '/#/a/a1')
     await deuxClics(page.getByRole('button', { name: /^Retirer le lien avec/ }))
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutient (0 réponse)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (0)" })).toBeVisible()
     await expect(page.getByRole('alert')).toHaveCount(0)
     const s = await soutiensDb(page)
     expect(s).toHaveLength(1)
@@ -1179,13 +1181,13 @@ test.describe('Double tap (verrou)', () => {
     // Le verrou est bien relâché : on peut refaire un lien tout de suite.
     await page.getByRole('button', { name: 'Soutenir une réponse' }).click()
     await dialogue(page, 'Soutenir quelle réponse ?').getByRole('button', { name: new RegExp(TXT.l1) }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutient (1 réponse)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (1)" })).toBeVisible()
   })
 
   test('« Retirer » côté réponse deux fois : aucune erreur', async ({ page }) => {
     await injecter(page, base({}, { astuces: [A1], soutiens: [soutienFiche('a1', ID.l1)] }), `/#/r/${ID.l1}`)
     await deuxClics(page.getByRole('button', { name: /^Retirer le lien avec l'astuce/ }))
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutenue par (0 astuce)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (0)' })).toBeVisible()
     await expect(page.getByRole('alert')).toHaveCount(0)
   })
 
@@ -1213,7 +1215,7 @@ test.describe('Deux appareils : fusion des astuces et des liens', () => {
     await aller(tel.page, `/a/${id}`)
     await tel.page.getByRole('button', { name: 'Soutenir une réponse' }).click()
     await dialogue(tel.page, 'Soutenir quelle réponse ?').getByRole('button', { name: new RegExp(TXT.l1) }).click()
-    await expect(tel.page.getByRole('heading', { level: 2, name: 'Soutient (1 réponse)' })).toBeVisible()
+    await expect(tel.page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (1)" })).toBeVisible()
 
     await fusionner(ordi.page, await exporter(tel.page))
     expect(await astucesDb(ordi.page)).toHaveLength(1)
@@ -1223,7 +1225,7 @@ test.describe('Deux appareils : fusion des astuces et des liens', () => {
     await expect(lignes(ordi.page).first()).toContainText('soutient 1 réponse')
     await expect(lignes(ordi.page).first().locator('.tag')).toHaveText(['ruminer'])
     await aller(ordi.page, `/r/${ID.l1}`)
-    await expect(ordi.page.getByRole('heading', { level: 2, name: 'Soutenue par (1 astuce)' })).toBeVisible()
+    await expect(ordi.page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (1)' })).toBeVisible()
     await aller(ordi.page, '/q/seed-libre-arbitre')
     expect(norm(await ordi.page.locator('li.rep', { hasText: TXT.l1 }).locator('.rep-meta').textContent())).toBe('1 astuce')
 
@@ -1245,7 +1247,7 @@ test.describe('Deux appareils : fusion des astuces et des liens', () => {
       await aller(p, '/a/a1')
       await p.getByRole('button', { name: 'Soutenir une réponse' }).click()
       await dialogue(p, 'Soutenir quelle réponse ?').getByRole('button', { name: new RegExp(TXT.l1) }).click()
-      await expect(p.getByRole('heading', { level: 2, name: 'Soutient (1 réponse)' })).toBeVisible()
+      await expect(p.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (1)" })).toBeVisible()
     }
     await fusionner(tel.page, await exporter(ordi.page))
     await fusionner(ordi.page, await exporter(tel.page))
@@ -1254,7 +1256,7 @@ test.describe('Deux appareils : fusion des astuces et des liens', () => {
       expect(s).toHaveLength(1)
       expect(s[0].id).toBe(`a1>${ID.l1}`)
       await aller(p, `/r/${ID.l1}`)
-      await expect(p.getByRole('heading', { level: 2, name: 'Soutenue par (1 astuce)' })).toBeVisible()
+      await expect(p.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (1)' })).toBeVisible()
     }
     await tel.ctx.close()
     await ordi.ctx.close()
@@ -1267,16 +1269,16 @@ test.describe('Deux appareils : fusion des astuces et des liens', () => {
     const ancien = await exporter(ordi.page) // l'ordinateur, avant le retrait
     await aller(tel.page, '/a/a1')
     await tel.page.getByRole('button', { name: /^Retirer le lien avec/ }).click()
-    await expect(tel.page.getByRole('heading', { level: 2, name: 'Soutient (0 réponse)' })).toBeVisible()
+    await expect(tel.page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (0)" })).toBeVisible()
 
     await fusionner(ordi.page, await exporter(tel.page))
     await aller(ordi.page, `/r/${ID.l1}`)
-    await expect(ordi.page.getByRole('heading', { level: 2, name: 'Soutenue par (0 astuce)' })).toBeVisible()
+    await expect(ordi.page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (0)' })).toBeVisible()
     expect((await soutiensDb(ordi.page))[0].supprimeLe).toBeTruthy()
     // L'ancien export (lien encore actif) importé sur le téléphone : le retrait, plus récent, gagne.
     await fusionner(tel.page, ancien)
     await aller(tel.page, '/a/a1')
-    await expect(tel.page.getByRole('heading', { level: 2, name: 'Soutient (0 réponse)' })).toBeVisible()
+    await expect(tel.page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (0)" })).toBeVisible()
     expect((await soutiensDb(tel.page))[0].supprimeLe).toBeTruthy()
     await tel.ctx.close()
     await ordi.ctx.close()
@@ -1329,7 +1331,7 @@ test.describe('Deux appareils : fusion des astuces et des liens', () => {
     await aller(ordi.page, '/astuces')
     await expect(titre(ordi.page, 'Astuces (0)')).toBeVisible()
     await aller(ordi.page, `/r/${ID.l1}`)
-    await expect(ordi.page.getByRole('heading', { level: 2, name: 'Soutenue par (0 astuce)' })).toBeVisible()
+    await expect(ordi.page.getByRole('heading', { level: 2, name: 'Astuces qui la soutiennent (0)' })).toBeVisible()
     await tel.ctx.close()
     await ordi.ctx.close()
   })
@@ -1474,7 +1476,7 @@ test.describe('Accessibilité mobile', () => {
     await page.getByRole('button', { name: /^Retirer le lien avec/ }).first().click()
     await expect(page.getByRole('button', { name: 'Soutenir une réponse' })).toBeFocused()
     // Chaque section de la fiche est nommée par son titre.
-    for (const nom of ['Astuce', 'Pourquoi ça marche', 'Mots-déclencheurs', /^Soutient/]) await expect(page.getByRole('region', { name: nom })).toHaveCount(1)
+    for (const nom of ['Astuce', 'Pourquoi ça marche', 'Mots-déclencheurs', /^Réponses qu.elle soutient/]) await expect(page.getByRole('region', { name: nom })).toHaveCount(1)
     // Un seul h1.
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   })
@@ -1690,7 +1692,7 @@ test.describe('Sécurité : texte brut (XSS)', () => {
     // Lien avec une réponse : de chaque côté, titre de la fiche rappelé comme texte.
     await page.getByRole('button', { name: 'Soutenir une réponse' }).click()
     await dialogue(page, 'Soutenir quelle réponse ?').getByRole('button', { name: new RegExp(TXT.l1) }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Soutient (1 réponse)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (1)" })).toBeVisible()
     await aucuneBalise(page, 'fiche liée')
     await aller(page, `/r/${ID.l1}`)
     await expect(page.locator('section[aria-labelledby="t-soutenue"]')).toContainText(P.situation)

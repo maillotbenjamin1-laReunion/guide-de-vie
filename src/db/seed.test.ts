@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ajouterReponse, renommerQuestion, supprimerQuestion } from '../domain/actions'
+import { ajouterReponse, renommerQuestion, suppressionQuestion } from '../domain/actions'
 import { classementEffectif, n1 } from '../domain/classement'
 import { construireEtat } from '../domain/etat'
 import { grandesQuestions } from '../domain/questions'
@@ -36,7 +36,7 @@ describe('seederSiBesoin', () => {
     await seederSiBesoin(base)
     let e = await etat()
     for (const g of grandesQuestions(e)) {
-      await ecrire(supprimerQuestion(e, g.question.id), base)
+      await ecrire(suppressionQuestion(e, g.question.id).ecritures, base)
       e = await etat()
     }
     expect(await seederSiBesoin(base)).toBe(false)

@@ -168,9 +168,6 @@ export function cheminLePlusCourt(etat: Etat, questionId: string): Chemin {
   return { questions, parent: n.parent }
 }
 
-/** Questions atteignables depuis les grandes questions. */
-export const atteignables = (etat: Etat): ReadonlySet<string> => new Set(largeur(etat).keys())
-
 /** Ordre de découverte (parcours en largeur) : les parents passent avant leurs sous-questions. */
 const rangDecouverte = (etat: Etat): Map<string, number> => new Map([...largeur(etat).keys()].map((q, i) => [q, i]))
 

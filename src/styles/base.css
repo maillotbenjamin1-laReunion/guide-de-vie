@@ -73,6 +73,8 @@ mark { background: var(--accent-fond); color: inherit; border-radius: 3px; paddi
 .btn-danger { color: var(--danger); }
 .btn-principal.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--surface); }
 .btn-texte { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; background: none; border: 0; color: var(--accent); font-weight: 600; text-align: left; }
+/* Liens de suppression (« Supprimer cette réponse… ») en rouge (Design, phase 2) : `.btn-texte` venait après `.btn-danger`. */
+.btn-texte.btn-danger { color: var(--danger); }
 .btn:disabled, .btn-fleche:disabled { opacity: .35; cursor: default; }
 .rangee-btn { display: flex; gap: 8px; flex-wrap: wrap; }
 .rangee-btn > .btn { flex: 1; }
@@ -87,9 +89,9 @@ mark { background: var(--accent-fond); color: inherit; border-radius: 3px; paddi
 .lq { font-weight: 600; }
 
 /* Alertes */
-.alerte { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 14px; border-radius: var(--rayon); background: var(--alerte-fond); color: var(--alerte); }
-.alerte p { flex: 1; font-weight: 600; font-size: .9375rem; }
-.alerte .btn { background: transparent; border-color: currentColor; color: var(--alerte); padding: 8px 12px; }
+.alerte { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 8px 10px 14px; border-radius: var(--rayon); background: var(--alerte-fond); color: var(--alerte); }
+.alerte p { flex: 1 1 12rem; font-weight: 600; font-size: .9375rem; }
+.alerte .btn { margin-left: auto; background: transparent; border-color: currentColor; color: var(--alerte); padding: 8px 12px; }
 
 /* Accueil — correction D6-4 : bordure des champs en --bord-champ */
 .saisie textarea, .champ { display: block; width: 100%; font-size: max(16px, 1rem); padding: 12px 14px; border-radius: 12px; border: 1px solid var(--bord-champ); background: var(--surface); resize: vertical; }
@@ -112,7 +114,10 @@ section > .note { margin-top: 8px; }
 .idee { display: flex; flex-direction: column; gap: 6px; padding: 12px 12px 12px 16px; }
 .idee-corps { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .idee > .petit { margin-top: 4px; }
-.idee .btn-autres { flex: 0 0 52px; }
+/* « ⋯ » : bouton-icône 44 × 44 en haut à droite de la carte (Design, phase 2) ; Question, Réponse, Astuce à parts égales. */
+.idee-haut { display: flex; align-items: flex-start; gap: 4px; }
+.idee-haut > .idee-corps { flex: 1; }
+.idee .btn-autres { flex: none; margin: -10px -6px 0 0; font-size: 1.25rem; }
 
 /* Vue question */
 .ariane { font-size: .875rem; color: var(--doux); }
@@ -177,21 +182,26 @@ details summary { min-height: 44px; display: flex; align-items: center; color: v
 /* Fil vert */
 .fv-arbre > li { padding: 6px 0 10px; }
 .fv-arbre > li + li { border-top: 1px solid var(--ligne); }
-.fv-q { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-height: 44px; padding: 10px 4px 4px 0; background: none; border: 0; text-align: left; font-weight: 600; color: var(--texte); }
-.fv-q .ico { width: 20px; height: 20px; margin-top: 1px; color: var(--doux); }
-.fv-q .espace { width: 20px; flex: none; }
-.fv-r { display: flex; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: 4px 4px 8px 26px; background: none; border: 0; text-align: left; color: var(--vert); font-weight: 600; }
+.fv-ligne { display: flex; align-items: flex-start; }
+/* Chevron séparé (décision de B) : cible 44 × 44, l'icône reste alignée sur la colonne des chevrons (−12 px). */
+.fv-chevron { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; margin-left: -12px; padding: 0; background: none; border: 0; border-radius: 12px; color: var(--doux); }
+.fv-chevron .ico { width: 20px; height: 20px; }
+.fv-espace { flex: none; width: 32px; }
+.fv-q { flex: 1; display: flex; align-items: flex-start; min-width: 0; min-height: 44px; padding: 10px 4px 4px 0; background: none; border: 0; text-align: left; font-weight: 600; color: var(--texte); }
+.fv-r { display: flex; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: 4px 4px 8px 32px; background: none; border: 0; text-align: left; color: var(--vert); font-weight: 600; }
 .fv-r.jsnp { color: var(--doux); font-weight: 400; }
 .fv-r .attention { flex: none; margin-left: auto; padding-left: 8px; }
 .fv-enfants { margin-left: 9px; padding-left: 8px; border-left: 2px solid var(--vert-fil); }
-.fv-loin { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 4px 4px 4px 26px; background: none; border: 0; color: var(--accent); font-weight: 600; text-align: left; }
-.fv-vu { display: flex; align-items: flex-start; gap: 6px; padding: 2px 4px 8px 26px; color: var(--doux); font-size: .9375rem; font-weight: 400; }
+.fv-loin { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 4px 4px 4px 32px; background: none; border: 0; color: var(--accent); font-weight: 600; text-align: left; }
+.fv-vu { display: flex; align-items: flex-start; gap: 6px; padding: 2px 4px 8px 32px; color: var(--doux); font-size: .9375rem; font-weight: 400; }
 .fv-vu .ico { margin-top: 2px; }
 .fv-renvoi { display: block; width: 100%; min-height: 44px; padding: 0; background: none; border: 0; text-align: left; color: var(--texte); }
-.fv-renvoi-q { display: block; padding: 10px 4px 2px 26px; font-weight: 600; }
+.fv-renvoi-q { display: block; padding: 10px 4px 2px 32px; font-weight: 600; }
 .fv-arbre { min-width: 0; }
 .fv-q > .texte-libre, .fv-r > span:not(.attention), .fv-loin > span { min-width: 0; }
 .fv-bilan { text-align: center; color: var(--doux); font-size: .875rem; }
+.fv-ouvertes > h2 { text-transform: none; letter-spacing: 0; }
+.fv-ouvertes > * + * { margin-top: 8px; }
 
 /* Astuces */
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -253,10 +263,18 @@ pre.prompt { white-space: pre-wrap; word-break: break-word; font-size: .8125rem;
 .feuille > * + * { margin-top: 14px; }
 .feuille h2 { font-size: 1.25rem; }
 .feuille h2:focus { outline: none; }
-.feuille-entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-/* Le titre rétrécit (coupure du mot en dernier recours) plutôt que de pousser « Enregistrer » hors de l'écran à 320 px. */
-.feuille-entete > h2 { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.feuille-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+/* Le titre rétrécit plutôt que de pousser « Enregistrer » hors de l'écran ; pas de césure automatique (mots coupés
+   au hasard en français), coupure d'un mot seulement en dernier recours. */
+.feuille-entete > h2 { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; hyphens: manual; }
+/* Titre entre deux boutons (Réordonner : « Annuler » · titre · « Terminé ») : centré, comme avant. */
+.feuille-entete > * + h2:not(:last-child) { text-align: center; }
 .feuille-entete > button { flex: none; }
+/* Sous 360 px (Design, phase 2) : le titre prend toute la largeur au-dessus, les boutons sur la ligne suivante. */
+@media (max-width: 359.98px) {
+  .feuille-entete > h2, .feuille-entete > * + h2:not(:last-child) { order: -1; flex: 1 0 100%; text-align: left; }
+  .feuille-entete > h2 ~ * { margin-left: auto; }
+}
 .feuille-entete > .btn { padding-left: 12px; padding-right: 12px; }
 .feuille form { display: flex; flex-direction: column; gap: 14px; }
 .lab { display: block; font-weight: 600; margin-bottom: 6px; }
@@ -283,6 +301,7 @@ select.champ { min-height: 48px; }
 .alerte-corps { display: flex; flex-direction: column; gap: 10px; }
 .liste-contra { display: flex; flex-direction: column; gap: 12px; }
 .contra-entre { padding: 0 16px; }
+.contra-revoir { padding: 0 8px; }
 .contra-actions { padding-top: 4px; }
 .liste-contredit { margin: 6px -12px 0 -16px; }
 .liste-contredit > li { display: flex; flex-direction: column; align-items: flex-start; padding-bottom: 4px; }
@@ -298,6 +317,8 @@ select.champ { min-height: 48px; }
 .sc-barre-pointille { fill: none; stroke: var(--doux); stroke-width: 1; stroke-dasharray: 2 2; }
 .sc-croix { fill: none; stroke: var(--alerte); stroke-width: 2; stroke-linecap: round; }
 .sc-bulle { fill: none; stroke: var(--doux); stroke-width: 2; }
+.sc-bulle-compacte { stroke-width: 1.6; }
+.sc-bulle .sc-bulle-point { fill: var(--doux); stroke: none; }
 .sc-contraire .sc-lib, .sc-lib-contraire { color: var(--alerte); font-weight: 600; }
 .sc-hors_science .sc-lib, .sc-non_evalue .sc-lib { color: var(--doux); }
 .sc-compacte { font-size: .875rem; }
@@ -372,7 +393,7 @@ input.champ { min-height: 48px; }
   }
   .voile { align-items: center; justify-content: center; padding: 16px; }
   .feuille { max-width: 560px; border-radius: 20px; }
-  .ligne-lien:hover, .carte-q:hover, .fv-q:hover, .fv-r:hover, .fv-loin:hover, .fv-renvoi:hover { background: var(--surface2); }
+  .ligne-lien:hover, .carte-q:hover, .fv-q:hover, .fv-chevron:hover, .fv-r:hover, .fv-loin:hover, .fv-renvoi:hover { background: var(--surface2); }
 }
 
 /* Contraste forcé */
@@ -405,3 +426,4 @@ input.champ { min-height: 48px; }
 .note-ia { color: var(--texte); }
 .note-ia .ico { vertical-align: -.2em; color: var(--accent); }
 .prop .btn:disabled, .btn-texte:disabled { opacity: .35; cursor: default; }
+.interrupteur-fil { margin: 6px 0 10px; }

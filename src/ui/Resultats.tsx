@@ -8,7 +8,7 @@ import { contientTerme, extrait, rangsDe } from '../domain/recherche'
 import { versionCourante } from '../domain/reponses'
 import { LigneN1, Pastille } from './LigneN1'
 import { Surligne } from './Surligne'
-import { couper, surUneLigne } from './texte'
+import { couper, INSECABLE, surUneLigne } from './texte'
 
 /**
  * Astuce : situation (600), « → astuce », extrait du « pourquoi ça marche » s'il contient un mot trouvé absent des
@@ -91,7 +91,7 @@ export function CorpsReponse({
   return (
     <span className="corps">
       <span className={vert ? 'lq n1 texte-libre' : 'lq texte-libre'}>
-        {vert && <Pastille />}« <Surligne texte={texte} termes={termes} /> »
+        {vert && <Pastille />}«{INSECABLE}<Surligne texte={texte} termes={termes} />{INSECABLE}»
       </span>
       {pourquoi && (
         <span className="petit doux texte-libre">

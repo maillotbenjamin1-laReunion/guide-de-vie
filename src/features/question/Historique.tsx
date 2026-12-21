@@ -5,7 +5,7 @@ import { questionActive } from '../../domain/questions'
 import { texteReponse } from '../../domain/reponses'
 import { useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { Introuvable } from '../bientot/Bientot'
 import { EntreeContradiction } from './EntreeContradiction'
 import { EntreeScience } from './EntreeScience'
@@ -54,7 +54,7 @@ function Entree({ e, etat }: { e: EntreeQuestion; etat: Etat }) {
           {date} · {e.enN1 ? 'réponse ajoutée en n°1' : 'réponse ajoutée'}
         </p>
         <p className="petit texte-libre">
-          « {e.texte} »{via && <span className="doux"> ({via})</span>}
+          {guillemets(e.texte)}{via && <span className="doux"> ({via})</span>}
         </p>
       </li>
     )
@@ -65,11 +65,11 @@ function Entree({ e, etat }: { e: EntreeQuestion; etat: Etat }) {
         <p className="petit">
           {date} · {e.texteChange ? 'réponse modifiée' : '« Pourquoi j\'y crois » modifié'}
         </p>
-        <p className="petit texte-libre">« {e.texte} »</p>
+        <p className="petit texte-libre">{guillemets(e.texte)}</p>
         {e.texteChange && (
           <details>
-            <summary className="petit">Avant : « {couper(surUneLigne(e.ancienTexte), 30)} »</summary>
-            <p className="citation texte-libre">« {e.ancienTexte} »</p>
+            <summary className="petit">Avant : {guillemets(couper(surUneLigne(e.ancienTexte), 30))}</summary>
+            <p className="citation texte-libre">{guillemets(e.ancienTexte)}</p>
           </details>
         )}
         {e.pourquoiChange && (
@@ -78,7 +78,7 @@ function Entree({ e, etat }: { e: EntreeQuestion; etat: Etat }) {
             <p className="citation texte-libre">{e.ancienPourquoi ? `« ${e.ancienPourquoi} »` : 'Pas encore écrit.'}</p>
           </details>
         )}
-        {e.raison && <p className="citation texte-libre">« {e.raison} »</p>}
+        {e.raison && <p className="citation texte-libre">{guillemets(e.raison)}</p>}
       </li>
     )
   return (
@@ -88,12 +88,12 @@ function Entree({ e, etat }: { e: EntreeQuestion; etat: Etat }) {
       </p>
       {e.ecartees.map((l) => (
         <p key={`e-${l.id}`} className="petit texte-libre">
-          Écartée : <span className="barre">« {l.texte} »</span>
+          Écartée : <span className="barre">{guillemets(l.texte)}</span>
         </p>
       ))}
       {e.retablies.map((l) => (
         <p key={`r-${l.id}`} className="petit texte-libre">
-          Rétablie : « {l.texte} »
+          Rétablie : {guillemets(l.texte)}
         </p>
       ))}
       {(e.ordreChange || e.ecartees.length > 0) && (
@@ -105,7 +105,7 @@ function Entree({ e, etat }: { e: EntreeQuestion; etat: Etat }) {
           <ListeClassement titre="Après" lignes={e.apres} />
         </div>
       )}
-      {e.raison && <p className="citation texte-libre">« {e.raison} »</p>}
+      {e.raison && <p className="citation texte-libre">{guillemets(e.raison)}</p>}
     </li>
   )
 }
@@ -122,7 +122,7 @@ export function Historique({ id }: { id: string }) {
         <h1 className="titre-page" id="titre-ecran" tabIndex={-1}>
           Historique
         </h1>
-        <p className="doux texte-libre">{q.texte}</p>
+        <p className="doux texte-libre">{typo(q.texte)}</p>
       </div>
       {entrees.length === 0 ? (
         <div className="note">Rien n'a encore changé depuis la création.</div>

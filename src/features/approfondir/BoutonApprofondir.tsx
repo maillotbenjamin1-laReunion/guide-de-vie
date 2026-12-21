@@ -7,7 +7,7 @@ import { aDuContenu, memeCible, nouvelleSession } from '../../domain/approfondir
 import { useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { useNavigation } from '../../ui/Navigation'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { CHEMIN_APPROFONDIR } from './reprise'
 import { sujetDe } from './textes'
@@ -43,7 +43,7 @@ export function BoutonApprofondir({ cible }: { cible: Cible }) {
       {autre && (
         <Feuille titre="Un approfondissement est en cours" centre onFermer={() => setAutre(null)}>
           <p className="texte-libre">
-            Sur « {couper(surUneLigne(sujetDe(etat, autre.cible) ?? 'un élément qui n’existe plus'), 80)} », étape {autre.etape} sur 3.
+            Sur {guillemets(couper(surUneLigne(sujetDe(etat, autre.cible) ?? 'un élément qui n’existe plus'), 80))}, étape {autre.etape} sur 3.
             Le remplacer perd le texte collé et les décisions.
           </p>
           <button type="button" className="btn btn-principal btn-plein" data-focus onClick={() => aller(CHEMIN_APPROFONDIR)}>

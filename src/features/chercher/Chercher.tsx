@@ -11,7 +11,7 @@ import { cheminAstuce, cheminQuestion, cheminReponse } from '../../ui/libelleEcr
 import { useNavigation } from '../../ui/Navigation'
 import { CorpsAstuce, CorpsQuestion, CorpsReponse } from '../../ui/Resultats'
 import { Surligne } from '../../ui/Surligne'
-import { surUneLigne } from '../../ui/texte'
+import { guillemets, INSECABLE, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { requeteGardee } from './requete'
 
@@ -114,7 +114,7 @@ export function Chercher() {
         </p>
       ) : total === 0 ? (
         <div className="note">
-          <p className="texte-libre">Rien trouvé pour « {surUneLigne(differee)} ».</p>
+          <p className="texte-libre">Rien trouvé pour {guillemets(surUneLigne(differee))}.</p>
           <button type="button" className="btn rien-trouve-btn" onClick={() => void ajouterEnIdee()}>
             L'ajouter en idée
           </button>
@@ -125,9 +125,10 @@ export function Chercher() {
           )}
         </div>
       ) : (
-        [...groupes].map(([type, trouves]) => (
-          <Groupe key={type} type={type} trouves={trouves} etat={etat} ouvrir={aller} />
-        ))
+        // Au moins un résultat : les groupes vides sont masqués (Design, phase 2).
+        [...groupes]
+          .filter(([, trouves]) => trouves.length > 0)
+          .map(([type, trouves]) => <Groupe key={type} type={type} trouves={trouves} etat={etat} ouvrir={aller} />)
       )}
     </Ecran>
   )
@@ -183,7 +184,9 @@ function Corps({ type, t, etat, rang }: { type: TypeResultat; t: Trouve; etat: E
       return (
         <span className="corps">
           <span className="texte-libre">
-            « <Surligne texte={surUneLigne(etat.idees.get(t.id)?.texte ?? '')} termes={t.termes} /> »
+            «{INSECABLE}
+            <Surligne texte={surUneLigne(etat.idees.get(t.id)?.texte ?? '')} termes={t.termes} />
+            {INSECABLE}»
           </span>
         </span>
       )

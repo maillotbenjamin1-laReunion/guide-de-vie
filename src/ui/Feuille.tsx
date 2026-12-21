@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from './Icone'
+import { typo } from './texte'
 
 /** Zone réellement visible (sans le clavier iOS), d'après `visualViewport`. */
 function useZoneVisible(): { top: number; height: number } | null {
@@ -117,14 +118,14 @@ export function Feuille({
           <div className="feuille-entete">
             {gauche}
             <h2 id={idTitre} tabIndex={-1}>
-              {titre}
+              {typo(titre)}
             </h2>
             {droite}
           </div>
         ) : (
           <h2 id={idTitre} tabIndex={-1} className={alerte ? 'alerte-titre' : undefined}>
             {alerte && <Icone nom="alerte" />}
-            {titre}
+            {typo(titre)}
           </h2>
         )}
         {children}

@@ -2,6 +2,7 @@ import { n1 } from '../domain/classement'
 import type { Etat } from '../domain/etat'
 import { questionDansFilVert } from '../domain/filVert'
 import { texteReponse } from '../domain/reponses'
+import { typo } from './texte'
 
 /** Pastille du fil vert (Design D4) : disque vert + « Fil vert : » pour VoiceOver. */
 export function Pastille() {
@@ -32,7 +33,7 @@ export function Jsnp() {
 export function LigneN1({ etat, questionId }: { etat: Etat; questionId: string }) {
   const r = n1(etat, questionId)
   if (!r) return <Jsnp />
-  const texte = texteReponse(etat, r)
+  const texte = typo(texteReponse(etat, r))
   if (!questionDansFilVert(etat, questionId)) return <span className="texte-libre">{texte}</span>
   return (
     <span className="n1 texte-libre">

@@ -122,10 +122,11 @@ describe('étape 1 : copier (CA-40, CA-41)', () => {
     await waitFor(() => expect(champ).toHaveFocus())
   })
 
-  it('« Ouvrir claude.ai » (pré-rempli par ?q=) et « Ouvrir ChatGPT » : nouvel onglet, sans référent ; la session passe à l’étape 2', async () => {
+  it('« Ouvrir claude.ai » (conversation vide, sans ?q=) et « Ouvrir ChatGPT » : nouvel onglet, sans référent ; la session passe à l’étape 2', async () => {
     const u = await ouvrirDepuisLaQuestion()
     const claude = screen.getByRole('link', { name: 'Ouvrir claude.ai' })
-    expect(claude.getAttribute('href')).toMatch(/^https:\/\/claude\.ai\/new\?q=Tu%20m/)
+    expect(claude).toHaveAttribute('href', 'https://claude.ai/new')
+    expect(screen.queryByText(/claude\.ai peut déjà afficher le texte/)).not.toBeInTheDocument()
     expect(claude).toHaveAttribute('target', '_blank')
     expect(claude).toHaveAttribute('rel', 'noopener noreferrer')
     const chatgpt = screen.getByRole('link', { name: 'Ouvrir ChatGPT' })
@@ -213,7 +214,7 @@ describe('étape 3 : trier et terminer (CA-44, CA-45, CA-S5)', () => {
     expect(document.querySelector('main img')).toBeNull()
     const q = within(carte('« Une première question ? »'))
     expect(q.getByText('Question ouverte')).toBeInTheDocument()
-    expect(q.getByText('1 sur 2')).toBeInTheDocument()
+    expect(q.getByText('1 sur 5')).toBeInTheDocument() // compteur global (Design, phase 2)
     expect(q.getByText(/Se rangera sous : ta réponse n°1 « Alpha »/)).toBeInTheDocument()
     expect(q.getByRole('button', { name: 'Changer l’endroit où la ranger' })).toBeInTheDocument()
     const r = within(carte('« Delta »'))
@@ -299,6 +300,20 @@ describe('étape 3 : trier et terminer (CA-44, CA-45, CA-S5)', () => {
     await u.click(screen.getByRole('button', { name: 'Terminer (1 acceptée)' }))
     await screen.findByRole('heading', { level: 1, name: VIE })
     expect(await db.evaluationsScience.where('cibleId').equals('a').first()).toMatchObject({ niveau: 'hypothese', origine: 'ia_modifiee' })
+  })
+
+  it('écrit, mais la session ne peut pas être close : « Enregistré ; … », rien n’est réécrit (relecture finale)', async () => {
+    const u = await aLEtape3('### SCIENCE\n- 1 | Débattu | x')
+    await u.click(within(carte('Réponse n°1 : « Alpha »')).getByRole('button', { name: 'Accepter' }))
+    const suppression = vi.spyOn(db.sessions, 'delete').mockRejectedValue(new Error('disque plein'))
+    const terminer = screen.getByRole('button', { name: 'Terminer (1 acceptée)' })
+    await u.click(terminer)
+    await u.click(terminer).catch(() => {}) // 2e tap : le bouton a peut-être déjà disparu
+    expect(await screen.findByText('Enregistré ; la session n’a pas pu être close.')).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: VIE })
+    expect(suppression).toHaveBeenCalled()
+    expect(await db.evaluationsScience.count()).toBe(1)
+    expect(screen.queryByText('Pas enregistré. Réessaie.')).not.toBeInTheDocument()
   })
 
   it('contradiction acceptée qui devient active : alerte avant écriture (CA-37) ; « Annuler mon changement » n’écrit rien', async () => {

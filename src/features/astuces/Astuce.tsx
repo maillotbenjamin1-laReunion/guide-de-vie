@@ -10,7 +10,7 @@ import { Icone } from '../../ui/Icone'
 import { cheminReponse } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
 import { SelecteurReponse } from '../../ui/Selecteur'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { useVerrou } from '../../ui/verrou'
 import { Introuvable } from '../bientot/Bientot'
@@ -24,7 +24,7 @@ type Feuilles = 'modifier' | 'soutenir' | 'supprimer' | null
 /**
  * Fiche astuce (`#/a/:id`, schémas §8b, maquette `ECRANS.astuce`) : Situation (titre), Astuce, Pourquoi ça marche,
  * « Le pourquoi, selon la science » (CA-S10, même carte que les réponses), mots-déclencheurs en étiquettes,
- * « Soutient (N réponses) » avec « Soutenir une réponse » (CA-47) et « Retirer » par lien, « Modifier » dans
+ * « Réponses qu'elle soutient (N) » avec « Soutenir une réponse » (CA-47) et « Retirer » par lien, « Modifier » dans
  * l'en-tête, « Supprimer cette astuce… » (suppression logique, confirmée).
  */
 export function Astuce({ id }: { id: string }) {
@@ -109,14 +109,14 @@ export function Astuce({ id }: { id: string }) {
       <section>
         <p className="section-titre">Situation</p>
         <h1 className="titre-page texte-libre titre-astuce" id="titre-ecran" tabIndex={-1}>
-          {a.situation}
+          {typo(a.situation)}
         </h1>
       </section>
       <section className="carte carte-pad" aria-labelledby="t-astuce">
         <h2 id="t-astuce" className="section-titre">
           Astuce
         </h2>
-        <p className="texte-section texte-libre texte-astuce">{a.astuce}</p>
+        <p className="texte-section texte-libre texte-astuce">{typo(a.astuce)}</p>
       </section>
       <section aria-labelledby="t-pourquoi-a">
         <h2 id="t-pourquoi-a" className="section-titre">
@@ -124,7 +124,7 @@ export function Astuce({ id }: { id: string }) {
         </h2>
         <p className="texte-section texte-libre">{a.pourquoi ? a.pourquoi : <span className="doux">Pas encore écrit.</span>}</p>
       </section>
-      <CarteScience cible="astuce" cibleId={id} texte={a.pourquoi || a.astuce} titre="Le pourquoi, selon la science" />
+      <CarteScience cible="astuce" cibleId={id} texte={a.pourquoi || a.astuce} titre={a.pourquoi ? 'Le pourquoi, selon la science' : 'L’astuce, selon la science'} />
       <section aria-labelledby="t-declencheurs">
         <h2 id="t-declencheurs" className="section-titre">
           Mots-déclencheurs
@@ -143,7 +143,7 @@ export function Astuce({ id }: { id: string }) {
       </section>
       <section className="carte carte-pad" aria-labelledby="t-soutient">
         <h2 id="t-soutient" className="section-titre">
-          Soutient ({nb} réponse{nb > 1 ? 's' : ''})
+          Réponses qu'elle soutient ({nb})
         </h2>
         {nb > 0 && (
           <ul className="liste liste-contredit">
@@ -159,7 +159,7 @@ export function Astuce({ id }: { id: string }) {
                   aria-label={`Retirer le lien avec « ${couper(surUneLigne(texteReponse(etat, s.reponseId)), 40)} »`}
                   onClick={() => void retirer(s.id)}
                 >
-                  Retirer
+                  Retirer le lien
                 </button>
               </li>
             ))}
@@ -189,7 +189,7 @@ export function Astuce({ id }: { id: string }) {
       {feuille === 'supprimer' && (
         <Feuille titre="Supprimer cette astuce ?" onFermer={fermer} centre>
           <p>
-            « {couper(surUneLigne(a.situation), 80)} » sera masquée. Rien n'est effacé : elle reste dans tes sauvegardes.
+            {guillemets(couper(surUneLigne(a.situation), 80))} sera masquée. Rien n'est effacé : elle reste dans tes sauvegardes.
             {nb > 0 && ` Elle n'apparaîtra plus sur ${nb > 1 ? `les ${nb} réponses` : 'la réponse'} qu'elle soutient.`}
           </p>
           {echec && (

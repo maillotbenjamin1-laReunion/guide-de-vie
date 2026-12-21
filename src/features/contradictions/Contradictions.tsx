@@ -2,16 +2,31 @@ import { useState } from 'react'
 import { ecrire } from '../../db/ecrire'
 import { ErreurAction, retirerContradiction } from '../../domain/actions'
 import { contradictionsActives } from '../../domain/contradictions'
+import type { Etat } from '../../domain/etat'
 import { texteReponse } from '../../domain/reponses'
 import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
 import { Icone } from '../../ui/Icone'
-import { cheminReponse } from '../../ui/libelleEcran'
+import { cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, guillemets, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { CorpsLien } from './Marques'
 import { useVerrou } from '../../ui/verrou'
+
+/** « Revoir « question » » (Design, phase 2) : ouvre la question de cette réponse, même libellé que dans l'alerte. */
+function Revoir({ etat, reponseId, aller }: { etat: Etat; reponseId: string; aller: (chemin: string) => void }) {
+  const questionId = etat.reponses.get(reponseId)?.questionId
+  const q = questionId ? etat.questions.get(questionId) : undefined
+  if (!q) return null
+  return (
+    <div className="contra-revoir">
+      <button type="button" className="btn-texte petit texte-libre" onClick={() => aller(cheminQuestion(q.id))}>
+        Revoir {guillemets(couper(surUneLigne(q.texte), 40))}
+      </button>
+    </div>
+  )
+}
 
 /**
  * Écran Contradictions (CA-38, `#/contradictions`) : les paires de réponses du fil vert marquées « contredit »,
@@ -66,6 +81,7 @@ export function Contradictions() {
                   <CorpsLien etat={etat} reponseId={c.a} />
                   <Icone nom="droite" />
                 </button>
+                <Revoir etat={etat} reponseId={c.a} aller={aller} />
                 <p className="attention contra-entre">
                   <Icone nom="alerte" petite /> contredit
                 </p>
@@ -73,6 +89,7 @@ export function Contradictions() {
                   <CorpsLien etat={etat} reponseId={c.b} />
                   <Icone nom="droite" />
                 </button>
+                <Revoir etat={etat} reponseId={c.b} aller={aller} />
                 <div className="carte-pad contra-actions">
                   <button
                     type="button"

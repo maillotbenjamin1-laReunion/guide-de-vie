@@ -13,7 +13,7 @@ import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
 import { IndicateurScience } from '../../ui/IndicateurScience'
 import { SelecteurReponse } from '../../ui/Selecteur'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets } from '../../ui/texte'
 import { FeuilleEvaluation } from '../science/FeuilleEvaluation'
 import { TYPES } from './textes'
 
@@ -140,10 +140,16 @@ function Gabarit({
   const etat = useDonnees()
   const id = useId()
   const accepter = useRef<HTMLButtonElement>(null)
+  const rejeter = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (focus) accepter.current?.focus()
   }, [focus])
   const empeche = empechement(p, etat)
+  // Contradiction déjà marquée : l'accepter ne ferait rien, un seul bouton « Rejeter » (Design, phase 2).
+  const seulRejeter = p.existeDeja && p.type === 'contradiction'
+  useEffect(() => {
+    if (focus && seulRejeter) rejeter.current?.focus()
+  }, [focus, seulRejeter])
   return (
     <li className="carte prop">
       <p className="prop-entete">
@@ -158,15 +164,21 @@ function Gabarit({
         </p>
       )}
       {children}
-      {empeche && (
+      {empeche && !seulRejeter && (
         <p className="petit prop-empeche" id={`${id}-e`}>
           {empeche}
         </p>
       )}
       <div className="rangee-btn prop-actions">
-        <button type="button" className={p.existeDeja ? 'btn btn-principal' : 'btn'} onClick={() => onDecider('rejetee')}>
+        <button
+          ref={rejeter}
+          type="button"
+          className={p.existeDeja ? 'btn btn-principal' : 'btn'}
+          onClick={() => onDecider('rejetee')}
+        >
           Rejeter
         </button>
+        {!seulRejeter && (
         <button
           ref={accepter}
           type="button"
@@ -177,6 +189,7 @@ function Gabarit({
         >
           {libelleAccepter}
         </button>
+        )}
       </div>
     </li>
   )
@@ -205,7 +218,7 @@ export function CarteProposition(props: PropsCarte) {
     corps = (
       <>
         <p className="prop-texte texte-libre">
-          Ta réponse « {court(texteReponse(etat, p.reponseVisee ?? ''), 60)} » ⟷ « {texteReponse(etat, p.autreReponse ?? '')} »
+          Ta réponse {guillemets(court(texteReponse(etat, p.reponseVisee ?? ''), 60))} ⟷ {guillemets(texteReponse(etat, p.autreReponse ?? ''))}
         </p>
         <p className="petit doux texte-libre">
           {(qAutre && etat.questions.get(qAutre)?.texte) || ''}
@@ -220,7 +233,7 @@ export function CarteProposition(props: PropsCarte) {
     }
     corps = (
       <>
-        <p className="prop-texte texte-libre">« {p.texte} »</p>
+        <p className="prop-texte texte-libre">{guillemets(p.texte)}</p>
         {p.type === 'reponse' && p.source && (
           <p className="petit doux texte-libre">
             Source citée : {p.source}{' '}
@@ -244,7 +257,7 @@ export function CarteProposition(props: PropsCarte) {
         )}
         {p.type === 'objection' && (
           <p className="petit doux texte-libre">
-            Deviendra la sous-question « {court(questionObjection(p.texte), 80)} » sous {libelleVisee(etat, p.reponseVisee)}.
+            Deviendra la sous-question {guillemets(court(questionObjection(p.texte), 80))} sous {libelleVisee(etat, p.reponseVisee)}.
           </p>
         )}
         {modifierTexte}
@@ -310,7 +323,7 @@ function CarteScienceProposition({ p, k, n, ctx, focus, onDecider, onModifier }:
       <Gabarit p={p} k={k} n={n} titre={TYPES.science} focus={focus} onDecider={onDecider}>
         {visee ? (
           <p className="prop-texte texte-libre">
-            {r ? `Réponse n°${r}` : 'Réponse'} : « {texteReponse(etat, visee)} »
+            {r ? `Réponse n°${r}` : 'Réponse'} : {guillemets(texteReponse(etat, visee))}
           </p>
         ) : (
           <div>
@@ -361,7 +374,7 @@ function CarteScienceProposition({ p, k, n, ctx, focus, onDecider, onModifier }:
         {visee && p.niveau && p.niveau === niveauActuel && (
           <p className="petit doux">Même niveau que maintenant : accepter met à jour la justification, les sources et la date.</p>
         )}
-        {p.justification && <p className="citation texte-libre">« {p.justification} »</p>}
+        {p.justification && <p className="citation texte-libre">{guillemets(p.justification)}</p>}
         {sources.length ? (
           <div>
             <p className="sc-sous-titre">Sources</p>

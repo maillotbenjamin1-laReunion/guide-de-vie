@@ -325,7 +325,8 @@ describe('onglets', () => {
 
     await u.click(screen.getByRole('button', { name: 'Fil vert' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Fil vert' })).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Ton fil vert' })).toBeInTheDocument()
+    // Appareil neuf : toutes les grandes questions sont encore ouvertes (« ? »), regroupées (décision de B, CA-32).
+    expect(screen.getByRole('button', { name: /^Encore ouvertes \(\d+\)$/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Fil vert' })).toHaveAttribute('aria-current', 'page')
 
     // Retour sur Accueil : on retrouve « Idées à trier » ; re-toucher Accueil revient à la racine.

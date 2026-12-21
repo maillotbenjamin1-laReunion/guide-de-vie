@@ -11,7 +11,7 @@ import { IndicateurScience } from '../../ui/IndicateurScience'
 import { cheminAstuce } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
 import { Surligne } from '../../ui/Surligne'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets } from '../../ui/texte'
 import { FormulaireAstuce } from './FormulaireAstuce'
 import { filtreGarde, PAR_PAGE } from './textes'
 
@@ -42,6 +42,8 @@ function CorpsLigne({ etat, id, termes }: { etat: Etat; id: string; termes: read
             </span>
           ))}
           {nb > 0 && <span>{`soutient ${nb} réponse${nb > 1 ? 's' : ''}`}</span>}
+          {/* « · » avant l'indicateur s'il suit « soutient N » (Design, phase 2), comme dans la vue question. */}
+          {nb > 0 && niveau !== 'non_evalue' && <span aria-hidden="true">·</span>}
           <IndicateurScience niveau={niveau} />
         </span>
       )}
@@ -108,7 +110,7 @@ export function Astuces() {
             {actif ? (lignes.length === 0 ? 'Aucune astuce.' : `${lignes.length} astuce${lignes.length > 1 ? 's' : ''}.`) : ''}
           </p>
           {lignes.length === 0 ? (
-            <p className="note texte-libre">Aucune astuce pour « {surUneLigne(differe)} ».</p>
+            <p className="note texte-libre">Aucune astuce pour {guillemets(surUneLigne(differe))}.</p>
           ) : (
             <ul className="carte liste liste-astuces" aria-label="Tes astuces">
               {visibles.map((l) => (

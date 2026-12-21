@@ -565,11 +565,18 @@ describe('fusionner (CA-7, CA-8)', () => {
 
   it('une relation retirée puis remise (même id déterministe) : la plus récente l’emporte', () => {
     const local = vide()
-    local.soutiens = [{ ...soutien('a1', 'r1', J(9)) }] // remise le 9
+    local.soutiens = [{ ...soutien('a1', 'r1', J(9)), creeLe: J(9) }] // remise le 9 (fiche d'avant `evenements`)
     const distant = vide()
     distant.soutiens = [{ ...soutien('a1', 'r1', J(5)), supprimeLe: J(5) }] // retirée le 5
-    expect(fusionner(local, distant).ecritures).toEqual([])
-    expect(apresFusion(distant, local).soutiens[0].supprimeLe).toBeUndefined()
+    // La locale (plus récente) reste en cours ; seul le cycle passé du fichier lui est ajouté.
+    const passe = [
+      { type: 'fait', le: J(1) },
+      { type: 'retire', le: J(5) },
+    ]
+    expect(fusionner(local, distant).ecritures).toEqual([
+      { table: 'soutiens', fiche: { ...local.soutiens[0], evenements: passe } },
+    ])
+    expect(apresFusion(distant, local).soutiens[0]).toEqual({ ...local.soutiens[0], evenements: passe })
   })
 
   it('ne perd jamais une fiche locale : tous les ids locaux restent après fusion', () => {

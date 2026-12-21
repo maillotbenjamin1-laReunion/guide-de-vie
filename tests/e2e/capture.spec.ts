@@ -273,7 +273,8 @@ test.describe('Onglets et piles de navigation', () => {
       } else {
         await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible()
         // Étape 8 : le Fil vert n'est plus « Bientôt » ; étape 12 : les Astuces non plus (état vide).
-        if (nom === 'Fil vert') await expect(page.getByRole('list', { name: 'Ton fil vert' })).toBeVisible()
+        // Appareil neuf : tout est encore ouvert → pas d'arbre, la section « Encore ouvertes (14) ».
+        if (nom === 'Fil vert') await expect(page.getByRole('button', { name: 'Encore ouvertes (14)' })).toBeVisible()
         else await expect(page.getByText("Pas encore d'astuce.", { exact: false })).toBeVisible()
       }
       await expect(nav.getByRole('button', { name: nom })).toHaveAttribute('aria-current', 'page')

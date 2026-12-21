@@ -6,7 +6,8 @@
  *   Aucune écriture n'a lieu tant que tout n'est pas valide (CA-9).
  * - Fusion : tables AJOUT SEUL → union par id (une fiche existante n'est jamais touchée) ;
  *   tables modifiables → union par id, le plus grand `modifieLe` l'emporte, à égalité le local reste
- *   (les suppressions logiques se propagent puisqu'elles mettent `modifieLe` à jour).
+ *   (les suppressions logiques se propagent puisqu'elles mettent `modifieLe` à jour) ; pour les liens à id
+ *   déterministe (rangements, contradictions, soutiens), les cycles passés (`evenements`) des deux côtés sont unis.
  *   La fusion ne renvoie que les écritures nécessaires : réimporter le même fichier ne produit rien (idempotent).
  */
 import { z } from './zod'
@@ -26,6 +27,7 @@ import type {
 import { fmtJourAnnee, joursCalendaires } from './dates'
 import { TABLES, TABLES_AJOUT_SEUL, type Donnees, type Ecritures, type Etat, type NomTable } from './etat'
 import { idContradiction, idRattachement, idSoutien } from './ids'
+import { fusionnerLiens, memesEvenements, type Lien } from './liens'
 
 export const APP = 'guide-de-vie'
 /** Version du format d'export. À augmenter (avec une migration) à chaque changement de schéma. */
@@ -66,6 +68,13 @@ const id = z.string().min(1).max(500)
 const date = z.iso.datetime({ offset: true })
 const via = z.enum(['saisie', 'idee', 'approfondir'])
 const modifiable = { creeLe: date, modifieLe: date, supprimeLe: date.optional() }
+/** Nombre maximal d'événements passés gardés par lien (un fichier abîmé ne doit pas faire exploser la mémoire). */
+export const EVENEMENTS_MAX = 10_000
+/** Cycles passés d'un lien refait (`domain/liens.ts`) : champ facultatif, l'export reste au format 1. */
+const evenements = z
+  .array(z.object({ type: z.enum(['fait', 'retire']), le: date, via: via.optional() }))
+  .max(EVENEMENTS_MAX)
+  .optional()
 
 /** Longueur maximale d'une URL de source (SPEC §6). */
 export const URL_MAX = 2000
@@ -97,6 +106,7 @@ const schemaRattachement: z.ZodType<Rattachement> = z
     parentId: id,
     ordre: z.number().finite(),
     via: via.optional(),
+    evenements,
     ...modifiable,
   })
   .refine(...idAttendu<Rattachement>((f) => idRattachement(f.parentId, f.questionId)))
@@ -125,6 +135,7 @@ const schemaContradiction: z.ZodType<Contradiction> = z
     b: id,
     note: z.string().optional(),
     via: via.optional(),
+    evenements,
     ...modifiable,
   })
   .refine(...idAttendu<Contradiction>((f) => idContradiction(f.a, f.b)))
@@ -137,7 +148,7 @@ const schemaAstuce: z.ZodType<Astuce> = z.object({
   ...modifiable,
 })
 const schemaSoutien: z.ZodType<Soutien> = z
-  .object({ id, astuceId: id, reponseId: id, ...modifiable })
+  .object({ id, astuceId: id, reponseId: id, evenements, ...modifiable })
   .refine(...idAttendu<Soutien>((f) => idSoutien(f.astuceId, f.reponseId)))
 const schemaEvaluationScience: z.ZodType<EvaluationScience> = z.object({
   id,
@@ -249,6 +260,8 @@ function premiereDateFuture(
         if (v !== undefined && instant(v) > limite)
           return { lieu: `${NOMS_TABLES[t]} n°${i + 1}, champ « ${champ} »`, date: v }
       }
+      for (const e of (fiches[i] as { evenements?: { le: string }[] }).evenements ?? [])
+        if (instant(e.le) > limite) return { lieu: `${NOMS_TABLES[t]} n°${i + 1}, champ « evenements »`, date: e.le }
     }
   }
   return null
@@ -317,6 +330,26 @@ export function lireFichier(texte: string, maintenant: Date = new Date()): Lectu
 const plusRecente = (distant: { modifieLe: string }, local: { modifieLe: string }): boolean =>
   instant(distant.modifieLe) > instant(local.modifieLe)
 
+/** Liens à id déterministe : leurs cycles passés (`evenements`) sont unis à la fusion (`domain/liens.ts`). */
+const TABLES_LIENS: ReadonlySet<NomTable> = new Set<NomTable>(['rattachements', 'contradictions', 'soutiens'])
+
+/**
+ * Fiche à garder quand le même id existe des deux côtés (`null` : rien à écrire, `local` reste tel quel).
+ * Tables modifiables : la plus récente l'emporte (à égalité, le local) ; pour un lien, la gagnante reçoit en plus
+ * les cycles passés de l'autre (`fusionnerLiens`), même quand c'est la locale : alors seul `evenements` change.
+ */
+type FicheBrute = { id: string; modifieLe?: string }
+
+function ficheGagnante(t: NomTable, local: FicheBrute, distant: FicheBrute): FicheBrute | null {
+  if (TABLES_AJOUT_SEUL.has(t)) return null
+  const distantGagne = plusRecente(distant as { modifieLe: string }, local as { modifieLe: string })
+  if (!TABLES_LIENS.has(t)) return distantGagne ? distant : null
+  const [gagnant, perdant] = (distantGagne ? [distant, local] : [local, distant]) as unknown as [Lien, Lien]
+  const fusion = fusionnerLiens(gagnant, perdant) as unknown as FicheBrute
+  if (distantGagne) return fusion
+  return memesEvenements(fusion as unknown as Lien, local as unknown as Lien) ? null : fusion
+}
+
 /**
  * Un même id présent deux fois dans un fichier (fichier assemblé à la main…) :
  * on garde la plus récente (modifiable) ou la première (ajout seul).
@@ -328,8 +361,10 @@ export function dedoublonner(d: Donnees): Donnees {
     for (const f of d[t] as { id: string; modifieLe?: string }[]) {
       const deja = vus.get(f.id)
       if (!deja) vus.set(f.id, f)
-      else if (!TABLES_AJOUT_SEUL.has(t) && plusRecente(f as { modifieLe: string }, deja as { modifieLe: string }))
-        vus.set(f.id, f)
+      else {
+        const garde = ficheGagnante(t, deja, f)
+        if (garde) vus.set(f.id, garde)
+      }
     }
     sortie[t] = [...vus.values()]
   }
@@ -354,18 +389,16 @@ export function fusionner(local: Donnees, distant: Donnees): { ecritures: Ecritu
     const locales = new Map((local[t] as { id: string; modifieLe?: string }[]).map((f) => [f.id, f]))
     for (const f of distant[t] as { id: string; modifieLe?: string }[]) {
       const l = locales.get(f.id)
+      let fiche: FicheBrute | null = f
       if (!l) {
         bilan.ajouts++
-      } else if (
-        !TABLES_AJOUT_SEUL.has(t) &&
-        plusRecente(f as { modifieLe: string }, l as { modifieLe: string })
-      ) {
-        bilan.misesAJour++
       } else {
-        continue
+        fiche = ficheGagnante(t, l, f)
+        if (!fiche) continue
+        bilan.misesAJour++
       }
-      locales.set(f.id, f)
-      ecritures.push({ table: t, fiche: f } as Ecritures[number])
+      locales.set(f.id, fiche)
+      ecritures.push({ table: t, fiche } as Ecritures[number])
     }
   }
   return { ecritures, bilan }

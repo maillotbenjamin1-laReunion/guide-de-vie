@@ -80,7 +80,19 @@ describe('rangerAussiSous (CA-26, CA-27)', () => {
     expect(e2.rattachements.get('e1>D')?.supprimeLe).toBe(J(18))
     const repris = rangerAussiSous(e2, 'D', 'e1', ctx(J(19)))
     expect(repris).toHaveLength(1)
-    expect(repris[0].fiche).toEqual({ id: 'e1>D', questionId: 'D', parentId: 'e1', ordre: 0, creeLe: J(19), modifieLe: J(19) })
+    expect(repris[0].fiche).toEqual({
+      id: 'e1>D',
+      questionId: 'D',
+      parentId: 'e1',
+      ordre: 0,
+      creeLe: J(19),
+      modifieLe: J(19),
+      // Le cycle précédent est gardé pour l'historique (relecture finale, point 2).
+      evenements: [
+        { type: 'fait', le: J(17) },
+        { type: 'retire', le: J(18) },
+      ],
+    })
   })
 })
 

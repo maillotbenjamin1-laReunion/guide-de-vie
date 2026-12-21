@@ -141,19 +141,19 @@ describe('fiche astuce', () => {
     await donnees()
     const u = await demarrer('#/a/a1')
     await screen.findByRole('heading', { level: 1, name: "Quand je n'arrive pas à trancher" })
-    expect(screen.getByRole('heading', { level: 2, name: 'Soutient (0 réponse)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (0)" })).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Soutenir une réponse' }))
     const sel = screen.getByRole('dialog', { name: 'Soutenir quelle réponse ?' })
     await u.click(within(sel).getByRole('button', { name: /Alpha/ }))
     await screen.findByText("L'astuce soutient maintenant cette réponse")
-    expect(screen.getByRole('heading', { level: 2, name: 'Soutient (1 réponse)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: "Réponses qu'elle soutient (1)" })).toBeInTheDocument()
     expect((await db.soutiens.toArray()).map((s) => s.id)).toEqual(['a1>ra'])
     // Classement inchangé : aucun nouveau classement écrit.
     expect(await db.classementVersions.count()).toBe(1)
 
-    await u.click(within(screen.getByRole('region', { name: 'Soutient (1 réponse)' })).getByRole('button', { name: /Alpha.*n°1/ }))
+    await u.click(within(screen.getByRole('region', { name: "Réponses qu'elle soutient (1)" })).getByRole('button', { name: /Alpha.*n°1/ }))
     await screen.findByRole('heading', { level: 1, name: 'Alpha' })
-    const soutenue = screen.getByRole('region', { name: 'Soutenue par (1 astuce)' })
+    const soutenue = screen.getByRole('region', { name: 'Astuces qui la soutiennent (1)' })
     expect(soutenue).toHaveTextContent("Quand je n'arrive pas à trancher")
 
     await u.click(screen.getByRole('button', { name: /^Répond à/ }))
@@ -169,7 +169,7 @@ describe('fiche astuce', () => {
     const sel = screen.getByRole('dialog', { name: 'Accrocher quelle astuce ?' })
     await u.click(within(sel).getByRole('button', { name: /Quand je n'arrive pas à trancher/ }))
     await screen.findByText("L'astuce soutient maintenant cette réponse")
-    expect(screen.getByRole('region', { name: 'Soutenue par (1 astuce)' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Astuces qui la soutiennent (1)' })).toBeInTheDocument()
 
     await u.click(screen.getByRole('button', { name: 'Accrocher une astuce' }))
     expect(within(screen.getByRole('dialog', { name: 'Accrocher quelle astuce ?' })).getByText('Aucune astuce trouvée.')).toBeInTheDocument()
@@ -177,7 +177,7 @@ describe('fiche astuce', () => {
 
     await u.click(screen.getByRole('button', { name: "Retirer le lien avec l'astuce « Quand je n'arrive pas à trancher »" }))
     await screen.findByText('Lien « soutient » retiré')
-    expect(screen.getByRole('region', { name: 'Soutenue par (0 astuce)' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Astuces qui la soutiennent (0)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Accrocher une astuce' })).toHaveFocus()
     expect((await db.soutiens.get('a1>ra'))?.supprimeLe).toBeTruthy()
   })

@@ -235,15 +235,10 @@ function numeroCible(ctx: ContexteApprofondir): string {
 /* ---------- Ouvrir un service d'IA ---------- */
 
 /**
- * Au-delà, pas de pré-remplissage : claude.ai tronque le paramètre `?q=` vers 14 000 caractères (SPEC §3) et un
- * texte coupé donnerait une réponse incomplète. La copie reste la méthode de référence.
+ * « Ouvrir claude.ai » : une conversation vide, SANS pré-remplissage `?q=` (décision de B, 2026-12-21) : le texte
+ * resterait dans l'URL (historique de Safari) ; la copie est la seule méthode.
  */
-export const PRE_REMPLISSAGE_MAX = 12_000
-
-/** « Ouvrir claude.ai » : avec `?q=` (pré-remplissage, non vérifié sur iPhone) si le texte est assez court. */
-export function urlClaude(prompt: string): string {
-  return prompt.length <= PRE_REMPLISSAGE_MAX ? `https://claude.ai/new?q=${encodeURIComponent(prompt)}` : 'https://claude.ai/new'
-}
+export const URL_CLAUDE = 'https://claude.ai/new'
 
 /** « Ouvrir ChatGPT » : sans pré-remplissage (non documenté). */
 export const URL_CHATGPT = 'https://chatgpt.com/'

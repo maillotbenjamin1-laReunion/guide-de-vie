@@ -16,7 +16,17 @@ export function GlypheScience({ niveau, compact = false }: { niveau: NiveauScien
   const info = infoNiveau(niveau)
   const x0 = (l - 22) / 2
   let contenu
-  if (niveau === 'hors_science') {
+  if (niveau === 'hors_science' && compact) {
+    // Compact (Design, phase 2) : dessiné à sa taille, sans réduction (l'ancienne bulle réduite à 75 % était illisible) :
+    // une bulle plus large, contour 1,6 px, et deux petites bulles pleines.
+    contenu = (
+      <g className="sc-bulle sc-bulle-compacte">
+        <ellipse cx="13" cy="5.2" rx="7.2" ry="4.4" />
+        <circle className="sc-bulle-point" cx="4.6" cy="10" r="1.7" />
+        <circle className="sc-bulle-point" cx="1.4" cy="11.3" r=".9" />
+      </g>
+    )
+  } else if (niveau === 'hors_science') {
     // Bulle de pensée : un nuage arrondi et deux petites bulles, contour 2 px.
     const s = h / 16
     contenu = (

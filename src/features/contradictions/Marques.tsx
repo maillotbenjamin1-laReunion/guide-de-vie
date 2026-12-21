@@ -11,7 +11,7 @@ import { useDonnees } from '../../ui/Donnees'
 import { Icone } from '../../ui/Icone'
 import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets } from '../../ui/texte'
 
 export const CHEMIN_CONTRADICTIONS = '/contradictions'
 
@@ -57,7 +57,7 @@ export function CorpsLien({
   return (
     <span className="corps">
       <span className={vert ? 'lq n1 texte-libre' : 'lq texte-libre'}>
-        {vert && <Pastille />}« {texteReponse(etat, reponseId)} »
+        {vert && <Pastille />}{guillemets(texteReponse(etat, reponseId))}
       </span>
       <span className="petit doux texte-libre">
         {couper(surUneLigne(question), 50)} · {rg ? `n°${rg}` : 'écartée'}

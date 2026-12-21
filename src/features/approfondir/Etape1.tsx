@@ -4,16 +4,16 @@ import {
   aucuneOption,
   construirePrompt,
   optionsEffectives,
-  PRE_REMPLISSAGE_MAX,
   raisonIndisponible,
   URL_CHATGPT,
-  urlClaude,
+  URL_CLAUDE,
   type CleOption,
   type ContexteApprofondir,
 } from '../../domain/approfondir/prompt'
 import { Icone } from '../../ui/Icone'
 import { useToast } from '../../ui/Toast'
 import { copier } from './pressePapiers'
+import { guillemets } from '../../ui/texte'
 
 interface Props {
   session: SessionApprofondir
@@ -38,7 +38,6 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
   const effectives = optionsEffectives(ctx, options, inclureFilVert)
   const rien = aucuneOption(effectives)
   const prompt = construirePrompt(ctx, options, inclureFilVert)
-  const preRempli = prompt.length <= PRE_REMPLISSAGE_MAX
 
   // Copie refusée : le texte est affiché et sélectionné pour une copie à la main.
   useEffect(() => {
@@ -94,7 +93,7 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
       <div>
         <p className="doux">Sur :</p>
         <h1 className="titre-page texte-libre" id="titre-ecran" tabIndex={-1}>
-          « {sujet} »
+          {guillemets(sujet)}
         </h1>
         {surReponse && <p className="petit doux texte-libre">Réponse à : {ctx.question}</p>}
       </div>
@@ -104,26 +103,27 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
         {option('reponses', 'd’autres réponses possibles')}
         {option('objections', surReponse ? 'des objections à cette réponse' : 'des objections à ma réponse n°1')}
         {option('contradictions', 'les contradictions avec mon fil vert')}
+        {/* Juste sous l'option contradictions, qu'il rend possible (Design, phase 2). */}
+        <label className="case interrupteur carte carte-pad interrupteur-fil">
+          <span>
+            <strong>Inclure mon fil vert</strong> (titres seulement)
+            <br />
+            <span className="petit doux">
+              Utile pour repérer les contradictions. Désactivé par défaut : moins d’informations partent chez le service d’IA.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={inclureFilVert}
+            onChange={(e) => {
+              const v = e.target.checked
+              maj((s) => ({ ...s, inclureFilVert: v }))
+            }}
+          />
+        </label>
         {option('science', surReponse ? 'ce qu’en dit la science sur cette réponse' : 'ce qu’en dit la science sur mes réponses')}
       </fieldset>
-      <label className="case interrupteur carte carte-pad">
-        <span>
-          <strong>Inclure mon fil vert</strong> (titres seulement)
-          <br />
-          <span className="petit doux">
-            Utile pour repérer les contradictions. Désactivé par défaut : moins d’informations partent chez le service d’IA.
-          </span>
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={inclureFilVert}
-          onChange={(e) => {
-            const v = e.target.checked
-            maj((s) => ({ ...s, inclureFilVert: v }))
-          }}
-        />
-      </label>
       <div>
         <button type="button" className="btn-deplier" aria-expanded={voir} aria-controls={voir ? `${id}-texte` : undefined} onClick={() => setVoir((v) => !v)}>
           <Icone nom={voir ? 'bas' : 'droite'} petite /> Voir le texte qui sera copié
@@ -165,14 +165,13 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
       <div>
         <p>Puis colle-le dans :</p>
         <div className="rangee-btn rangee-services">
-          <a className="btn" href={urlClaude(prompt)} target="_blank" rel="noopener noreferrer" onClick={allerEtape2}>
+          <a className="btn" href={URL_CLAUDE} target="_blank" rel="noopener noreferrer" onClick={allerEtape2}>
             Ouvrir claude.ai
           </a>
           <a className="btn" href={URL_CHATGPT} target="_blank" rel="noopener noreferrer" onClick={allerEtape2}>
             Ouvrir ChatGPT
           </a>
         </div>
-        {preRempli && <p className="petit doux">claude.ai peut déjà afficher le texte dans son champ ; sinon, colle-le.</p>}
         {typeof navigator !== 'undefined' && navigator.onLine === false && (
           <p className="petit doux">Pas de connexion : tu pourras ouvrir le site plus tard, ton texte reste copié.</p>
         )}

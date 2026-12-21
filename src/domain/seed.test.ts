@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { RACINE } from '../db/types'
 import { appliquer, construireEtat, type Donnees } from './etat'
-import { deplacerGrandeQuestion, renommerQuestion, supprimerQuestion, type Contexte } from './actions'
+import { deplacerGrandeQuestion, renommerQuestion, suppressionQuestion, type Contexte } from './actions'
 import { grandesQuestions } from './questions'
 import { construireExport, donneesDepuisEtat, fusionner, lireFichier, serialiser } from './sauvegarde'
 import { DATE_SEED, fichesSeed, GRANDES_QUESTIONS_DEPART } from './seed'
@@ -88,7 +88,7 @@ describe('CA-8 : fusion de deux appareils neufs', () => {
 
   it('une question supprimée ou déplacée sur un appareil ne revient pas après fusion avec un appareil neuf', () => {
     const tel = construireEtat(appareilNeuf())
-    let e = appliquer(supprimerQuestion(tel, 'seed-mort', ctx('2026-12-10T08:00:00.000Z')), tel)
+    let e = appliquer(suppressionQuestion(tel, 'seed-mort', ctx('2026-12-10T08:00:00.000Z')).ecritures, tel)
     e = appliquer(deplacerGrandeQuestion(e, 'seed-sens', -1, ctx('2026-12-10T09:00:00.000Z')), e)
     const donnees = donneesDepuisEtat(e)
     expect(fusionner(donnees, appareilNeuf()).ecritures).toEqual([])

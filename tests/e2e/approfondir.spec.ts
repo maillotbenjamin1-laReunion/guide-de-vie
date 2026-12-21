@@ -322,7 +322,7 @@ const accepter = (c: Locator, libelle = 'Accepter') => c.getByRole('button', { n
 const rejeter = (c: Locator) => c.getByRole('button', { name: 'Rejeter', exact: true }).click()
 const terminer = (page: Page, n: number) => page.getByRole('button', { name: `Terminer (${n} acceptée${n > 1 ? 's' : ''})`, exact: true })
 
-/** Un lien d'ouverture de service : le texte du prompt est dans `?q=`. */
+/** Adresse du lien « Ouvrir claude.ai » (jamais de `?q=` : décision de B, 2026-12-21). */
 async function hrefClaude(page: Page) {
   return (await page.getByRole('link', { name: 'Ouvrir claude.ai' }).getAttribute('href')) ?? ''
 }
@@ -569,56 +569,23 @@ test.describe('Copier le texte et ouvrir un service (CA-41)', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(attendu)
   })
 
-  test('liens : claude.ai avec ?q= (texte exact, suit les options), ChatGPT sans pré-remplissage, nouvel onglet sans opener', async ({ page }) => {
+  test('liens : claude.ai en conversation vide (jamais de ?q=, quelles que soient les options), ChatGPT sans pré-remplissage, nouvel onglet sans opener', async ({ page }) => {
     await injecter(page, base())
     await approfondirQuestion(page, Q.libre)
     const claude = page.getByRole('link', { name: 'Ouvrir claude.ai' })
     const chatgpt = page.getByRole('link', { name: 'Ouvrir ChatGPT' })
-    const url = new URL(await hrefClaude(page))
-    expect(url.origin + url.pathname).toBe('https://claude.ai/new')
-    expect(url.searchParams.get('q')).toBe(await lirePrompt(page))
+    expect(await hrefClaude(page)).toBe('https://claude.ai/new')
     await expect(chatgpt).toHaveAttribute('href', 'https://chatgpt.com/')
     for (const l of [claude, chatgpt]) {
       await expect(l).toHaveAttribute('target', '_blank')
       expect(await l.getAttribute('rel')).toMatch(/noopener/)
       expect(await l.getAttribute('rel')).toMatch(/noreferrer/)
     }
-    await expect(page.getByText('claude.ai peut déjà afficher le texte dans son champ ; sinon, colle-le.')).toBeVisible()
-    // Les options changent le texte et donc le lien.
-    await interrupteurFilVert(page).check()
-    const url2 = new URL(await hrefClaude(page))
-    expect(url2.searchParams.get('q')).toBe(await lirePrompt(page))
-    expect(url2.searchParams.get('q')).toContain('F1.')
-  })
-
-  test('?q= limité à 12 000 caractères : 12 000 pile → pré-rempli, 12 001 → claude.ai sans texte (la copie reste complète)', async ({ page }) => {
-    await simulerPresse(page, { ecriture: 'ok' })
-    const avecFiller = (n: number) => base({ textes: { l1: 'x'.repeat(n) } })
-    await injecter(page, avecFiller(100))
-    await approfondirQuestion(page, Q.libre)
-    const mesure = (await lirePrompt(page)).length
-    const pile = 100 + (12_000 - mesure)
-    // 12 000 caractères exactement.
-    await ecrireFiches(page, avecFiller(pile))
-    await page.reload()
-    await expect(feuilleReprise(page)).toBeVisible()
-    await page.getByRole('button', { name: 'Reprendre', exact: true }).click()
-    let p = await lirePrompt(page)
-    expect(p.length).toBe(12_000)
-    expect(await hrefClaude(page)).toContain('https://claude.ai/new?q=')
-    expect(new URL(await hrefClaude(page)).searchParams.get('q')).toBe(p)
-    // 12 001.
-    await ecrireFiches(page, avecFiller(pile + 1))
-    await page.reload()
-    await page.getByRole('button', { name: 'Reprendre', exact: true }).click()
-    p = await lirePrompt(page)
-    expect(p.length).toBe(12_001)
-    expect(await hrefClaude(page)).toBe('https://claude.ai/new')
     await expect(page.getByText(/claude\.ai peut déjà afficher le texte/)).toHaveCount(0)
-    // La copie contient bien le texte complet.
-    await page.getByRole('button', { name: BTN_COPIER }).click()
-    await expect(toast(page, 'Copié ✓')).toBeVisible()
-    expect(await page.evaluate(() => (window as any).__copie)).toBe(p)
+    // Les options changent le texte, jamais le lien.
+    await interrupteurFilVert(page).check()
+    expect(await lirePrompt(page)).toContain('F1.')
+    expect(await hrefClaude(page)).toBe('https://claude.ai/new')
   })
 
   test('texte très long (réponse de 30 000 caractères) : lien sans ?q=, copie complète, pas de débordement', async ({ page }) => {
@@ -635,8 +602,7 @@ test.describe('Copier le texte et ouvrir un service (CA-41)', () => {
     await approfondirQuestion(page, Q.libre)
     const attendu = await lirePrompt(page)
     const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: 'Ouvrir claude.ai' }).click()])
-    expect(new URL(popup.url()).origin).toBe('https://claude.ai')
-    expect(new URL(popup.url()).searchParams.get('q')).toBe(attendu)
+    expect(popup.url()).toBe('https://claude.ai/new')
     await popup.close()
     await expectEtape(page, 2)
     await sessionVerifie(page, (s) => s.etape === 2 && s.texteCopie === attendu)
@@ -803,14 +769,15 @@ test.describe('Analyse de réponses réalistes (CA-43)', () => {
     expect(await compte(page, 'Ce qu’en dit la science')).toBe(2)
     const entetes = await page.locator('.prop-entete').evaluateAll((els) => els.map((e) => [...e.children].map((c) => c.textContent).join(' ')))
     expect(entetes).toEqual([
-      'Question ouverte 1 sur 2',
-      'Question ouverte 2 sur 2',
-      'Autre réponse 1 sur 2',
-      'Autre réponse 2 sur 2',
-      'Objection à ta n°1 1 sur 1',
-      'Contradiction avec ton fil vert 1 sur 1',
-      'Ce qu’en dit la science 1 sur 2',
-      'Ce qu’en dit la science 2 sur 2',
+      // Compteur global des cartes (Design, phase 2) : « k sur N » sur l'ensemble, pas par type.
+      'Question ouverte 1 sur 8',
+      'Question ouverte 2 sur 8',
+      'Autre réponse 3 sur 8',
+      'Autre réponse 4 sur 8',
+      'Objection à ta n°1 5 sur 8',
+      'Contradiction avec ton fil vert 6 sur 8',
+      'Ce qu’en dit la science 7 sur 8',
+      'Ce qu’en dit la science 8 sur 8',
     ])
     await expect(carteDe(page, 'Que veut dire « choisir »')).toContainText('Se rangera sous : ta réponse n°1 « Nous sommes libres »')
     await expect(carteDe(page, 'Harry Frankfurt')).toContainText('Source citée : Harry Frankfurt, Freedom of the Will, 1971')

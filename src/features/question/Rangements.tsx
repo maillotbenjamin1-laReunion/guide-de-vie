@@ -11,7 +11,7 @@ import { texteReponse } from '../../domain/reponses'
 import { useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { SelecteurReponse } from '../../ui/Selecteur'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { phraseSuppression } from '../accueil/textes'
 import { useEcritureControlee } from '../contradictions/ecritureControlee'
@@ -169,8 +169,8 @@ export function RetirerDIci({
   return (
     <Feuille titre="C'est son dernier endroit" onFermer={onFermer} centre>
       <p>
-        « {couper(surUneLigne(q.texte), 80)} » n'est rangée nulle part ailleurs
-        {parentId !== RACINE && <> que sous « {couper(surUneLigne(texteReponse(etat, parentId)), 60)} »</>}. Que veux-tu en
+        {guillemets(couper(surUneLigne(q.texte), 80))} n'est rangée nulle part ailleurs
+        {parentId !== RACINE && <> que sous {guillemets(couper(surUneLigne(texteReponse(etat, parentId)), 60))}</>}. Que veux-tu en
         faire ?
       </p>
       {echec && (

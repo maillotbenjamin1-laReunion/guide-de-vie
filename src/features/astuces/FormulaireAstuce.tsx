@@ -100,6 +100,7 @@ export function FormulaireAstuce({ astuce, idee, onFermer }: Props) {
           lignes={2}
           focus
           exemple="Quand…"
+          aide="Le moment où l'astuce sert, par exemple : « Quand je dois décider vite »."
           champRef={refSituation}
           valeur={s.situation}
           erreur={erreurs.situation}

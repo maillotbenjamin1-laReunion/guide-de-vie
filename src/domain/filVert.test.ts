@@ -9,6 +9,9 @@ import {
   placeFilVert,
   questionDansFilVert,
   questionsPlusLoin,
+  questionsOuvertes,
+  estMasqueDansLArbre,
+  enfantsAffiches,
   reponsesFilVert,
   type NoeudDeveloppe,
   type NoeudFilVert,
@@ -200,14 +203,46 @@ describe('questionsPlusLoin (« N questions plus loin », CA-31)', () => {
     })
     const { developpees } = arbreFilVert(etat)
     // Sous B : C, D (développées), puis D (renvoi, déjà comptée), F (renvoi : développée sous e1), A (renvoi = boucle).
-    expect(questionsPlusLoin(developpees.get('B')!)).toBe(4)
-    expect(questionsPlusLoin(developpees.get('A')!)).toBe(4) // B, C, D, F (A elle-même exclue)
-    expect(questionsPlusLoin(developpees.get('D')!)).toBe(0)
+    expect(questionsPlusLoin(developpees.get('B')!, etat)).toBe(4)
+    expect(questionsPlusLoin(developpees.get('A')!, etat)).toBe(4) // B, C, D, F (A elle-même exclue)
+    expect(questionsPlusLoin(developpees.get('D')!, etat)).toBe(0)
   })
 
   it('« Je ne sais pas encore » : 0', () => {
     const etat = graphe({ racines: ['A'], reponses: { A: [] }, sous: {} })
-    expect(questionsPlusLoin(arbreFilVert(etat).racines[0])).toBe(0)
+    expect(questionsPlusLoin(arbreFilVert(etat).racines[0], etat)).toBe(0)
+  })
+})
+
+describe('questions encore ouvertes (décision de B, CA-32)', () => {
+  /** A (n°1 a1) → B (ouverte), C (n°1 c1) → D (ouverte) ; E (ouverte, grande question) ; renvoi vers B sous e… */
+  const etat = () =>
+    graphe({
+      racines: ['A', 'E', 'G'],
+      reponses: { A: ['a1'], B: [], C: ['c1'], D: [], E: [], G: ['g1'] },
+      sous: { a1: ['B', 'C'], c1: ['D'], g1: ['B'] },
+    })
+
+  it('listées une fois, dans l’ordre de l’arbre ; leur nombre est celui du bilan', () => {
+    const e = etat()
+    expect(questionsOuvertes(e).map((n) => n.questionId)).toEqual(['B', 'D', 'E'])
+    expect(questionsOuvertes(e)).toHaveLength(bilanFilVert(e).jsnp)
+  })
+
+  it('masquées dans l’arbre, renvois vers elles compris ; « plus loin » ne les compte pas', () => {
+    const e = etat()
+    const { developpees, racines } = arbreFilVert(e)
+    expect(racines.filter((n) => !estMasqueDansLArbre(e, n)).map((n) => n.questionId)).toEqual(['A', 'G'])
+    expect(enfantsAffiches(e, developpees.get('A')!).map((n) => n.questionId)).toEqual(['C'])
+    // Sous G : seul un renvoi vers B (ouverte) : masqué.
+    expect(enfantsAffiches(e, developpees.get('G')!)).toEqual([])
+    expect(questionsPlusLoin(developpees.get('A')!, e)).toBe(1) // C seulement (B et D sont ouvertes)
+    expect(questionsPlusLoin(developpees.get('G')!, e)).toBe(0)
+  })
+
+  it('dans une branche : seulement celles sous la question d’entrée', () => {
+    const e = etat()
+    expect(questionsOuvertes(e, arbreFilVert(e).developpees.get('C')).map((n) => n.questionId)).toEqual(['D'])
   })
 })
 
@@ -281,7 +316,7 @@ describe('performance (grand arbre)', () => {
     const construction = performance.now() - t0
     t0 = performance.now()
     const a = arbreFilVert(large)
-    const total = a.racines.reduce((s, n) => s + questionsPlusLoin(n), 0)
+    const total = a.racines.reduce((s, n) => s + questionsPlusLoin(n, large), 0)
     const b = bilanFilVert(large)
     const duree = performance.now() - t0
     expect(a.developpees.size).toBe(2000)
@@ -298,7 +333,7 @@ describe('performance (grand arbre)', () => {
     chaineSous.R1999 = ['Q0'] // boucle tout en bas
     const chaine = graphe({ racines: ['Q0'], reponses: chaineRep, sous: chaineSous })
     expect(arbreFilVert(chaine).developpees.size).toBe(2000)
-    expect(questionsPlusLoin(arbreFilVert(chaine).racines[0])).toBe(1999)
+    expect(questionsPlusLoin(arbreFilVert(chaine).racines[0], chaine)).toBe(1999)
     expect(cheminFilVert(chaine, 'Q1999')).toHaveLength(2000)
   })
 })

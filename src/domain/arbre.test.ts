@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { JSNP, RACINE } from '../db/types'
 import { graphe, J } from '../test/graphe'
 import {
-  atteignables,
   cheminLePlusCourt,
   creeraitUneBoucle,
   descendants,
@@ -60,7 +59,7 @@ describe('sousQuestions et parents', () => {
       classements: { A: { ordre: ['a1', JSNP], ecartees: ['a2'] } },
     })
     expect(questionsEnfants(etat, 'A')).toEqual(['X', 'Y'])
-    expect(atteignables(etat).has('Y')).toBe(true)
+    expect(cheminLePlusCourt(etat, 'Y').questions).toEqual(['A', 'Y'])
   })
 })
 
@@ -140,7 +139,7 @@ describe('sansPlace et orphelinsAPlacer (CA-29)', () => {
     const apres = appliquer([{ table: 'reponses', fiche: { ...avant.reponses.get('a1')!, supprimeLe: J(3), modifieLe: J(3) } }], avant)
     // B perd sa place ; C reste atteignable par E → e1.
     expect(orphelinsAPlacer(avant, apres)).toEqual(['B'])
-    expect(atteignables(apres).has('C')).toBe(true)
+    expect(cheminLePlusCourt(apres, 'C').questions).not.toEqual([])
   })
 
   it('supprimer une grande question : ses branches orphelines, dans l’ordre (parents d’abord), sans les questions supprimées', () => {

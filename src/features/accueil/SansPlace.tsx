@@ -4,6 +4,7 @@ import { Icone } from '../../ui/Icone'
 import { cheminQuestion } from '../../ui/libelleEcran'
 import { LigneN1 } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
+import { typo } from '../../ui/texte'
 
 /**
  * Questions qu'aucun rangement ne relie aux grandes questions (SPEC §4 `sansPlace`) : n'arrive qu'après une fusion
@@ -26,7 +27,7 @@ export function SansPlace() {
           <li key={q.id}>
             <button type="button" className="ligne-lien" onClick={() => aller(cheminQuestion(q.id))}>
               <span className="corps">
-                <span className="lq texte-libre">{q.texte}</span>
+                <span className="lq texte-libre">{typo(q.texte)}</span>
                 <span className="petit">
                   <LigneN1 etat={etat} questionId={q.id} />
                 </span>

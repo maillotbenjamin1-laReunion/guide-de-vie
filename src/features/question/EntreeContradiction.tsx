@@ -1,6 +1,7 @@
 import { fmtJourAnnee } from '../../domain/dates'
 import type { EntreeContradiction as Entree } from '../../domain/historique'
 import { VIA } from './libellesHistorique'
+import { guillemets } from '../../ui/texte'
 
 /**
  * Entrée d'historique « contradiction marquée / retirée » (CA-30). `avecReponse` : la vue question rappelle
@@ -15,8 +16,8 @@ export function EntreeContradiction({ e, avecReponse = false }: { e: Entree; ave
         {via && <span className="doux"> ({via})</span>}
       </p>
       <p className="petit texte-libre">
-        {avecReponse && <>« {e.texte} » </>}
-        {avecReponse ? 'contredit' : 'Contredit'} « {e.autreTexte} »
+        {avecReponse && <>{guillemets(e.texte)} </>}
+        {avecReponse ? 'contredit' : 'Contredit'} {guillemets(e.autreTexte)}
       </p>
     </li>
   )

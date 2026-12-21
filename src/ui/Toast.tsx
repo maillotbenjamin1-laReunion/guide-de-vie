@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { dureeToast } from './toast'
+import { typo } from './texte'
 
 /** `duree` (ms) : impose une durée (avertissement doux de la science, 8 s, Design D9.7). */
 type Afficher = (message: string, options?: { duree?: number }) => void
@@ -25,7 +26,7 @@ export function FournisseurToast({ children }: { children: ReactNode }) {
     <Contexte.Provider value={afficher}>
       {children}
       <div className={visible ? 'toast visible' : 'toast'} role="status" aria-live="polite">
-        {visible ? message : ''}
+        {visible ? typo(message) : ''}
       </div>
     </Contexte.Provider>
   )

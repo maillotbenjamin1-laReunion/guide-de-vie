@@ -9,7 +9,7 @@ import { Icone } from '../../ui/Icone'
 import { cheminQuestion } from '../../ui/libelleEcran'
 import { LigneN1 } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, typo } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { FormulaireQuestion } from '../question/FormulaireQuestion'
 import { RangerAussiSous, SupprimerQuestion } from '../question/Rangements'
@@ -95,7 +95,7 @@ export function GrandesQuestions() {
             <li key={q.id} className="ligne-gq">
               <button type="button" className="carte-q" onClick={() => aller(cheminQuestion(q.id))}>
                 <span className="corps">
-                  <span className="lq texte-libre">{q.texte}</span>
+                  <span className="lq texte-libre">{typo(q.texte)}</span>
                   <span>
                     <LigneN1 etat={etat} questionId={q.id} />
                   </span>
@@ -144,7 +144,7 @@ export function GrandesQuestions() {
 
       {feuille?.type === 'menu' && cible && (
         <Feuille titre="Cette grande question" onFermer={fermer}>
-          <p className="apercu-idee texte-libre">{cible.texte}</p>
+          <p className="apercu-idee texte-libre">{typo(cible.texte)}</p>
           {position >= 0 && (
             <p className="petit doux" aria-live="polite">
               {annonce || `Position ${position + 1} sur ${liste.length} sur l'Accueil.`}

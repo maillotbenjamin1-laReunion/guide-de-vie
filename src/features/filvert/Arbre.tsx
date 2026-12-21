@@ -3,7 +3,14 @@ import { RACINE } from '../../db/types'
 import { parents } from '../../domain/arbre'
 import { enContradiction } from '../../domain/contradictions'
 import type { Etat } from '../../domain/etat'
-import { questionsPlusLoin, type NoeudDeveloppe, type NoeudFilVert, type NoeudRenvoi } from '../../domain/filVert'
+import {
+  enfantsAffiches,
+  estMasqueDansLArbre,
+  questionsPlusLoin,
+  type NoeudDeveloppe,
+  type NoeudFilVert,
+  type NoeudRenvoi,
+} from '../../domain/filVert'
 import { texteReponse } from '../../domain/reponses'
 import { niveauCourant } from '../../domain/science'
 import { useDonnees } from '../../ui/Donnees'
@@ -12,7 +19,7 @@ import { IndicateurScience } from '../../ui/IndicateurScience'
 import { cheminBrancheFilVert, cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
 import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { MarqueAlerte } from '../contradictions/Marques'
 import { estReplie, useReplis, type Replis } from './replis'
 
@@ -66,10 +73,10 @@ function Renvoi({ n, c }: { n: NoeudRenvoi; c: Contexte }) {
         aria-label={`${surUneLigne(texteQuestion(c.etat, n.questionId))}, déjà développée sous ${lieuDeveloppement(c.etat, n)}`}
         onClick={() => c.aller(cheminBrancheFilVert(n.questionId))}
       >
-        <span className="fv-renvoi-q texte-libre">{texteQuestion(c.etat, n.questionId)}</span>
+        <span className="fv-renvoi-q texte-libre">{typo(texteQuestion(c.etat, n.questionId))}</span>
         <span className="fv-vu">
           <Icone nom="partage" petite />
-          <span className="texte-libre">déjà développée sous {lieuDeveloppement(c.etat, n)}</span>
+          <span className="texte-libre">déjà développée sous {typo(lieuDeveloppement(c.etat, n))}</span>
         </span>
       </button>
     </li>
@@ -79,27 +86,30 @@ function Renvoi({ n, c }: { n: NoeudRenvoi; c: Contexte }) {
 function Developpee({ n, niveau, c }: { n: NoeudDeveloppe; niveau: number; c: Contexte }) {
   const idEnfants = useId()
   const q = n.questionId
-  const texte = texteQuestion(c.etat, q)
-  const aDesEnfants = n.enfants.length > 0
+  const brut = texteQuestion(c.etat, q)
+  const texte = typo(brut)
+  // Les questions encore ouvertes (et les renvois vers elles) sont dans « Encore ouvertes », pas au fil de l'arbre.
+  const affiches = enfantsAffiches(c.etat, n)
+  const aDesEnfants = affiches.length > 0
   const replie = aDesEnfants && estReplie(c.replis, q)
   const ouvrirQuestion = () => c.aller(cheminQuestion(q, n.parent))
 
   let enfants = null
   if (aDesEnfants && !replie) {
     if (niveau >= NIVEAU_MAX) {
-      const nb = questionsPlusLoin(n)
+      const nb = questionsPlusLoin(n, c.etat)
       enfants = (
         <button type="button" className="fv-loin" id={idEnfants} onClick={() => c.aller(cheminBrancheFilVert(q))}>
           <Icone nom="droite" petite />
           <span>
-            {nb} question{nb > 1 ? 's' : ''} plus loin<span className="sr"> sous « {couper(surUneLigne(texte), 60)} »</span>
+            {nb} question{nb > 1 ? 's' : ''} plus loin<span className="sr"> sous {guillemets(couper(surUneLigne(brut), 60))}</span>
           </span>
         </button>
       )
     } else {
       enfants = (
         <ul className="fv-enfants" id={idEnfants}>
-          <Noeuds noeuds={n.enfants} niveau={niveau + 1} c={c} />
+          <Noeuds noeuds={affiches} niveau={niveau + 1} c={c} />
         </ul>
       )
     }
@@ -107,34 +117,34 @@ function Developpee({ n, niveau, c }: { n: NoeudDeveloppe; niveau: number; c: Co
 
   return (
     <li>
-      {aDesEnfants ? (
-        <button
-          type="button"
-          className="fv-q"
-          aria-expanded={!replie}
-          aria-controls={replie ? undefined : idEnfants}
-          onClick={() => c.basculer(q)}
-        >
-          <Icone nom={replie ? 'droite' : 'bas'} />
-          <span className="texte-libre">
-            {texte}
-            <MarquePartagee etat={c.etat} questionId={q} />
-          </span>
-        </button>
-      ) : (
+      {/* Décision de B (2026-12-21) : le titre ouvre toujours la question ; un chevron séparé plie et déplie. */}
+      <div className="fv-ligne">
+        {aDesEnfants ? (
+          <button
+            type="button"
+            className="fv-chevron"
+            aria-expanded={!replie}
+            aria-controls={replie ? undefined : idEnfants}
+            aria-label={`${replie ? 'Déplier' : 'Replier'} ${guillemets(couper(surUneLigne(brut), 60))}`}
+            onClick={() => c.basculer(q)}
+          >
+            <Icone nom={replie ? 'droite' : 'bas'} />
+          </button>
+        ) : (
+          <span className="fv-espace" aria-hidden="true" />
+        )}
         <button type="button" className="fv-q" onClick={ouvrirQuestion}>
-          <span className="espace" aria-hidden="true" />
           <span className="texte-libre">
             {texte}
             <MarquePartagee etat={c.etat} questionId={q} />
           </span>
         </button>
-      )}
+      </div>
       {n.reponseId ? (
         <button type="button" className="fv-r" onClick={() => c.aller(cheminReponse(n.reponseId!))}>
           <span className="texte-libre">
             <Pastille />
-            {texteReponse(c.etat, n.reponseId)}
+            {typo(texteReponse(c.etat, n.reponseId))}
             {enContradiction(c.etat, n.reponseId) && <span className="sr"> (en contradiction)</span>}
             {/* Science (CA-S7, D9.2) : 2e ligne, rien si non évaluée ; « Contredit par les preuves » en long (CA-S9). */}
             {' '}
@@ -161,7 +171,8 @@ function Developpee({ n, niveau, c }: { n: NoeudDeveloppe; niveau: number; c: Co
 function Noeuds({ noeuds, niveau, c }: { noeuds: readonly NoeudFilVert[]; niveau: number; c: Contexte }) {
   return (
     <>
-      {noeuds.map((n) =>
+      {/* Niveau 0 = question d'entrée d'une branche : toujours affichée. */}
+      {noeuds.filter((n) => niveau === 0 || !estMasqueDansLArbre(c.etat, n)).map((n) =>
         n.type === 'renvoi' ? (
           <Renvoi key={`r:${n.questionId}`} n={n} c={c} />
         ) : (

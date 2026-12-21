@@ -208,9 +208,8 @@ test.describe('Plusieurs mots : tous doivent être présents', () => {
     await chercher(page, 'trancher raison')
     await expect(groupe(page, /^Questions \(1\)/)).toBeVisible()
     await expect(groupe(page, /^Réponses \(1\)/)).toContainText('Il faut toujours trancher par la raison')
-    // Un groupe vide est affiché « (0) » (écart documenté par le développeur, comme la maquette) et ne contient aucune ligne.
-    await expect(groupe(page, /^Idées à trier \(0\)/)).toBeVisible()
-    await expect(groupe(page, /^Idées à trier \(0\)/).getByRole('button')).toHaveCount(0)
+    // Un groupe vide est masqué dès qu'il y a au moins un résultat (Design, phase 2).
+    await expect(page.getByRole('heading', { level: 2, name: /^Idées à trier/ })).toHaveCount(0)
   })
 
   test('un mot de la requête absent partout : rien trouvé', async ({ page }) => {
@@ -242,8 +241,8 @@ test.describe('Résultats groupés (CA-48)', () => {
   test('groupes dans l\'ordre, avec leurs nombres, mots surlignés, annonce « N résultats »', async ({ page }) => {
     await injecter(page, DONNEES, '/#/chercher')
     await chercher(page, 'trancher')
-    // Étape 12 : groupe Astuces en tête, affiché « (0) » quand il est vide (comme les autres groupes).
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Astuces (0)', 'Questions (1)', 'Réponses (2)', 'Idées à trier (1)'])
+    // Groupe Astuces en tête ; vide ici, donc masqué (Design, phase 2).
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Questions (1)', 'Réponses (2)', 'Idées à trier (1)'])
     const q = groupe(page, /^Questions/)
     await expect(q.locator('mark')).toHaveText(['trancher'])
     await expect(q).toContainText('Les émotions savent souvent avant la raison') // sa n°1

@@ -6,6 +6,7 @@
  * - `arbreFilVert` (étape 3) : l'arbre affiché ; chaque question n'est développée qu'une fois, à son emplacement
  *   canonique, et ailleurs un renvoi « ↔ déjà développée sous … » (CA-33, CA-34).
  * - `cheminFilVert`, `questionsPlusLoin` : fil d'Ariane d'une branche et « N questions plus loin » (CA-31).
+ * - `questionsOuvertes`, `estMasqueDansLArbre` : section « Encore ouvertes (N) » (CA-32).
  * - `bilanFilVert` (étape 5) : nombre de réponses et de « je ne sais pas » (CA-35) ; résumé science à l'étape 10.
  * La profondeur affichée (2 niveaux) est une affaire d'écran (`features/filvert/`), pas de ce module.
  */
@@ -127,20 +128,52 @@ export function arbreFilVert(etat: Etat): ArbreFilVert {
 }
 
 /**
+ * Question « encore ouverte » (décision de B, 2026-12-21) : sa n°1 est « Je ne sais pas encore ». Elle est dans le
+ * fil vert (le bilan la compte) mais n'apparaît pas au fil de l'arbre : elle est regroupée dans « Encore ouvertes (N) ».
+ * Un renvoi vers une question ouverte est masqué aussi (elle n'a rien à développer).
+ */
+export function estMasqueDansLArbre(etat: Etat, n: NoeudFilVert): boolean {
+  if (n.type === 'developpee') return n.reponseId === null
+  return arbreFilVert(etat).developpees.get(n.questionId)?.reponseId === null
+}
+
+/** Enfants affichés au fil de l'arbre (sans les questions ouvertes ni les renvois vers elles). */
+export const enfantsAffiches = (etat: Etat, n: NoeudDeveloppe): NoeudFilVert[] =>
+  n.enfants.filter((e) => !estMasqueDansLArbre(etat, e))
+
+/**
  * « N questions plus loin » : nombre de questions différentes affichées sous ce nœud quand on entre dans sa
- * branche (développées ou en renvoi), sans compter la question elle-même.
+ * branche (développées ou en renvoi), sans compter la question elle-même ni les questions encore ouvertes (elles
+ * sont dans « Encore ouvertes »).
  * Coût proportionnel à la taille de la branche ; les branches résumées à l'écran sont disjointes.
  */
-export function questionsPlusLoin(noeud: NoeudFilVert): number {
+export function questionsPlusLoin(noeud: NoeudFilVert, etat: Etat): number {
   if (noeud.type === 'renvoi') return 0
   const vues = new Set<string>()
-  const pile: NoeudFilVert[] = [...noeud.enfants]
+  const pile: NoeudFilVert[] = enfantsAffiches(etat, noeud)
   while (pile.length) {
     const n = pile.pop()!
     if (n.questionId !== noeud.questionId) vues.add(n.questionId)
-    if (n.type === 'developpee') pile.push(...n.enfants)
+    if (n.type === 'developpee') pile.push(...enfantsAffiches(etat, n))
   }
   return vues.size
+}
+
+/**
+ * Questions encore ouvertes (n°1 = « Je ne sais pas encore ») du fil vert, ou de la branche sous `depuis` (non
+ * comprise), chacune une fois, dans l'ordre de l'arbre (parcours en profondeur, grandes questions dans l'ordre de
+ * l'Accueil). Sur tout le fil vert, leur nombre est celui du bilan (`bilanFilVert(etat).jsnp`).
+ */
+export function questionsOuvertes(etat: Etat, depuis?: NoeudDeveloppe): NoeudDeveloppe[] {
+  const sortie: NoeudDeveloppe[] = []
+  const pile: NoeudFilVert[] = depuis ? [...depuis.enfants].reverse() : [...arbreFilVert(etat).racines].reverse()
+  while (pile.length) {
+    const n = pile.pop()!
+    if (n.type !== 'developpee') continue
+    if (n.reponseId === null) sortie.push(n)
+    for (let i = n.enfants.length - 1; i >= 0; i--) pile.push(n.enfants[i])
+  }
+  return sortie
 }
 
 /**

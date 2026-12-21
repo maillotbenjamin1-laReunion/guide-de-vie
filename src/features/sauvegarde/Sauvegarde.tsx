@@ -104,7 +104,9 @@ export function Sauvegarde() {
         )}
         {suivi && (
           <p className="doux">
-            {modifs === 0 ? 'Aucun changement depuis' : `${pluriel(modifs, 'changement')} depuis`}
+            {modifs === 0
+              ? 'Aucun changement non sauvegardé'
+              : `${pluriel(modifs, 'changement')} non sauvegardé${modifs > 1 ? 's' : ''}`}
           </p>
         )}
         <button

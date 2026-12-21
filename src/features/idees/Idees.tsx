@@ -5,7 +5,7 @@ import { fmtIdee } from '../../domain/dates'
 import { ideesATrier } from '../../domain/idees'
 import { useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
-import { couper, surUneLigne } from '../../ui/texte'
+import { couper, surUneLigne, guillemets } from '../../ui/texte'
 import { Feuille } from '../../ui/Feuille'
 import { useToast } from '../../ui/Toast'
 import { FormulaireAstuce } from '../astuces/FormulaireAstuce'
@@ -59,11 +59,21 @@ export function Idees() {
               const apercu = couper(surUneLigne(i.texte), 40)
               return (
                 <li key={i.id} className="idee">
-                  <div className="idee-corps">
-                    <p className="lq texte-libre">« {i.texte} »</p>
-                    <p className="petit doux">
-                      <time dateTime={i.creeLe}>{fmtIdee(i.creeLe)}</time>
-                    </p>
+                  <div className="idee-haut">
+                    <div className="idee-corps">
+                      <p className="lq texte-libre">{guillemets(i.texte)}</p>
+                      <p className="petit doux">
+                        <time dateTime={i.creeLe}>{fmtIdee(i.creeLe)}</time>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-icone btn-autres"
+                      aria-label={`Autres actions pour « ${apercu} »`}
+                      onClick={() => setMenu(i.id)}
+                    >
+                      ⋯
+                    </button>
                   </div>
                   <p className="petit" aria-hidden="true">
                     Ranger en :
@@ -78,14 +88,6 @@ export function Idees() {
                     <button type="button" className="btn" onClick={() => setRangement({ id: i.id, type: 'astuce' })}>
                       Astuce
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-autres"
-                      aria-label={`Autres actions pour « ${apercu} »`}
-                      onClick={() => setMenu(i.id)}
-                    >
-                      ⋯
-                    </button>
                   </div>
                 </li>
               )
@@ -98,7 +100,7 @@ export function Idees() {
 
       {ideeMenu && (
         <Feuille titre="Cette idée" onFermer={fermerMenu}>
-          <p className="apercu-idee texte-libre">« {ideeMenu.texte} »</p>
+          <p className="apercu-idee texte-libre">{guillemets(ideeMenu.texte)}</p>
           <button
             type="button"
             className="btn btn-plein"

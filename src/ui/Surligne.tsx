@@ -1,4 +1,5 @@
 import { segmenter } from '../domain/recherche'
+import { typo } from './texte'
 
 /**
  * Texte avec les mots trouvés surlignés (`<mark>`, Design D6-2), sans `innerHTML` :
@@ -7,7 +8,7 @@ import { segmenter } from '../domain/recherche'
 export function Surligne({ texte, termes }: { texte: string; termes: readonly string[] }) {
   return (
     <>
-      {segmenter(texte, termes).map((s, i) => (s.trouve ? <mark key={i}>{s.texte}</mark> : s.texte))}
+      {segmenter(typo(texte), termes).map((s, i) => (s.trouve ? <mark key={i}>{s.texte}</mark> : s.texte))}
     </>
   )
 }

@@ -47,7 +47,10 @@ const arbre = () => screen.getByRole('list', { name: 'Ton fil vert' })
 const q = (nom: string) => screen.getByRole('button', { name: new RegExp(`^${nom.replace('?', '\\?')}`) })
 /** Réponse du fil vert (pastille + « Fil vert : » masqué). */
 const n1 = (texte: string) => screen.getByRole('button', { name: new RegExp(`^Fil vert :\\s*${texte}$`) })
-const jsnp = () => screen.getAllByRole('button', { name: 'Je ne sais pas encore' })
+const jsnp = () => screen.queryAllByRole('button', { name: 'Je ne sais pas encore' })
+/** Chevron séparé (décision de B) : « Replier « … » » quand dépliée, « Déplier « … » » quand repliée. */
+const chevron = (nom: string) => screen.getByRole('button', { name: new RegExp(`^(Replier|Déplier) « ${nom.replace('?', '\\?')} »$`) })
+const ouvertes = () => screen.getByRole('button', { name: /^Encore ouvertes \(\d+\)$/ })
 const ariane = () => screen.getByRole('navigation', { name: "Fil d'Ariane" })
 
 describe('onglet Fil vert (CA-31 à CA-35)', () => {
@@ -55,18 +58,22 @@ describe('onglet Fil vert (CA-31 à CA-35)', () => {
     await ouvrirFilVert()
     const racines = within(arbre()).getAllByRole('listitem').filter((li) => li.parentElement === arbre())
     expect(racines).toHaveLength(2)
-    expect(q('Question A ?')).toHaveAttribute('aria-expanded', 'true')
+    expect(chevron('Question A ?')).toHaveAttribute('aria-expanded', 'true')
+    expect(q('Question A ?')).not.toHaveAttribute('aria-expanded')
     expect(n1('Réponse a1')).toBeInTheDocument()
     // Niveau 2 : B et C ; D (niveau 3) seulement derrière « 1 question plus loin ».
     expect(q('Question B ?')).toBeInTheDocument()
     expect(n1('Réponse b1')).toBeInTheDocument()
     expect(screen.queryByText('Question D ?')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^1 question plus loin\s*sous « Question B \? »$/ })).toBeInTheDocument()
-    // C : « Je ne sais pas encore », rangée à deux endroits, développée une seule fois (CA-32, CA-33).
-    expect(screen.getByRole('button', { name: /^Question C \?\s*\(rangée/ })).toHaveAccessibleName(/^Question C \?\s*\(rangée à plusieurs endroits\)$/)
-    // Nom exact, sans espace avant la virgule.
-    expect(screen.getByRole('button', { name: 'Question C ?, déjà développée sous « Question A ? »' })).toBeInTheDocument()
-    expect(jsnp()).toHaveLength(1)
+    // C : « Je ne sais pas encore » : ni dans l'arbre ni en renvoi, mais dans « Encore ouvertes (1) », repliée (CA-32).
+    expect(screen.queryByRole('button', { name: /^Question C/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /déjà développée sous/ })).not.toBeInTheDocument()
+    expect(jsnp()).toHaveLength(0)
+    expect(ouvertes()).toHaveTextContent(/^Encore ouvertes \(1\)$/)
+    expect(ouvertes()).toHaveAttribute('aria-expanded', 'false')
+    // E n'a plus rien à déplier (son seul enfant, C, est ouverte) : pas de chevron.
+    expect(screen.queryByRole('button', { name: /« Question E \? »$/ })).not.toBeInTheDocument()
     // Branche non retenue : H absente.
     expect(screen.queryByText('Question H ?')).not.toBeInTheDocument()
     // Bilan (CA-35) : a1, b1, d1, e1 ; C.
@@ -75,9 +82,10 @@ describe('onglet Fil vert (CA-31 à CA-35)', () => {
 
   it('replier une question, la retrouver repliée en revenant ; tout déplier / tout replier', async () => {
     const u = await ouvrirFilVert()
-    await u.click(q('Question A ?'))
-    expect(q('Question A ?')).toHaveAttribute('aria-expanded', 'false')
-    expect(q('Question A ?')).toHaveFocus()
+    await u.click(chevron('Question A ?'))
+    expect(chevron('Question A ?')).toHaveAttribute('aria-expanded', 'false')
+    expect(chevron('Question A ?')).toHaveAccessibleName(/^Déplier «\sQuestion A\s\?\s»$/)
+    expect(chevron('Question A ?')).toHaveFocus()
     expect(screen.queryByText('Question B ?')).not.toBeInTheDocument()
     expect(n1('Réponse a1')).toBeInTheDocument() // la n°1 reste
     // Autre onglet puis retour : l'état est conservé pendant la session.
@@ -85,15 +93,41 @@ describe('onglet Fil vert (CA-31 à CA-35)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Guide de vie' })
     await u.click(screen.getByRole('button', { name: 'Fil vert' }))
     await screen.findByRole('heading', { level: 1, name: 'Fil vert' })
-    expect(q('Question A ?')).toHaveAttribute('aria-expanded', 'false')
+    expect(chevron('Question A ?')).toHaveAttribute('aria-expanded', 'false')
 
     await u.click(screen.getByRole('button', { name: 'Tout déplier' }))
-    expect(q('Question A ?')).toHaveAttribute('aria-expanded', 'true')
+    expect(chevron('Question A ?')).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Tout est déplié.')).toHaveAttribute('role', 'status')
     await u.click(screen.getByRole('button', { name: 'Tout replier' }))
-    expect(q('Question A ?')).toHaveAttribute('aria-expanded', 'false')
-    expect(q('Question E ?')).toHaveAttribute('aria-expanded', 'false')
+    expect(chevron('Question A ?')).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByText('Tout est replié.')).toHaveAttribute('role', 'status')
+  })
+
+  it('toucher le titre d’une question l’ouvre toujours, dépliée ou repliée (décision de B)', async () => {
+    const u = await ouvrirFilVert()
+    await u.click(q('Question A ?'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Question A ?' })).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Retour : Fil vert' }))
+    await screen.findByRole('heading', { level: 1, name: 'Fil vert' })
+    expect(chevron('Question A ?')).toHaveAttribute('aria-expanded', 'true') // rien n'a été replié
+    await u.click(chevron('Question A ?'))
+    await u.click(q('Question A ?'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Question A ?' })).toBeInTheDocument()
+  })
+
+  it('« Encore ouvertes (N) » : repliée, puis la liste avec l’endroit ; état gardé en session ; « Ta vérité » en haut', async () => {
+    const u = await ouvrirFilVert()
+    await u.click(ouvertes())
+    expect(ouvertes()).toHaveAttribute('aria-expanded', 'true')
+    const ligne = screen.getByRole('button', { name: /^Question C \?\s*Sous « Question A \? »$/ })
+    // En fin de liste : après l'arbre.
+    expect(arbre().compareDocumentPosition(ligne) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await u.click(screen.getByRole('button', { name: 'Accueil' }))
+    await screen.findByRole('heading', { level: 1, name: 'Guide de vie' })
+    await u.click(screen.getByRole('button', { name: 'Fil vert' }))
+    await screen.findByRole('heading', { level: 1, name: 'Fil vert' })
+    expect(ouvertes()).toHaveAttribute('aria-expanded', 'true')
+    sessionStorage.clear()
   })
 
   it('« N questions plus loin » : entrer dans la branche, fil d’Ariane, retour', async () => {
@@ -109,7 +143,11 @@ describe('onglet Fil vert (CA-31 à CA-35)', () => {
   })
 
   it('renvoi « déjà développée sous … » : entre dans la branche où elle est développée', async () => {
-    const u = await ouvrirFilVert()
+    // C a une n°1 ici (un renvoi vers une question encore ouverte est masqué).
+    const u = await ouvrirFilVert({ racines: ['A', 'E'], reponses: { A: ['a1'], C: ['c1'], E: ['e1'] }, sous: { a1: ['C'], e1: ['C'] } })
+    expect(screen.getByRole('button', { name: /^Question C \?\s*\(rangée/ })).toHaveAccessibleName(/^Question C\s\?\s*\(rangée à plusieurs endroits\)$/)
+    // Nom exact, sans espace avant la virgule.
+    expect(screen.getByRole('button', { name: 'Question C ?, déjà développée sous « Question A ? »' })).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: /déjà développée sous/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Fil vert : Question C ?' })).toBeInTheDocument()
     expect(within(ariane()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Fil vert', 'Question A ?', 'Question C ?'])
@@ -121,15 +159,20 @@ describe('onglet Fil vert (CA-31 à CA-35)', () => {
     expect(await screen.findByText('Réponse n°1 · dans ton fil vert')).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Retour : Fil vert' }))
     await screen.findByRole('heading', { level: 1, name: 'Fil vert' })
-    await u.click(jsnp()[0])
+    // Une question encore ouverte s'ouvre depuis « Encore ouvertes », avec son chemin.
+    await u.click(ouvertes())
+    await u.click(screen.getByRole('button', { name: /^Question C \?/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Question C ?' })).toBeInTheDocument()
-    expect(within(ariane()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Accueil', 'Question A ?', 'Question C ?'])
+    expect(within(ariane()).getAllByRole('listitem').map((li) => li.textContent?.replace(/\s/g, ' '))).toEqual(['Accueil', 'Question A ?'])
+    sessionStorage.clear()
   })
 
-  it('tout en « ? » : l’arbre s’affiche quand même, avec la note', async () => {
+  it('tout en « ? » : la note, et tout est dans « Encore ouvertes (2) » ; pas d’arbre vide ni de « Tout déplier »', async () => {
     await ouvrirFilVert({ racines: ['A', 'E'], reponses: { A: ['a1'], E: [] }, sous: {}, classements: { A: { ordre: ['?', 'a1'] } } })
     expect(screen.getByText('Ton fil vert se remplit quand tu mets une réponse en n°1.')).toBeInTheDocument()
-    expect(jsnp()).toHaveLength(2)
+    expect(screen.queryByRole('list', { name: 'Ton fil vert' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tout déplier' })).not.toBeInTheDocument()
+    expect(ouvertes()).toHaveTextContent(/^Encore ouvertes \(2\)$/)
     expect(screen.getByText(/0 réponse · 2 « je ne sais pas »$/)).toBeInTheDocument()
   })
 
@@ -172,7 +215,7 @@ describe('onglet Fil vert (CA-31 à CA-35)', () => {
         for (let m = 0; m < 32; m++) {
           const t = `${s}_${m}`
           sous[`${s}r`].push(t)
-          reponses[t] = []
+          reponses[t] = [`${t}r`]
         }
       }
     }
@@ -186,7 +229,7 @@ describe('onglet Fil vert (CA-31 à CA-35)', () => {
     expect(screen.getAllByRole('button', { name: /plus loin/ })).toHaveLength(60)
     expect(screen.getAllByRole('button', { name: /^32 questions plus loin/ })).toHaveLength(60)
     expect(screen.getAllByRole('button', { name: /^Fil vert :/ })).toHaveLength(80)
-    expect(screen.getByText(/80 réponses · 1920 « je ne sais pas »$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Au .+ : 2000 réponses/)).toBeInTheDocument()
     expect(duree).toBeLessThan(3000) // jsdom, large marge ; mesure indicative
   })
 })
