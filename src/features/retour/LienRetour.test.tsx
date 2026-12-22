@@ -55,7 +55,8 @@ describe('LienRetour', () => {
     const url = new URL(lien.getAttribute('href')!)
     expect(url.searchParams.get('ecran')).toBe('Question')
     expect(url.searchParams.get('title')).toBe('Retour : Question')
-    expect(url.searchParams.get('contexte')).toContain('Version : dev')
+    // `dev` en local, 7 caractères du commit en CI (`GITHUB_SHA`, CA-80).
+    expect(url.searchParams.get('contexte')).toMatch(/\nVersion : (dev|[0-9a-f]{7})\n/)
     expect(decodeURIComponent(lien.getAttribute('href')!)).not.toMatch(/secret/i)
   })
 

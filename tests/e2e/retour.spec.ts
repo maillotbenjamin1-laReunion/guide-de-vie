@@ -150,7 +150,7 @@ test.describe('Envoyer un retour : URL pré-remplie (CA-77 à CA-81)', () => {
       expect(url.searchParams.get('template')).toBe('retour.yml')
       expect(url.searchParams.get('title'), route).toBe(`Retour : ${ecran}`)
       expect(url.searchParams.get('ecran'), route).toBe(ecran)
-      expect(url.searchParams.get('contexte')).toMatch(new RegExp(`^Écran : ${ecran.replace(/[()]/g, '\\$&')}\nVersion : dev\nLargeur : \\d+ px\nThème : (clair|sombre)\nMode : navigateur$`))
+      expect(url.searchParams.get('contexte')).toMatch(new RegExp(`^Écran : ${ecran.replace(/[()]/g, '\\$&')}\nVersion : (dev|[0-9a-f]{7})\nLargeur : \\d+ px\nThème : (clair|sombre)\nMode : navigateur$`))
       sansFuite(url)
       // L'appli n'a pas bougé.
       expect(new URL(page.url()).hash).toBe(`#${route}`)
@@ -180,7 +180,8 @@ test.describe('Envoyer un retour : URL pré-remplie (CA-77 à CA-81)', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await aller(page, '/filvert')
     let ctx = (await envoyer(page, context)).searchParams.get('contexte')
-    expect(ctx).toBe('Écran : Fil vert\nVersion : dev\nLargeur : 390 px\nThème : sombre\nMode : navigateur')
+    // `dev` en local, 7 caractères du commit en CI (`GITHUB_SHA`, CA-80).
+    expect(ctx).toMatch(/^Écran : Fil vert\nVersion : (dev|[0-9a-f]{7})\nLargeur : 390 px\nThème : sombre\nMode : navigateur$/)
 
     await page.emulateMedia({ colorScheme: 'light' })
     await page.setViewportSize({ width: 844, height: 390 })
