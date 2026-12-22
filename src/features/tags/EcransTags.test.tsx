@@ -128,6 +128,23 @@ describe('écran Tags (CA-68, DT8)', () => {
     expect(await screen.findByText(/Aucun tag pour\s«\szzz\s»\./)).toBeInTheDocument()
   })
 
+  it('« Filtrer les tags » : gardé au retour d’une vue Tag, vidé quand on revient depuis l’Accueil', async () => {
+    const tags = Array.from({ length: 21 }, (_, i) => tag(`t${i}`, `Thème ${String(i).padStart(2, '0')}`))
+    tags.push(tag('t-emo', 'Émotions'))
+    const u = await demarrer('', tags)
+    await u.click(await screen.findByRole('button', { name: 'Tags (22)' }))
+    const champ = await screen.findByRole('searchbox', { name: 'Filtrer les tags' })
+    await u.type(champ, 'emo')
+    await u.click(within(screen.getByRole('list', { name: 'Tes tags' })).getByRole('button', { name: /^Émotions/ }))
+    await screen.findByRole('heading', { level: 1, name: 'Émotions' })
+    await u.click(screen.getByRole('button', { name: 'Retour : Tags' }))
+    expect(await screen.findByRole('searchbox', { name: 'Filtrer les tags' })).toHaveValue('emo')
+    await u.click(screen.getByRole('button', { name: 'Retour : Accueil' }))
+    await u.click(await screen.findByRole('button', { name: 'Tags (22)' }))
+    expect(await screen.findByRole('searchbox', { name: 'Filtrer les tags' })).toHaveValue('')
+    expect(screen.getByRole('list', { name: 'Tes tags' }).querySelectorAll('[data-tag]')).toHaveLength(22)
+  })
+
   it('doublons de nom (fusion de deux appareils) : signalés en tête, lignes « (en double) »', async () => {
     await demarrer('#/tags', [tag('tag:sante', 'Santé'), tag('autre-id', 'santé'), tag('tag:couple', 'Couple')])
     expect(await screen.findByText(/Deux tags s'appellent\s«\s(S|s)anté\s»\./)).toBeInTheDocument()

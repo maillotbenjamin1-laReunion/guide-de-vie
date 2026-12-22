@@ -7,9 +7,10 @@ import { db } from '../../db/schema'
 
 const essais = vi.hoisted(() => ({ n: 0 }))
 
-vi.mock('./acces', async () => {
+vi.mock('./acces', async (original) => {
   const { creerChargeur } = await import('../../ui/chargeur')
   return {
+    ...(await original<typeof import('./acces')>()),
     chargeurEcransTags: creerChargeur(() => {
       essais.n++
       return essais.n === 1 ? Promise.reject(new Error('chunk absent')) : import('./Ecrans')

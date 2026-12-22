@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Route, Switch } from 'wouter'
 import { Accueil } from './features/accueil/Accueil'
-import { PasRepondues } from './features/accueil/PasRepondues'
+import { chargeurPasRepondues } from './features/accueil/acces'
 import { Astuce } from './features/astuces/Astuce'
 import { Astuces } from './features/astuces/Astuces'
 import { Introuvable } from './features/bientot/Bientot'
@@ -32,6 +32,15 @@ function RouteTags() {
   )
 }
 
+/** Liste « Pas encore répondues » : chunk paresseux (relecture F3, budget du bundle d'entrée). */
+function RoutePasRepondues() {
+  return (
+    <EcranParesseux chargeur={chargeurPasRepondues} titre="Pas encore répondues">
+      {(m) => <m.PasRepondues />}
+    </EcranParesseux>
+  )
+}
+
 function RouteVueTag({ id }: { id: string }) {
   const etat = useDonnees()
   return (
@@ -47,7 +56,7 @@ export function Routes() {
     <Switch>
       <Route path="/" component={Accueil} />
       <Route path="/idees" component={Idees} />
-      <Route path="/pas-repondues" component={PasRepondues} />
+      <Route path="/pas-repondues" component={RoutePasRepondues} />
       <Route path="/tags" component={RouteTags} />
       <Route path="/tags/:id">{(p) => <RouteVueTag key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/q/:id/historique">{(p) => <Historique key={p.id} id={decoderId(p.id)} />}</Route>

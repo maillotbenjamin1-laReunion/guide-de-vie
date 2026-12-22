@@ -190,6 +190,21 @@ describe('souventUtilises (DT6, champ vide)', () => {
   })
 })
 
+describe('doublons de nom déjà sur la question (après fusion d’appareils)', () => {
+  // « Santé » (tag:sante) est sur Q1 ; « santé » (u1) en est un doublon de même clé.
+  const e = etatAvec([tag('tag:sante', 'Santé'), tag('u1', 'santé'), tag('sm', 'Santé mentale')], [lien('tag:sante', 'Q1'), lien('u1', 'Q2')])
+
+  it('ni dans « Souvent utilisés », ni dans les suggestions', () => {
+    expect(ids(souventUtilises(e, 'Q1'))).toEqual(['sm'])
+    expect(ids(suggestions('sant', 'Q1', e).tags)).toEqual(['sm'])
+    expect(ids(suggestions('santé', 'Q1', e).tags)).toEqual(['sm'])
+  })
+
+  it('une autre question sans ce nom les voit toujours tous les deux', () => {
+    expect(ids(suggestions('santé', 'Q3', e).tags)).toEqual(['tag:sante', 'u1', 'sm'])
+  })
+})
+
 describe('idPourNouveauTag', () => {
   it('tag:<cle> s’il est libre, sinon un id neuf (jamais de résurrection d’un tag supprimé)', () => {
     const e = etatAvec([tag('tag:sante', 'Santé', { supprimeLe: J(3) })])

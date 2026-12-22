@@ -8,15 +8,15 @@ import { Ecran } from '../../ui/Ecran'
 import { Icone } from '../../ui/Icone'
 import { cheminQuestion } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
-import { couper, guillemets, surUneLigne, typo } from '../../ui/texte'
+import { couperAuMot, guillemets, surUneLigne, typo } from '../../ui/texte'
 
 /** Endroit d'une sous-question (DT4) : « Sous « réponse parente » » puis « dans : question parente ». */
 function Endroit({ etat, parent }: { etat: Etat; parent: string }) {
   const qParent = etat.questions.get(etat.reponses.get(parent)?.questionId ?? '')
   return (
     <span className="petit doux texte-libre">
-      Sous {guillemets(couper(surUneLigne(texteReponse(etat, parent)), 80))}
-      {qParent && <> dans{' '}: {typo(couper(surUneLigne(qParent.texte), 80))}</>}
+      Sous {guillemets(couperAuMot(surUneLigne(texteReponse(etat, parent)), 80))}
+      {qParent && <> dans{' '}: {typo(couperAuMot(surUneLigne(qParent.texte), 80))}</>}
     </span>
   )
 }

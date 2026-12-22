@@ -100,6 +100,18 @@ describe('feuille « Tags de la question » (CA-62 à CA-65, DT6)', () => {
     expect(screen.getByRole('list', { name: 'Tags de cette question' })).toHaveTextContent('Tag : Santé')
   })
 
+  it('petit écran : rappel de la question masqué dès que le champ contient du texte ; feuille marquée « feuille-tags »', async () => {
+    const u = await ouvrir([tag('tag:sante', 'Santé')])
+    const { f, champ } = await ouvrirFeuille(u)
+    expect(f).toHaveClass('feuille', 'grande', 'feuille-tags')
+    const rappel = () => f.querySelector('.ft-question')
+    expect(rappel()).toHaveTextContent("Qu'est-ce que la vie")
+    await u.type(champ, 's')
+    expect(rappel()).toBeNull()
+    await u.clear(champ)
+    expect(rappel()).not.toBeNull()
+  })
+
   it('CA-62 : « sante », « SANTÉ », «  santé  » proposent « Santé » en premier, sans « Créer » ; Entrée ajoute l’équivalent exact', async () => {
     const u = await ouvrir([tag('tag:sante', 'Santé'), tag('tag:sm', 'Santé mentale'), tag('tag:p', 'Psy santé')], [lien('tag:sante', 'seed-machine')])
     const { f, champ } = await ouvrirFeuille(u)

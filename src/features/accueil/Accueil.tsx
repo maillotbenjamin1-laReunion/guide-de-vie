@@ -14,7 +14,8 @@ import { BandeauSafari, BandeauSauvegarde } from './Bandeaux'
 import { GrandesQuestions } from './GrandesQuestions'
 import { SansPlace } from './SansPlace'
 import { SaisieExpress } from './SaisieExpress'
-import { chargeurEcransTags } from '../tags/acces'
+import { chargeurEcransTags, ouvrirEcranTags } from '../tags/acces'
+import { chargeurPasRepondues } from './acces'
 
 export function Accueil() {
   const etat = useDonnees()
@@ -24,6 +25,7 @@ export function Accueil() {
   const pasRepondues = questionsPasRepondues(etat).length
   const nbTags = tagsActifs(etat).length
   usePrechargement(chargeurEcransTags, nbTags > 0)
+  usePrechargement(chargeurPasRepondues, pasRepondues > 0)
 
   return (
     <Ecran
@@ -79,7 +81,7 @@ export function Accueil() {
               className="ligne-lien"
               aria-labelledby="accueil-tags"
               aria-describedby="accueil-tags-apercu"
-              onClick={() => aller('/tags')}
+              onClick={() => ouvrirEcranTags(aller)}
             >
               <span className="corps">
                 <span className="lq" id="accueil-tags">

@@ -68,7 +68,7 @@ export function Chercher() {
   }, [etat])
 
   const actif = jetons(differee).length > 0
-  const groupes = useMemo(() => (actif ? grouper(indexRecherche(etat).chercher(differee)) : null), [actif, etat, differee])
+  const groupes = useMemo(() => (actif ? grouper(indexRecherche(etat).chercher(differee), etat) : null), [actif, etat, differee])
   const total = groupes ? [...groupes.values()].reduce((n, g) => n + g.length, 0) : 0
   // Un tag trouvé ouvre sa vue (chunk paresseux) : préchargée pour qu'elle s'affiche sans attente.
   usePrechargement(chargeurEcransTags, (groupes?.get('tag')?.length ?? 0) > 0)

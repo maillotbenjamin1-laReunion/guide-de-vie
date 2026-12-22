@@ -177,10 +177,14 @@ export function ContenuTagsQuestion({ questionId }: { questionId: string }) {
 
   return (
     <>
-      <p className="petit doux ft-question" title={q.texte}>
-        <span aria-hidden="true">{typo(`« ${surUneLigne(q.texte)} »`)}</span>
-        <span className="sr">{`Question : ${q.texte}`}</span>
-      </p>
+      {/* Rappel de la question masqué dès qu'on tape : à 320 px clavier ouvert, la ligne gagnée montre une suggestion
+          de plus (Design, phase 2 F3). */}
+      {!texte && (
+        <p className="petit doux ft-question" title={q.texte}>
+          <span aria-hidden="true">{typo(`« ${surUneLigne(q.texte)} »`)}</span>
+          <span className="sr">{`Question : ${q.texte}`}</span>
+        </p>
+      )}
       <div className="ft-saisie">
         <label htmlFor="champ-tag" className="ft-label">
           Ajouter un tag

@@ -42,10 +42,10 @@ describe('« Pas encore répondues » (CA-59, CA-55/I3, DT3, DT4)', () => {
     expect(carte.querySelector('.pt-vide')).toHaveAttribute('aria-hidden', 'true')
 
     await u.click(ligne)
-    const h1 = await screen.findByRole('heading', { level: 1, name: 'Pas encore répondues' })
-    expect(h1).toHaveFocus()
+    // Écran chargé à la demande (chunk paresseux) : l'écran de chargement porte déjà le titre.
+    expect(await screen.findByText('14 questions sans aucune réponse')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Pas encore répondues' })).toHaveFocus()
     expect(screen.getByRole('button', { name: 'Retour : Accueil' })).toBeInTheDocument()
-    expect(screen.getByText('14 questions sans aucune réponse')).toBeInTheDocument()
     const grandes = screen.getByRole('region', { name: 'Grandes questions (14)' })
     const lignes = within(grandes).getAllByRole('button')
     expect(lignes.map((b) => b.textContent)).toEqual(GRANDES_QUESTIONS_DEPART.map((g) => g.texte.replace(' ?', '\u202F?')))

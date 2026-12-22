@@ -1518,8 +1518,8 @@ test.describe('Non-régression sur l\'existant', () => {
 
 
 test.describe('Focus : menu des grandes questions → feuille suivante', () => {
-  // BUG ouvert (rapporté au chef de projet) : le focus tombe sur le h1 au lieu de « ⋯ » après menu → Renommer → fermeture.
-  test.fixme('« ⋯ » → Renommer : le focus entre dans la feuille puis revient sur « ⋯ » à la fermeture', async ({ page }) => {
+  // Bug corrigé le 2026-12-22 : le focus tombait sur le h1 au lieu de « ⋯ » après menu → Renommer → fermeture.
+  test('« ⋯ » → Renommer : le focus entre dans la feuille puis revient sur « ⋯ » à la fermeture', async ({ page }) => {
     await page.goto('/')
     const menu = page.getByRole('button', { name: /^Actions pour « / }).first()
     await menu.click()

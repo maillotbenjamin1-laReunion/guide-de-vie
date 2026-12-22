@@ -79,7 +79,7 @@ export function TagsQuestion({ questionId }: { questionId: string }) {
   const Contenu = module?.ContenuTagsQuestion
   return (
     <>
-      <ul className="puces-tags" aria-label="Tags de cette question">
+      <ul className="puces-tags puces-question" aria-label="Tags de cette question">
         {tags.map((t) => (
           <li key={t.id}>
             <button type="button" className="btn-puce" aria-label={`Tag : ${t.nom}`} onClick={() => aller(cheminTag(t.id))}>
@@ -109,6 +109,7 @@ export function TagsQuestion({ questionId }: { questionId: string }) {
           titre="Tags"
           onFermer={fermer}
           grande
+          classe="feuille-tags"
           droite={
             <button type="button" className="btn btn-principal" onClick={fermer}>
               Terminé

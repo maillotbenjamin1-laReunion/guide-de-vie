@@ -9,7 +9,7 @@
  *   tables modifiables → union par id, le plus grand `modifieLe` l'emporte, à égalité le local reste
  *   (les suppressions logiques se propagent puisqu'elles mettent `modifieLe` à jour) ; pour les liens à id
  *   déterministe (rangements, contradictions, soutiens, tags de questions), les cycles passés (`evenements`) des deux
- *   côtés sont unis ; pour un tag, `supprimeLe` et `fusionneDans` sont collants (`fusionnerTag`).
+ *   côtés sont unis ; pour un tag, `supprimeLe` et `fusionneDans` sont collants entre versions du même tag (`fusionnerTag`).
  *   La fusion ne renvoie que les écritures nécessaires : réimporter le même fichier ne produit rien (idempotent).
  */
 import { z } from './zod'
@@ -388,13 +388,25 @@ const TABLES_LIENS: ReadonlySet<NomTable> = new Set<NomTable>(['rattachements', 
  * Fusion de deux versions d'un même tag : la plus récente (`gagnant`) donne le nom, mais `supprimeLe` et
  * `fusionneDans` sont COLLANTS : s'ils manquent au gagnant, ils sont repris du perdant (CA-73 : une suppression ou une
  * fusion de tags l'emporte toujours sur un renommage concurrent). S'ils existent des deux côtés, la valeur du gagnant
- * reste. Aucune action ne retire jamais ces deux champs : le résultat est le même dans les deux sens et un réimport
- * ne change plus rien.
+ * reste ; à `modifieLe` égal, `fusionneDans` prend la plus petite des deux valeurs (même résultat dans les deux sens).
+ * Les champs collants ne passent que d'une version à l'autre du MÊME tag (`creeLe` identique) : deux créations
+ * indépendantes du même nom sur deux appareils (id `tag:<cle>`, `creeLe` différents) ne sont pas le même tag, la plus
+ * récente reste telle quelle (supprimé sur l'iPhone, recréé ensuite sur le PC avec 15 questions → reste actif).
+ * Aucune action ne retire jamais ces deux champs ni ne change `creeLe` : le résultat est le même dans les deux sens et
+ * un réimport ne change plus rien.
  */
 export function fusionnerTag(gagnant: Tag, perdant: Tag): Tag {
+  if (perdant.creeLe !== gagnant.creeLe) return gagnant
   const fiche = { ...gagnant }
   if (!fiche.supprimeLe && perdant.supprimeLe) fiche.supprimeLe = perdant.supprimeLe
   if (!fiche.fusionneDans && perdant.fusionneDans) fiche.fusionneDans = perdant.fusionneDans
+  else if (
+    fiche.fusionneDans &&
+    perdant.fusionneDans &&
+    perdant.fusionneDans < fiche.fusionneDans &&
+    instant(perdant.modifieLe) === instant(gagnant.modifieLe)
+  )
+    fiche.fusionneDans = perdant.fusionneDans
   return fiche
 }
 

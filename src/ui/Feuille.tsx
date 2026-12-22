@@ -37,6 +37,8 @@ interface Props {
   alerte?: boolean
   /** Id de l'élément qui décrit la fenêtre (`aria-describedby`). */
   decritPar?: string
+  /** Classe CSS en plus sur la feuille (réglages propres à une feuille). */
+  classe?: string
 }
 
 /**
@@ -56,6 +58,7 @@ export function Feuille({
   droite,
   alerte = false,
   decritPar,
+  classe,
 }: Props) {
   const idTitre = useId()
   const ref = useRef<HTMLDivElement>(null)
@@ -108,7 +111,7 @@ export function Feuille({
     >
       <div
         ref={ref}
-        className={grande ? 'feuille grande' : 'feuille'}
+        className={['feuille', grande && 'grande', classe].filter(Boolean).join(' ')}
         role={centre ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-labelledby={idTitre}

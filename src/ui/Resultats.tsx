@@ -7,7 +7,7 @@ import type { Etat } from '../domain/etat'
 import { reponsesFilVert } from '../domain/filVert'
 import { contientTerme, extrait, rangsDe } from '../domain/recherche'
 import { versionCourante } from '../domain/reponses'
-import { compteurs, tagsDeLaQuestion } from '../domain/tags'
+import { compteurs, tagsDeCle, tagsDeLaQuestion } from '../domain/tags'
 import { EtatQuestion } from './EtatQuestion'
 import { Pastille } from './LigneN1'
 import { Surligne } from './Surligne'
@@ -95,7 +95,7 @@ export function CorpsQuestion({
   )
 }
 
-/** Tag (CA-66, DT9) : puce avec le nom surligné, puis « N questions ». */
+/** Tag (CA-66, DT9) : puce avec le nom surligné (« (en double) » s'il a un doublon de nom), puis « N questions ». */
 export function CorpsTag({ etat, id, termes }: { etat: Etat; id: string; termes: readonly string[] }) {
   const t = etat.tags.get(id)
   if (!t) return null
@@ -107,6 +107,7 @@ export function CorpsTag({ etat, id, termes }: { etat: Etat; id: string; termes:
           <span className="sr">Tag :</span>{' '}
           <Surligne texte={t.nom} termes={termes} />
         </span>
+        {tagsDeCle(etat, t.cle).length > 1 && <span className="doux lt-double"> (en double)</span>}
       </span>
       <span className="petit doux">
         {n} question{n > 1 ? 's' : ''}

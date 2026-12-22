@@ -10,7 +10,8 @@ import { guillemets, surUneLigne, typo } from '../../ui/texte'
 import { paireDoublon, voisin } from './gestion'
 import { GestionTag, type EtapeGestion, type FaitGestion } from './MenuTag'
 import { nbQuestions } from './saisie'
-import { filtrerTags, filtreTagsGarde, nbTags, SEUIL_FILTRE_TAGS } from './vue'
+import { filtreTagsGarde } from './acces'
+import { filtrerTags, nbTags, SEUIL_FILTRE_TAGS } from './vue'
 
 /**
  * Écran Tags (`#/tags`, CA-68 à CA-71, Design DT8) : tous les tags actifs par ordre alphabétique avec leur nombre de

@@ -16,7 +16,7 @@ import { classementEffectif } from './classement'
 import { estATrier } from './idees'
 import { normaliser } from './normaliser'
 import { versionCourante } from './reponses'
-import { tagsActifs, tagsDeLaQuestion } from './tags'
+import { compteurs, tagsActifs, tagsDeLaQuestion } from './tags'
 
 /** Types de résultats, dans l'ordre d'affichage des groupes (CA-48). */
 export type TypeResultat = 'astuce' | 'tag' | 'question' | 'reponse' | 'idee'
@@ -40,10 +40,10 @@ export interface DocRecherche {
 type Extracteur = (etat: Etat) => Iterable<DocRecherche>
 
 /** Noms des tags de la question, un par ligne (mots-clés du document). */
-const nomsDesTags = (etat: Etat, questionId: string): string => {
-  const tags = tagsDeLaQuestion(etat, questionId)
-  return tags.length === 0 ? '' : tags.length === 1 ? tags[0].nom : tags.map((t) => t.nom).join('\n')
-}
+const nomsDesTags = (etat: Etat, questionId: string): string =>
+  tagsDeLaQuestion(etat, questionId)
+    .map((t) => t.nom)
+    .join('\n')
 
 const doc = (type: TypeResultat, ref: string, texte: string, secondaire = '', motsCles = ''): DocRecherche => ({
   id: `${type}:${ref}`,
@@ -236,10 +236,17 @@ export class IndexRecherche {
   }
 }
 
-/** Résultats rangés par groupe, dans l'ordre `ORDRE_GROUPES`, chaque groupe par score décroissant. */
-export function grouper(trouves: readonly Trouve[]): Map<TypeResultat, Trouve[]> {
+/**
+ * Résultats rangés par groupe, dans l'ordre `ORDRE_GROUPES`, chaque groupe par score décroissant. Avec `etat`, les tags
+ * de même score (doublons de nom après une fusion d'appareils) sont rangés du plus porté au moins porté (DT9).
+ */
+export function grouper(trouves: readonly Trouve[], etat?: Etat): Map<TypeResultat, Trouve[]> {
   const g = new Map<TypeResultat, Trouve[]>(TYPES_INDEXES.map((t) => [t, []]))
   for (const t of trouves) g.get(t.type)?.push(t)
+  if (etat) {
+    const n = compteurs(etat)
+    g.get('tag')?.sort((a, b) => b.score - a.score || (n.get(b.id) ?? 0) - (n.get(a.id) ?? 0))
+  }
   return g
 }
 

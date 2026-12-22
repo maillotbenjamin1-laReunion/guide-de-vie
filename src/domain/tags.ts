@@ -172,7 +172,13 @@ export function doublonsDeNom(etat: Etat): Tag[][] {
   return [...indexTags(etat).parCle.values()].filter((g) => g.length > 1).map((g) => [...g])
 }
 
-/** Id d'un tag neuf de clé `cle` : `tag:<cle>` s'il n'existe dans aucune fiche (même supprimée), sinon `autreId()`. */
+/**
+ * Id d'un tag neuf de clé `cle` : `tag:<cle>` s'il n'existe dans aucune fiche (même supprimée), sinon `autreId()`.
+ * Sur un même appareil, recréer un nom supprimé donne donc un autre id. Deux appareils qui créent le même nom sans
+ * s'être synchronisés obtiennent le même id avec des `creeLe` différents : la fusion des fichiers les reconnaît comme
+ * deux créations indépendantes (`fusionnerTag`, `sauvegarde.ts`) et ne recopie pas la suppression ou la fusion de
+ * l'une sur l'autre.
+ */
 export function idPourNouveauTag(cle: string, etat: Etat, autreId: () => string): string {
   const id = `tag:${cle}`
   return etat.tags.has(id) ? autreId() : id
@@ -194,6 +200,10 @@ export function aUneLettrePres(a: string, b: string): boolean {
 /** Clé sans pluriel en « s » ou « x » final. */
 const singulier = (cle: string): string => (cle.length > 1 ? cle.replace(/[sx]$/, '') : cle)
 
+/** Clés des tags de la question : un tag de même clé (doublon de nom) n'est pas proposé à nouveau. */
+const clesDeLaQuestion = (etat: Etat, questionId: string): Set<string> =>
+  new Set(tagsDeLaQuestion(etat, questionId).map((t) => t.cle))
+
 export interface Suggestions {
   /** Tags existants proposés, dans l'ordre : équivalent exact, commence par, contient, approchants. */
   tags: Tag[]
@@ -203,18 +213,18 @@ export interface Suggestions {
 
 /**
  * Suggestions pour le champ « + Tag » de la question `questionId` (CA-62) : tags actifs, sauf ceux déjà sur la
- * question, rangés par degré de ressemblance puis par nom. Approchants : même mot au pluriel près, ou une lettre de
+ * question et leurs doublons de nom (même clé, possibles après une fusion d'appareils), rangés par degré de ressemblance puis par nom. Approchants : même mot au pluriel près, ou une lettre de
  * différence quand le texte a plus de 4 lettres. O(nombre de tags).
  */
 export function suggestions(texte: string, questionId: string, etat: Etat): Suggestions {
   const nom = nettoyerNomTag(texte)
   const cle = normaliserTag(nom)
   if (!cle) return { tags: [], creer: null }
-  const deja = new Set(tagsDeLaQuestion(etat, questionId).map((t) => t.id))
+  const deja = clesDeLaQuestion(etat, questionId)
   const groupes: Tag[][] = [[], [], [], []]
   const sing = singulier(cle)
   for (const t of tagsActifs(etat)) {
-    if (deja.has(t.id)) continue
+    if (deja.has(t.cle)) continue
     if (t.cle === cle) groupes[0].push(t)
     else if (t.cle.startsWith(cle)) groupes[1].push(t)
     else if (t.cle.includes(cle)) groupes[2].push(t)
@@ -228,15 +238,16 @@ export function suggestions(texte: string, questionId: string, etat: Etat): Sugg
 }
 
 /**
- * « Souvent utilisés » (DT6, champ vide) : jusqu'à `max` tags actifs, hors ceux de la question, du plus porté au
+ * « Souvent utilisés » (DT6, champ vide) : jusqu'à `max` tags actifs, hors ceux de la question et leurs doublons de
+ * nom, du plus porté au
  * moins porté (questions actives seulement : un lien vers une question supprimée ou disparue ne compte pas), puis
  * par nom.
  */
 export function souventUtilises(etat: Etat, questionId: string, max = 6): Tag[] {
   const n = compteurs(etat)
-  const deja = new Set(tagsDeLaQuestion(etat, questionId).map((t) => t.id))
+  const deja = clesDeLaQuestion(etat, questionId)
   return tagsActifs(etat)
-    .filter((t) => !deja.has(t.id))
+    .filter((t) => !deja.has(t.cle))
     .map((t, rang) => ({ t, rang, n: n.get(t.id) ?? 0 }))
     .sort((a, b) => b.n - a.n || a.rang - b.rang)
     .slice(0, max)

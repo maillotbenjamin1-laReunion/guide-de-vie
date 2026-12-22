@@ -336,6 +336,19 @@ describe('tags (F3, T6, CA-66)', () => {
     i.synchroniser(avecTags())
     expect(i.chercher('sante', { types: ['question'] }).every((t) => t.type === 'question')).toBe(true)
   })
+
+  it('doublons de nom (fusion d’appareils), même score : avec l’état, le plus porté d’abord', () => {
+    let e = avecTags() // « Santé » (tag:sante) sur q1 et q2
+    const doublon = { id: 'u1', nom: 'santé', cle: 'sante', creeLe: J(6), modifieLe: J(6) }
+    e = faire(e, [{ table: 'tags', fiche: doublon }])
+    const trouves = chercher(e, 'sante').filter((t) => t.type === 'tag')
+    expect(trouves[0].score).toBe(trouves[1].score)
+    expect(grouper(trouves, e).get('tag')!.map((t) => t.id)).toEqual(['tag:sante', 'u1'])
+    e = faire(e, retirerTag(e, 'q1', 'tag:sante', ctx(7)))
+    e = faire(e, retirerTag(e, 'q2', 'tag:sante', ctx(7)))
+    e = faire(e, ajouterTag(e, 'q1', { tagId: 'u1' }, ctx(7)))
+    expect(grouper(chercher(e, 'sante'), e).get('tag')!.map((t) => t.id)).toEqual(['u1', 'tag:sante'])
+  })
 })
 
 describe('grouper', () => {

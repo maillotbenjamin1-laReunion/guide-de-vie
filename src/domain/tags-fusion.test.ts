@@ -202,6 +202,60 @@ describe('liens et renommages concurrents', () => {
   })
 })
 
+describe('même nom créé indépendamment sur les deux appareils (même id `tag:<cle>`, `creeLe` différents)', () => {
+  it('supprimé sur le téléphone, recréé ensuite sur l’ordinateur avec ses questions : reste actif, dans les deux sens', () => {
+    let tel = faire(neuf(), ajouterTag(neuf(), 'Q1', { nom: 'Santé' }, horloge(5)))
+    tel = faire(tel, supprimerTag(tel, 'tag:sante', horloge(6)))
+    let ordi = faire(neuf(), ajouterTag(neuf(), 'Q2', { nom: 'santé' }, horloge(7)))
+    ordi = faire(ordi, ajouterTag(ordi, 'Q3', { tagId: 'tag:sante' }, horloge(7, 11)))
+    const fin = dansLesDeuxSens(tel, ordi)
+    expect(fin.tags.get('tag:sante')?.supprimeLe).toBeUndefined()
+    expect(vue(fin).tags).toEqual(['tag:sante=santé'])
+    expect(vue(fin).questions.Q2).toEqual(['santé'])
+    expect(vue(fin).questions.Q3).toEqual(['santé'])
+  })
+
+  it('l’inverse (création sur l’ordinateur, puis création et suppression plus récentes sur le téléphone) : la plus récente l’emporte, supprimé', () => {
+    const ordi = faire(neuf(), ajouterTag(neuf(), 'Q2', { nom: 'santé' }, horloge(5)))
+    let tel = faire(neuf(), ajouterTag(neuf(), 'Q1', { nom: 'Santé' }, horloge(6)))
+    tel = faire(tel, supprimerTag(tel, 'tag:sante', horloge(7)))
+    const fin = dansLesDeuxSens(tel, ordi)
+    expect(fin.tags.get('tag:sante')?.supprimeLe).toBe(J(7))
+    expect(vue(fin).tags).toEqual([])
+  })
+
+  it('fusionné dans B sur le téléphone, recréé ensuite sur l’ordinateur : la recréation n’est pas fusionnée', () => {
+    let tel = faire(neuf(), ajouterTag(neuf(), 'Q1', { nom: 'A' }, horloge(5)))
+    tel = faire(tel, ajouterTag(tel, 'Q2', { nom: 'B' }, horloge(5, 11)))
+    tel = faire(tel, fusionnerTags(tel, 'tag:a', 'tag:b', horloge(6)))
+    const ordi = faire(neuf(), ajouterTag(neuf(), 'Q3', { nom: 'A' }, horloge(7)))
+    const fin = dansLesDeuxSens(tel, ordi)
+    expect(fin.tags.get('tag:a')?.fusionneDans).toBeUndefined()
+    expect(vue(fin)).toEqual({ tags: ['tag:a=A', 'tag:b=B'], questions: { Q1: ['A'], Q2: ['B'], Q3: ['A'] } })
+  })
+
+  it('renommé sur le téléphone, même nom d’origine recréé ensuite sur l’ordinateur : une seule fiche, la plus récente (documenté, SPEC 4.4)', () => {
+    let tel = faire(neuf(), ajouterTag(neuf(), 'Q1', { nom: 'Santé' }, horloge(5)))
+    tel = faire(tel, renommerTag(tel, 'tag:sante', 'Corps', horloge(6)))
+    const ordi = faire(neuf(), ajouterTag(neuf(), 'Q2', { nom: 'santé' }, horloge(7)))
+    const fin = dansLesDeuxSens(tel, ordi)
+    expect(vue(fin)).toEqual({ tags: ['tag:sante=santé'], questions: { Q1: ['santé'], Q2: ['santé'], Q3: [] } })
+  })
+})
+
+describe('fusions concurrentes au même instant', () => {
+  it('A fusionné dans B et dans C avec le même modifieLe : la plus petite cible (B), dans les deux sens', () => {
+    let [tel, ordi] = depart()
+    tel = faire(tel, ajouterTag(tel, 'Q3', { nom: 'C' }, horloge(5, 12)))
+    ordi = synchroniser(tel, ordi)
+    tel = faire(tel, fusionnerTags(tel, 'tag:a', 'tag:c', horloge(6)))
+    ordi = faire(ordi, fusionnerTags(ordi, 'tag:a', 'tag:b', horloge(6)))
+    const fin = dansLesDeuxSens(tel, ordi)
+    expect(fin.tags.get('tag:a')?.fusionneDans).toBe('tag:b')
+    expect(vue(fin).questions.Q1).toEqual(['B'])
+  })
+})
+
 describe('fusionnerTag (règle des champs collants)', () => {
   const t = (extra: Partial<Tag>): Tag => ({ id: 'tag:a', nom: 'A', cle: 'a', creeLe: J(1), modifieLe: J(1), ...extra })
 
@@ -213,6 +267,19 @@ describe('fusionnerTag (règle des champs collants)', () => {
       fusionneDans: 'C',
       supprimeLe: J(3),
     })
+  })
+
+  it('ne recopie rien d’une autre création du même id (creeLe différent) : le gagnant reste tel quel', () => {
+    const gagnant = t({ creeLe: J(4), modifieLe: J(4) })
+    expect(fusionnerTag(gagnant, t({ supprimeLe: J(2), fusionneDans: 'B', modifieLe: J(2) }))).toEqual(gagnant)
+  })
+
+  it('même modifieLe, fusionneDans différents : la plus petite valeur, quel que soit l’ordre', () => {
+    const b = t({ fusionneDans: 'tag:b', modifieLe: J(3) })
+    const c = t({ fusionneDans: 'tag:c', modifieLe: J(3) })
+    expect(fusionnerTag(b, c).fusionneDans).toBe('tag:b')
+    expect(fusionnerTag(c, b).fusionneDans).toBe('tag:b')
+    expect(fusionnerTag(t({ fusionneDans: 'tag:c', modifieLe: J(4) }), t({ fusionneDans: 'tag:b', modifieLe: J(3) })).fusionneDans).toBe('tag:c')
   })
 
   it('local plus récent sans le champ collant : seul ce champ est ajouté (et réimporter ne change plus rien)', () => {

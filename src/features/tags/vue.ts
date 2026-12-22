@@ -51,6 +51,3 @@ export const nbTags = (n: number): string => (n > 1 ? `${n} tags` : `${n} tag`)
 
 /** Filtre de la vue d'un tag, gardé au retour d'une question et au rechargement (DT7). */
 export const filtreDuTag = (tagId: string) => texteDeSession(`guide-de-vie:filtre-tag:${tagId}`)
-
-/** Texte de « Filtrer les tags » (écran Tags), gardé au retour d'une vue Tag, comme le filtre des Astuces. */
-export const filtreTagsGarde = texteDeSession('guide-de-vie:filtre-tags')

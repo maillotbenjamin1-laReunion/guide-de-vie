@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ecrire } from '../../db/ecrire'
 import { RACINE } from '../../db/types'
 import { creerGrandeQuestion, deplacerGrandeQuestion, ErreurAction, estDernierEndroit, renommerQuestion } from '../../domain/actions'
@@ -43,7 +43,25 @@ export function GrandesQuestions() {
   const monter = useRef<HTMLButtonElement>(null)
   const descendre = useRef<HTMLButtonElement>(null)
 
+  /**
+   * « ⋯ » à focaliser après la fermeture d'une feuille ouverte depuis le menu (Renommer, Ranger aussi sous…,
+   * Supprimer…). Focalisé ici et non par la `Feuille` : d'une feuille à la suivante (menu → Renommer), la suivante est
+   * déjà dans le DOM quand la précédente se ferme, l'écran est encore `inert` et le focus rendu par la feuille se perd
+   * (même correction que dans l'écran Tags).
+   */
+  const focusApres = useRef<string | null>(null)
+
+  // Après l'effet de fermeture de la `Feuille`. « ⋯ » disparu (question supprimée) : le titre de l'écran.
+  useEffect(() => {
+    const id = focusApres.current
+    if (id === null || feuille) return
+    focusApres.current = null
+    const menu = document.querySelector<HTMLElement>(`[data-menu-gq="${CSS.escape(id)}"]`)
+    ;(menu ?? document.getElementById('titre-ecran'))?.focus({ preventScroll: false })
+  })
+
   const fermer = () => {
+    if (feuille && feuille.type !== 'nouvelle' && feuille.type !== 'menu') focusApres.current = feuille.id
     setFeuille(null)
     setEchec(false)
     setAnnonce('')
@@ -105,6 +123,7 @@ export function GrandesQuestions() {
               <button
                 type="button"
                 className="btn-icone btn-menu-gq"
+                data-menu-gq={q.id}
                 aria-label={`Actions pour « ${couper(surUneLigne(q.texte), 40)} »`}
                 onClick={() => setFeuille({ type: 'menu', id: q.id })}
               >

@@ -192,6 +192,18 @@ describe('tags dans Chercher (F3, T6, CA-66, DT9)', () => {
     expect(within(groupe(/^Questions/)).queryByText('Corps')).toBeNull()
   })
 
+  it('doublons de nom : le plus porté d’abord, chacun marqué « (en double) » (DT9)', async () => {
+    await avecTags()
+    await db.tags.add({ id: 'u1', nom: 'jardinage', cle: 'jardinage', creeLe: J(2), modifieLe: J(2) })
+    const u = await ouvrir()
+    await u.type(champ(), 'jardinage')
+    const boutons = within(await waitFor(() => groupe(/^Tags \(2\)/))).getAllByRole('button')
+    expect(boutons.map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Tag : Jardinage (en double)2 questions',
+      'Tag : jardinage (en double)0 question',
+    ])
+  })
+
   it('une question trouvée par son texte n’affiche pas ses tags', async () => {
     await avecTags()
     const u = await ouvrir()
