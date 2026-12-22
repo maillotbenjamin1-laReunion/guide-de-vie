@@ -949,6 +949,233 @@ Groupe « Tags (N) » entre Astuces et Questions : ligne = puce (DT5, nom surlig
 - **Focus** : `h1` à chaque écran ; feuille → champ ; fermeture → « + Tag » ; après suppression/fusion d'un tag depuis l'écran Tags → ligne suivante (ou `h1`).
 - **Grand écran** (≥ 720 px) : rien de spécifique (colonne de 680 px, feuilles centrées 560 px, D10).
 
+## Fonctionnalité 4 : Envoyer un retour
+
+*Ajoutée le 2026-12-22 (architecte). Feu vert de B sur le principe, stack inchangée. Aucune modification des fonctionnalités 1 à 3. Hors de cette appli : le formulaire du dépôt privé `guide-de-vie-retours` change (4.2).*
+
+### 1. Résumé fonctionnel
+Un lien discret « Envoyer un retour », accessible depuis tous les écrans, ouvre dans Safari (ou un nouvel onglet sur ordinateur) le formulaire d'issue du dépôt **privé** `maillotbenjamin1-laReunion/guide-de-vie-retours`. L'écran courant et un petit contexte technique y sont **déjà remplis** : B n'a plus à deviner quel choix de la liste correspond à son écran. Il ne lui reste qu'à écrire « Ce que je veux » et à joindre sa capture.
+**Rien de personnel ne sort de l'appli** : ni texte de question, de réponse, d'astuce ou de tag, ni identifiant. On n'envoie que le type d'écran, la version déployée, la largeur d'écran, le thème clair ou sombre et le mode (installée ou navigateur).
+
+### 2. Critères d'acceptation
+Viewport de référence inchangé (390×844, WebKit) ; mêmes exigences d'accessibilité que CA-54.
+
+- CA-76 Étant donné n'importe quel écran de l'appli (les 4 onglets, leurs sous-écrans, Sauvegarde, Approfondir, Idées, Pas encore répondues, Tags, écran introuvable), quand je cherche « Envoyer un retour », alors je le trouve **en fin de contenu de l'écran, atteint en faisant défiler** (dernier élément de la zone qui défile, au même endroit sur tous les écrans, jamais épinglé par-dessus le contenu ; à l'étape 3/3 d'Approfondir, au-dessus du pied « Terminer » sans le recouvrir). C'est le dernier élément focusable de `main`. Il n'est ni dans les feuilles ni dans les fenêtres centrées (le retour envoie l'écran du dessous), ni sur l'écran d'erreur de démarrage. Ce lien est une cible ≥ 44×44 px, à 390 et 320 px, et il est lu par VoiceOver avec son nom et l'indication qu'il ouvre GitHub dans une autre fenêtre (DR3). *(Modifié le 2026-12-22 après le design : « au plus à 1 geste » → « en fin de contenu », décision de B.)*
+- CA-77 Étant donné que je suis sur un écran, quand je touche « Envoyer un retour » avec le réseau, alors une nouvelle fenêtre (Safari depuis l'appli installée sur iPhone, nouvel onglet sur ordinateur) ouvre `https://github.com/maillotbenjamin1-laReunion/guide-de-vie-retours/issues/new` avec `template=retour.yml`, le titre `Retour : <écran>`, le champ « Écran concerné » rempli avec le libellé du 4.3 et le champ « Contexte technique » rempli (version, largeur, thème, mode). L'appli reste sur le même écran, sans rien perdre (brouillon de saisie compris).
+- CA-78 Étant donné les écrans de données (question, sous-question, réponse, historique, branche du fil vert, astuce, tag) dont le titre ou l'id contient un texte reconnaissable (ex. « SECRET-123 »), quand j'envoie un retour, alors l'URL ouverte ne contient **ni ce texte ni l'id**, sous quelque forme que ce soit (encodé ou non). Seuls les paramètres `template`, `title`, `ecran` et `contexte` sont présents, et leurs valeurs viennent uniquement des listes fermées du 4.3.
+- CA-79 Étant donné la route `#/q/<id>/sous/<idRéponse>`, quand j'envoie un retour, alors l'écran vaut « Sous-question » ; avec `#/q/<id>/sous/racine` ou `#/q/<id>`, il vaut « Question ». Chaque route de `src/routes.tsx` a son libellé (tableau du 4.3), et une route inconnue donne « Autre / je ne sais pas ».
+- CA-80 Étant donné une version publiée par la CI, quand j'envoie un retour, alors « Version » vaut les 7 premiers caractères du commit déployé (`GITHUB_SHA`). En dev local, elle vaut `dev`.
+- CA-81 Étant donné l'iPhone en thème sombre, avec l'appli installée à 390 px de large, quand j'envoie un retour, alors le contexte contient « Thème : sombre », « Mode : appli installée » et « Largeur : 390 px ». Dans un onglet Safari en thème clair, il contient « Thème : clair » et « Mode : navigateur ». La largeur est celle **au moment du toucher** (après une rotation, la nouvelle largeur).
+- CA-82 Étant donné que je suis hors ligne (`navigator.onLine === false`), alors la 2e ligne du lien affiche « Pas de connexion pour l'instant » au lieu de « S'ouvre sur GitHub » (mise à jour sans rechargement par les événements `online`/`offline`, nom accessible mis à jour, toujours en `--doux`, lien jamais désactivé) ; quand je touche « Envoyer un retour », rien ne s'ouvre, un toast (`role="status"`) dit : « Pas de connexion : les retours partent sur GitHub. Réessaie une fois connecté. » et le focus reste sur le lien. De retour en ligne, la 2e ligne redevient « S'ouvre sur GitHub ». L'appli reste utilisable. Si le réseau est mauvais mais que `onLine` vaut `true`, la fenêtre s'ouvre et Safari affiche sa propre erreur : on l'accepte, sans rien perdre dans l'appli.
+- CA-83 Étant donné le formulaire ouvert sur l'iPhone (B connecté à GitHub dans Safari), quand je remplis « Ce que je veux », joins une capture et valide, alors l'issue est créée dans le dépôt privé avec le label `nouveau`. Le titre et les deux champs pré-remplis sont conservés, et le hook `retours-guide` la liste au début de la session suivante. *(Vérification manuelle par B sur son iPhone, non automatisable.)*
+
+### 3. Choix techniques
+- **Aucune nouvelle dépendance, aucun backend.** Un simple lien vers l'URL de création d'issue de GitHub. Un appel à l'API GitHub depuis l'appli demanderait un jeton dans une PWA publique : impossible sans backend, et c'est un risque de sécurité. Le formulaire web de GitHub gère déjà la connexion, les captures et le micro.
+- **Pré-remplissage par paramètres d'URL** (vérifié sur docs.github.com le 2026-12-22) :
+  - Paramètres standard de `issues/new` : `template`, `title`, `labels`… Une URL invalide ou sans droit d'accès renvoie une 404, une URL trop longue une 414.
+  - Champs d'un formulaire d'issue : « You can also use URL query parameters to fill **custom text fields** » ; la clé est l'**`id`** du champ (« the canonical identifier for the field in URL query parameter prefills »).
+  - **Pour un `dropdown`, la doc ne dit rien** (seul `default`, un index fixe dans le YAML, existe). Je n'ai trouvé aucun exemple fiable de pré-sélection d'une liste par l'URL.
+  - **Décision** : on ne s'appuie pas sur un comportement non documenté. « Écran concerné » passe de `dropdown` à **`input`** (même `id: ecran`), et on ajoute un `textarea` `contexte`. Le libellé envoyé suit exactement les anciennes options de la liste : les retours déjà déposés restent lisibles de la même façon.
+- **`title` pré-rempli** (`Retour : Question`) : le hook `retours-guide` n'affiche que les titres, donc on voit l'écran de chaque retour en attente sans ouvrir l'issue. Le titre ne contient que le libellé du type d'écran, jamais de contenu.
+- **Type d'écran calculé à partir de la route seule**, par une **nouvelle fonction pure qui ne reçoit pas l'`Etat`**. On **n'utilise pas** `libelleEcran` (`src/ui/libelleEcran.ts`) : elle renvoie le texte de la question, de la réponse, de l'astuce ou du tag, donc du contenu personnel. Comme la fonction n'a pas accès aux données, elle ne peut pas en laisser fuir par erreur.
+- **Version** : `define` de Vite → constante `__VERSION__` = `process.env.GITHUB_SHA?.slice(0, 7) ?? 'dev'`. `GITHUB_SHA` est fourni d'office par GitHub Actions (`ci.yml` et `deploy.yml`), donc aucun fichier de workflow à modifier.
+- **Thème** : l'appli suit le thème du système (`prefers-color-scheme` dans `tokens.css`, pas de réglage manuel), donc `matchMedia('(prefers-color-scheme: dark)')`. **Mode** : `estInstallee()` existant (`src/ui/plateforme.ts`). **Largeur** : `Math.round(window.innerWidth)` en px CSS.
+- **Ouverture** : `<a href target="_blank" rel="noopener noreferrer">`, comme les liens existants d'Approfondir vers claude.ai et chatgpt.com, qui marchent déjà depuis l'appli installée. Le `href` est toujours valide (pour l'appui long et le clic molette) et il est **recalculé au toucher** (largeur et route du moment). Hors ligne : `preventDefault()` + toast.
+- **CSP** : aucun changement. Suivre un lien n'est soumis ni à `connect-src` ni à `form-action`, et le service worker n'intercepte pas les navigations vers une autre origine. À vérifier en e2e sur le build (`tests/pwa/`).
+- **Écarté** :
+  - Pré-sélection du `dropdown` par l'URL : non documentée, pourrait casser sans prévenir.
+  - Envoi via l'API GitHub, ou via un formulaire tiers (Formspree, Tally…) : jeton ou service en plus, et un nouveau tiers qui reçoit des données.
+  - Ajout de l'user-agent ou de la version d'iOS : hors de la liste autorisée par B ; la largeur et le mode suffisent pour cibler un bug d'affichage.
+  - Capture d'écran automatique : impossible sans API native, et elle contiendrait du contenu personnel.
+  - Mettre en file d'attente les retours faits hors ligne : sur-ingénierie pour un lien.
+
+### 4. Architecture
+
+#### 4.1 Fichiers
+```
+src/features/retour/
+  contexteRetour.ts        # pur : typeEcran(chemin), contexteTechnique(env), lienRetour(contexte) + constantes (dépôt, template)
+  contexteRetour.test.ts
+  LienRetour.tsx           # .pied-retour > a.lien-retour (DR2-DR4) : href calculé au rendu et au toucher,
+                           # état en ligne / hors ligne (online/offline), toast hors ligne via useToast()
+  LienRetour.test.tsx
+src/ui/Ecran.tsx           # <LienRetour/> une seule fois, après {children}, dans main.defile
+src/features/approfondir/Approfondir.tsx  # <LienRetour/> à la fin des deux main.defile (l. ~180 et ~320)
+src/ui/Icone.tsx           # nouvelle icône « externe » (flèche sortant d'un carré, 16 px, currentColor)
+src/styles/base.css        # .pied-retour, .lien-retour (aucune couleur réservée)
+vite.config.ts             # define: { __VERSION__ }
+src/config/version.d.ts    # declare const __VERSION__: string  (ou équivalent accepté par tsc -b et oxlint)
+tests/e2e/retour.spec.ts   # popup interceptée, contrôle de l'URL, hors ligne, emplacement (DR5)
+```
+Emplacement (DR1, tranché par B) : en pied de contenu de chaque écran. Comme `ui/Ecran.tsx` est utilisé par tous les écrans (y compris l'écran introuvable et les états chargement / erreur d'`EcranParesseux`), un seul branchement suffit, plus les deux `main` d'Approfondir. `ErreurDonnees.tsx` (erreur de démarrage) n'en a pas. `LienRetour` est importé par `Ecran.tsx`, donc dans le bundle d'entrée (quelques centaines d'octets) ; le chunk Approfondir le réutilise sans le dupliquer.
+
+#### 4.2 Nouveau formulaire du dépôt privé (`.github/ISSUE_TEMPLATE/retour.yml`)
+Remplace l'actuel. `config.yml` est inchangé. Le nom du fichier reste `retour.yml` (le paramètre `template` en dépend).
+```yaml
+name: Retour
+description: Une amélioration ou un problème sur l'appli guide de vie
+title: "Retour : "
+labels: ["nouveau"]
+body:
+  - type: input
+    id: ecran
+    attributes:
+      label: Écran concerné
+      description: Rempli automatiquement depuis l'appli (« Envoyer un retour »). Sinon, écris le nom de l'écran ou « je ne sais pas ».
+      placeholder: "ex. Question, Fil vert, Sauvegarde"
+    validations:
+      required: true
+  - type: textarea
+    id: souhait
+    attributes:
+      label: Ce que je veux
+      description: Dicte avec le micro du clavier si tu veux.
+    validations:
+      required: true
+  - type: textarea
+    id: capture
+    attributes:
+      label: Capture d'écran
+      description: Colle ou joins la capture annotée.
+  - type: textarea
+    id: contexte
+    attributes:
+      label: Contexte technique
+      description: Rempli automatiquement par l'appli (aucun contenu personnel). Ne pas modifier.
+      render: text
+```
+- Les `id` `souhait` et `capture` et l'ordre des champs sont conservés. `contexte` est placé **en dernier** pour que B tombe directement sur « Ce que je veux ».
+- `render: text` affiche le contexte en bloc de code dans l'issue. Ce champ n'accepte alors plus de pièces jointes, ce qui convient : les captures vont dans « Capture d'écran ».
+- **Ordre** : pousser ce template **avant** de publier l'appli (sinon le paramètre `ecran` est ignoré par la liste déroulante). Le nouveau template reste utilisable seul, sans l'appli.
+- Le développeur pousse sur ce dépôt privé (autorisé par B). Il pousse avec `gh api` (PUT sur `contents/.github/ISSUE_TEMPLATE/retour.yml`, avec le `sha` actuel), puis vérifie que GitHub accepte le template : un YAML invalide fait disparaître le formulaire de `issues/new/choose`. La vérification visuelle du pré-remplissage se fait sur l'iPhone de B (CA-83).
+
+#### 4.3 Libellés et paramètres
+`typeEcran(chemin: string): TypeEcran`. Le chemin est celui du hash, sans `#`. Le type est une **union fermée de chaînes**, testée exhaustivement.
+
+| Route | `ecran` |
+|---|---|
+| `/` | Accueil |
+| `/idees` | Idées |
+| `/pas-repondues` | Pas encore répondues |
+| `/tags` | Tags (liste) |
+| `/tags/:id` | Un tag |
+| `/q/:id`, `/q/:id/sous/racine` | Question |
+| `/q/:id/sous/:idReponse` (≠ `racine`) | Sous-question |
+| `/q/:id/historique` | Historique d'une question |
+| `/r/:id` | Réponse |
+| `/filvert` | Fil vert |
+| `/filvert/:id` | Branche du fil vert |
+| `/contradictions` | Contradictions |
+| `/astuces` | Astuces |
+| `/a/:id` | Une astuce |
+| `/chercher` | Chercher |
+| `/sauvegarde` | Sauvegarde |
+| `/approfondir` | Approfondir |
+| autre | Autre / je ne sais pas |
+
+`contexteTechnique({ chemin, largeur, sombre, installee, version })` produit ce texte (lignes séparées par `\n`) :
+```
+Écran : Question
+Version : a1b2c3d
+Largeur : 390 px
+Thème : sombre
+Mode : appli installée
+```
+`lienRetour(...)` : `https://github.com/maillotbenjamin1-laReunion/guide-de-vie-retours/issues/new?` + `URLSearchParams({ template: 'retour.yml', title: 'Retour : <écran>', ecran, contexte })`. L'URL fait moins de 400 caractères, bien en dessous de la limite (414).
+- Les feuilles ouvertes (nouvelle réponse, tags d'une question…) ne sont pas dans la route : le retour indique l'écran en dessous. Limite assumée, B le précise dans son texte si besoin.
+- Aucun accès à `Etat`, à IndexedDB, à `sessionStorage` ni au titre du document dans `features/retour/`.
+
+#### 4.4 Flux
+Affichage : 2e ligne selon `navigator.onLine` (écoute de `online`/`offline`, CA-82). Toucher → `navigator.onLine === false` ? `preventDefault()` + toast (CA-82) : calcul du lien avec la route courante, `innerWidth`, `matchMedia` et `estInstallee()` → mise à jour du `href` → ouverture par le navigateur dans une nouvelle fenêtre. Rien n'est écrit dans la base ; le compteur de modifications et le bandeau de sauvegarde ne changent pas.
+
+### 5. Plan d'implémentation
+Design fait (section 8, DR1-DR5) et emplacement tranché par B (bas de page, DR6) : R1 peut démarrer.
+
+| # | Étape | Contenu | Essai sur iPhone | Fichiers principaux |
+|---|---|---|---|---|
+| R1 | **Envoyer un retour** | (a) Pousser le nouveau `retour.yml` (4.2) sur le dépôt privé et vérifier que le formulaire s'affiche (`issues/new?template=retour.yml&ecran=Test&contexte=Test`, champs remplis). (b) `contexteRetour.ts` + tests unitaires : les 18 lignes du tableau, `racine` contre id de réponse, ids contenant `/`, `%`, `?` encodés, aucune fuite (CA-78 : ids et titres « SECRET » absents de l'URL dans tous les cas), largeur arrondie, thème, mode, version, paramètres exacts. (c) `__VERSION__` via `define` (CA-80 ; test : `dev` hors CI). (d) `LienRetour.tsx` (DR2-DR4 : deux lignes dans le lien, icône `externe`, pas d'`aria-label`, `.sr` « dans une autre fenêtre ») branché une fois dans `ui/Ecran.tsx` et à la fin des deux `main` d'Approfondir ; `href` recalculé au toucher ; hors ligne : 2e ligne « Pas de connexion pour l'instant » + toast. Test unitaire : bascule `online`/`offline` sans rechargement, nom accessible. (e) e2e `retour.spec.ts` (2 profils) : sur plusieurs écrans dont une question nommée « SECRET-123 », toucher le lien → nouvelle page interceptée par `context.route('https://github.com/**', r => r.abort())`, contrôle de l'URL (CA-77/78/79/81) ; `context.setOffline(true)` → 2e ligne et nom accessible changés, toast, aucune page ouverte, focus sur le lien ; retour en ligne → 2e ligne rétablie (CA-82) ; l'écran d'origine et un brouillon sont intacts. Emplacement (CA-76, DR5), à 390 et 320 px : Accueil, Question, Réponse, Fil vert, Chercher, Sauvegarde, Approfondir 1/3 et 3/3, écran introuvable → dernier élément focusable de `main`, boîte ≥ 44×44 après `scrollIntoViewIfNeeded`, aucun recouvrement avec le pied « Terminer » ; absent des feuilles. Aucune couleur réservée dans le CSS du composant. e2e PWA sur le build : lien présent, aucune violation de CSP. | Depuis l'appli installée : ouvrir une question, faire défiler jusqu'en bas, toucher « Envoyer un retour » → Safari s'ouvre sur le formulaire avec « Question » et le contexte remplis, envoyer un vrai retour (CA-83), le voir listé à la session suivante. En mode avion → 2e ligne « Pas de connexion pour l'instant » et toast. | `src/features/retour/*`, `src/ui/Ecran.tsx`, `src/features/approfondir/Approfondir.tsx`, `src/ui/Icone.tsx`, `src/styles/base.css`, `vite.config.ts`, `src/config/version.d.ts`, `tests/e2e/retour.spec.ts`, dépôt privé `.github/ISSUE_TEMPLATE/retour.yml` |
+
+Une seule étape, livrable seule. Aucun changement de schéma ni de format d'export.
+
+### 6. Risques & points d'attention
+- **Fuite de contenu personnel (principal risque)** : la fonction ne reçoit que le chemin et renvoie une union fermée ; ne jamais y utiliser `libelleEcran`, `document.title`, le fil d'Ariane ni les paramètres de route. CA-78 le vérifie en unitaire et en e2e. À contrôler à la relecture.
+- **Le dépôt de l'appli est public** : seul le nom du dépôt privé apparaît dans le code (accepté par B). Aucun jeton, aucune autre information. Un visiteur qui toucherait le lien tomberait sur une 404 GitHub (dépôt privé) : sans conséquence.
+- **Connexion GitHub dans Safari** : le formulaire d'un dépôt privé exige que B soit connecté **dans Safari**. Sinon GitHub affiche une 404 et non une page de connexion. Le lien ouvert depuis la PWA installée part dans Safari (ou dans un navigateur intégré à l'appli selon la version d'iOS, dont les cookies peuvent être séparés). À vérifier une fois sur l'iPhone (CA-83) ; si besoin, B se connecte une fois sur github.com dans Safari.
+- **Appli GitHub installée sur l'iPhone** : un lien `github.com` peut s'ouvrir dans l'appli GitHub (liens universels). Un fil de la communauté GitHub signale que des paramètres se perdent alors, et que les formulaires d'issue y sont moins bien gérés. Si cela arrive, B fait un appui long sur le lien → « Ouvrir dans Safari ». Voir la question à B.
+- **Comportement non garanti par GitHub** : le pré-remplissage des `input`/`textarea` est documenté, mais GitHub peut le changer. Si les champs arrivent vides, le formulaire reste utilisable à la main et l'`input` libre accepte n'importe quel texte. Rien ne casse dans l'appli.
+- **Hors ligne** : `navigator.onLine` n'est fiable que lorsqu'il vaut `false`. Sur un Wi-Fi sans Internet, Safari montre sa propre erreur ; aucune donnée de l'appli n'est en jeu.
+- **Bundle** : quelques centaines d'octets dans le bundle d'entrée (le lien doit être présent partout) ; rester sous 190 Ko gzip.
+
+### 7. Déploiement
+Aucun changement de cible ni de méthode (push `master` → CI → GitHub Pages, bandeau « Mettre à jour »). **Avant le push de l'appli** : nouveau template poussé sur le dépôt privé (action sur un dépôt privé, autorisée par B). Pas de migration, pas de consigne d'export.
+
+### 8. Design (designer, 2026-12-22)
+
+> ✔ **Impact intégré par l'architecte le 2026-12-22** (CA-76, CA-82, 4.1, 4.4, R1). Texte d'origine du designer :
+> ⚠️ **Impact sur les critères** : le lien est placé **en bas du contenu de chaque écran**, pas dans un menu. Sur un écran long, il faut faire défiler jusqu'en bas : la formule « au plus à 1 geste » de CA-76 doit devenir « en fin de contenu de chaque écran, atteint en faisant défiler ». Ajout à CA-82 : sous le lien, la petite ligne change quand on est hors ligne (DR4). Fichiers de R1 en plus : `ui/Ecran.tsx`, `features/approfondir/Approfondir.tsx`, `ui/Icone.tsx`, `styles/base.css`.
+
+#### DR1. Emplacement : pied de contenu de chaque écran
+- **Où** : dernier élément de la zone qui défile (`main.defile`), après tout le contenu. Pas épinglé : il défile avec la page et n'est jamais par-dessus le contenu.
+- **Comment le brancher partout** : `LienRetour` est ajouté **une seule fois dans `ui/Ecran.tsx`**, après `{children}`. Il apparaît alors sur tous les écrans qui utilisent `Ecran`, y compris l'écran introuvable et les états chargement/erreur d'`EcranParesseux`. **Exception** : `Approfondir.tsx` a ses propres `main.defile` (l. 180 et 320) : y ajouter `LienRetour` à la fin des deux. À l'étape 3/3, il se place au-dessus du pied collant « Terminer » et ne le remplace pas.
+- **Pas dans** : les feuilles et les fenêtres centrées (limite acceptée : on envoie l'écran du dessous), l'écran d'erreur de démarrage (IndexedDB inaccessible).
+- **Choix écartés** :
+  - **Icône dans l'en-tête** : la place de droite est déjà prise sur 7 écrans (Accueil, Question, Réponse, Astuces, Astuce, vue Tag, Approfondir). Deux icônes plus un retour de 20 caractères ne tiennent pas à 320 px. Et une icône seule est ambiguë.
+  - **5e onglet** : trop visible pour une action rare, et il ferait concurrence aux 4 onglets du quotidien.
+  - **Dans Sauvegarde et réglages** : 2 gestes et plus, et surtout l'écran envoyé serait toujours « Sauvegarde », ce qui casse le but de la fonctionnalité (CA-79).
+  - **Bouton flottant** : il cache du contenu et attire l'œil tout le temps.
+- **Pourquoi ça marche** : B fait sa capture **d'abord**, sur l'écran tel qu'il est, puis il descend en bas. Le défilement ne change pas la route, donc l'écran envoyé reste le bon. C'est un geste rare : un lien discret en bas de page, au même endroit sur tous les écrans, s'apprend en une fois.
+
+#### DR2. Aspect
+```
+│ … dernier contenu de l'écran          │
+│                                       │   32 px
+│ ───────────────────────────────────── │   filet --ligne (décoratif)
+│                                       │   16 px
+│        Envoyer un retour  ↗           │   ← lien, .875rem 600, souligné
+│        S'ouvre sur GitHub             │   .875rem 400
+│                                       │   32 px (padding bas de .defile)
+└───────────────────────────────────────┘
+│  Accueil  Fil vert  Astuces  Chercher │
+```
+- Conteneur `.pied-retour` : `margin-top: 32px` (au lieu des 16 px de `.defile > * + *`), `border-top: 1px solid var(--ligne)`, `padding-top: 16px`, `text-align: center`.
+- Lien `<a class="lien-retour">` : `display: inline-flex; flex-direction: column; align-items: center; justify-content: center`, `min-height: 44px`, `min-width: 44px`, `padding: 8px 12px`, `border-radius: 12px`. Les **deux lignes sont dans le lien** : la cible fait environ 60 px de haut.
+- **Couleurs** : texte `--doux` sur `--bg` (6,0:1 en clair, 8,2:1 en sombre, calculés : AA). **Pas de bleu, de vert ni d'orange** (D6). On reconnaît le lien au soulignement (`text-decoration: underline`, `text-underline-offset: 3px`, épaisseur 1 px) de la 1re ligne et à l'icône, pas à la couleur.
+- **Icône** : nouvelle icône `externe` dans `ui/Icone.tsx` (flèche qui sort d'un carré, trait 2 px comme les autres), 16 px, `currentColor`, `aria-hidden`, juste après « Envoyer un retour ». Elle était déjà prévue en D11.
+- **Libellés** : 1re ligne « **Envoyer un retour** » (court, tient à 320 px) ; 2e ligne « S'ouvre sur GitHub ». Pas de « Safari » : sur ordinateur, ça s'ouvre dans un onglet.
+- **Grand écran (≥ 720 px)** : même chose, centré dans la colonne de 680 px. Au survol, fond `--surface2` et soulignement de 2 px.
+- **Grande taille de texte / 320 px** : les lignes passent à la ligne, rien n'est coupé et aucune largeur n'est fixe.
+
+#### DR3. Nom accessible et annonce
+- Structure :
+  ```html
+  <div class="pied-retour">
+    <a class="lien-retour" href="…" target="_blank" rel="noopener noreferrer">
+      <span class="lien-retour-titre">Envoyer un retour <Icone nom="externe"/></span>
+      <span class="petit">S'ouvre sur GitHub<span class="sr"> dans une autre fenêtre</span></span>
+    </a>
+  </div>
+  ```
+- VoiceOver lit : « Envoyer un retour, S'ouvre sur GitHub dans une autre fenêtre, lien ». Le nom commence par le texte visible (WCAG 2.5.3). **Pas d'`aria-label`**, qui écraserait la 2e ligne et l'état hors ligne.
+- Pas de `div` en landmark ni de `footer` (dans `main`, ça n'apporterait rien). L'ordre de lecture est l'ordre visuel : c'est le dernier élément de `main`, avant la barre d'onglets.
+- **Focus** : le `:focus-visible` global (contour 3 px `--accent`, décalage 2 px, rayon 12 px). C'est le contour de focus de toute l'appli, pas une couleur d'information. Au retour de Safari, le focus et la position de défilement n'ont pas bougé (pas de changement de route).
+
+#### DR4. États
+| État | Rendu | Toucher |
+|---|---|---|
+| Normal | Comme DR2. | Ouvre GitHub (CA-77). L'appli ne bouge pas, rien n'est annoncé (VoiceOver passe sur la nouvelle fenêtre). |
+| **Hors ligne** (`navigator.onLine === false`, mis à jour par les événements `online`/`offline`) | 2e ligne remplacée par « Pas de connexion pour l'instant », toujours en `--doux` (une information, pas une alerte : pas d'orange). Le lien reste actif, **pas `disabled`** (un `<a>` ne se désactive pas, et `onLine` peut se tromper). | `preventDefault()` + toast CA-82 « Pas de connexion : les retours partent sur GitHub. Réessaie une fois connecté. » (`role="status"`, lu par VoiceOver). Le focus reste sur le lien. |
+| Réseau mauvais mais `onLine` vrai | Normal. | Safari affiche son erreur ; rien n'est perdu dans l'appli (accepté, CA-82). |
+| Focus clavier | Contour de focus global. | Entrée = toucher. |
+| Appui long (iPhone) / clic molette | Le `href` est toujours valide (calculé au rendu, recalculé au toucher). | Menu iOS natif (« Ouvrir dans Safari », « Copier le lien »). |
+
+#### DR5. Tests de design à prévoir (R1)
+- e2e 390 et 320 px : sur Accueil, Question, Réponse, Fil vert, Chercher, Sauvegarde, Approfondir (1/3 et 3/3), écran introuvable → le lien est le **dernier élément focusable de `main`**, `scrollIntoViewIfNeeded` puis boîte ≥ 44×44 px, et il ne recouvre pas le pied « Terminer ».
+- Nom accessible (`getByRole('link', { name: /Envoyer un retour.*GitHub.*autre fenêtre/ })`) ; hors ligne : 2e ligne « Pas de connexion pour l'instant » et nom mis à jour.
+- Aucune classe de couleur réservée sur `.pied-retour` (`--vert`, `--accent`, `--alerte` absents du CSS du composant, hors focus).
+
+#### DR6. Question pour B — **tranchée le 2026-12-22 : bas de page** (décision de B)
+1. Le lien est **en bas de chaque écran** (il faut faire défiler sur les écrans longs, comme le Fil vert ou une question avec beaucoup de réponses). L'alternative, une icône dans l'en-tête, est plus rapide mais encombre l'en-tête sur un écran sur deux. Le designer recommande le bas de page, vu que c'est un geste rare. D'accord ?
+
 ## Journal
 - 2026-12-15 [chef de projet] Verdict critique-idees : ⚠️ à retravailler. Risque de refaire Apple Notes ; la valeur est de retrouver au bon moment, faire remonter, et garder un historique daté des pensées ; risque de perte de données (stockage local PWA sur iOS) ; risque d'abandon.
 - 2026-12-15 [chef de projet] Décisions de B : pas de test préalable dans Apple Notes ; priorité aux Théories + fil vert + contradictions + arbre ; astuces liées aux théories ; solution gratuite et sans macOS ; IA acceptée (avec avertissement sur les données envoyées).
@@ -1045,3 +1272,7 @@ Groupe « Tags (N) » entre Astuces et Questions : ligne = puce (DT5, nom surlig
 - 2026-12-22 — Idée B : « retours situés depuis l'iPhone + passage quotidien de Claude ». `critique-idees` : ⚠️ à retravailler. Issue dans le dépôt public exclue (confidentialité) ; recommande un dépôt PRIVÉ `guide-de-vie-retours` + hook `SessionStart` gratuit qui liste les retours ouverts ; bouton « Retour » dans l'app (contexte technique sans contenu perso) seulement dans un 2e temps ; passage quotidien automatique pas dans le MVP (coût même sans retour ; si voulu : timer systemd + pré-filtre sans IA + analyse seule, jamais de code). En attente de la décision de B.
 - 2026-12-22 [devops] Dépôt privé guide-de-vie-retours créé (formulaire d'issue, labels nouveau/en cours/fait/refusé), script ~/.local/bin/retours-guide + hook global SessionStart, section CLAUDE.md (commit 29b647c, local). Testé : 0 issue = aucune sortie, 1 issue = message correct, issue de test supprimée.
 - 2026-12-22 — Décision B : OK pour le dépôt privé ; retours = améliorations de l'app ; pas de passage quotidien (il ne veut simplement pas laisser de tokens inutilisés, à reproposer si les retours s'accumulent). Bouton « Retour » dans l'app : à reconsidérer après 1-2 semaines d'usage.
+- 2026-12-22 [architecte] Fonctionnalité 4 « Envoyer un retour » spécifiée (CA-76 à CA-83, étape unique R1). Lien vers `issues/new` du dépôt privé, pré-rempli par paramètres d'URL : `title`, `ecran` (type d'écran dérivé de la route seule par une fonction pure sans accès à l'`Etat`, jamais `libelleEcran`) et `contexte` (version `GITHUB_SHA` court via `define`, largeur, thème, mode). La doc GitHub ne garantit le pré-remplissage que pour les champs texte : « Écran concerné » passe de `dropdown` à `input` et un `textarea` « Contexte technique » est ajouté au template privé (à pousser avant l'appli). Hors ligne : toast, rien ne s'ouvre. Aucune dépendance, CSP inchangée. Designer phase 1 avant R1 (emplacement du lien).
+- 2026-12-22 [designer] Fonctionnalité 4, section 8 (DR1-DR6) : lien « Envoyer un retour ↗ / S'ouvre sur GitHub » en pied de contenu de chaque écran (une fois dans `ui/Ecran.tsx` + les 2 `main` d'Approfondir), discret (`--doux` souligné, aucune couleur réservée), cible ≈ 60 px, nom accessible avec « dans une autre fenêtre » ; hors ligne : 2e ligne « Pas de connexion pour l'instant » + toast CA-82. Impact : CA-76 « 1 geste » → « en fin de contenu, en faisant défiler » ; fichiers R1 en plus (Ecran, Approfondir, Icone, base.css). Question à B : bas de page plutôt qu'icône d'en-tête.
+- 2026-12-22 — Décision de B (DR6) : lien « Envoyer un retour » **en bas de page** de chaque écran (pas d'icône dans l'en-tête).
+- 2026-12-22 [architecte] Fonctionnalité 4 : impacts du design intégrés. CA-76 « au plus à 1 geste » → « en fin de contenu de chaque écran, atteint en faisant défiler » (dernier focusable de `main`, pas dans les feuilles ni l'erreur de démarrage) ; CA-82 : 2e ligne « Pas de connexion pour l'instant » hors ligne (événements `online`/`offline`), en plus du toast ; 4.1, 4.4 et R1 complétés (`ui/Ecran.tsx`, `features/approfondir/Approfondir.tsx`, `ui/Icone.tsx`, `styles/base.css`, tests DR5) ; DR6 marquée tranchée. CLAUDE.md : emplacement du lien. R1 prête à démarrer.
