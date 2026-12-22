@@ -141,3 +141,8 @@ maquette/      référence validée (ne pas modifier, non déployée)
 - Perf mesurée (2026-12-21, WebKit Linux, 2 000 questions / 6 000 réponses, `tests/e2e/perf.spec.ts`) : Réordonner → Passer → affichage ≈ 215-240 ms (dont ~60 ms de relecture brute d'IndexedDB : tout l'état est relu après chaque écriture), frappe dans Chercher ≈ 45 ms (pire ≈ 95), Fil vert ≈ 65 ms. Piste si ça se sent sur l'iPhone : appliquer les écritures locales en mémoire (`appliquer`) avant la relecture.
 - Sécurité : CSP stricte, aucun script/police/analytics tiers, aucun secret dans le dépôt.
 - Commits conventionnels (`feat:`, `fix:`, `test:`, `chore:`…), un commit par étape validée.
+
+## Retours de Benjamin
+- Dépôt GitHub **privé** `guide-de-vie-retours` : Benjamin y dépose depuis son iPhone ses retours (formulaire d'issue : écran concerné, ce qu'il veut, capture annotée). Ne jamais recopier leur contenu dans ce dépôt public.
+- `~/.local/bin/retours-guide` liste les issues ouvertes (silencieux s'il n'y en a pas ou sans réseau, aucun appel d'IA). Il est lancé par un hook global `SessionStart` de `~/.claude/settings.json`.
+- Workflow : au début de session, le chef de projet voit les retours en attente, les lit (`gh issue view N -R <dépôt> --comments`, images via les URLs du corps) et les traite avec Benjamin via le pipeline habituel. Il pose le label `en cours`, puis `fait` ou `refusé`, et ferme l'issue avec un commentaire.
