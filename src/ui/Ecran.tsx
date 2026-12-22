@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { LienRetour } from '../features/retour/LienRetour'
 import { useDonnees } from './Donnees'
 import { Entete } from './Entete'
 import { libelleEcran } from './libelleEcran'
@@ -56,6 +57,7 @@ export function Ecran({ titre, droite, children, titreEnPage = false, entete, fo
       )}
       <main className="defile" ref={defile} onScroll={(e) => nav.positions.set(cle, e.currentTarget.scrollTop)}>
         {children}
+        <LienRetour />
       </main>
     </>
   )

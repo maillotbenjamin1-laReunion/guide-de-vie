@@ -14,6 +14,7 @@ import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne, guillemets } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { useEcritureControlee } from '../contradictions/ecritureControlee'
+import { LienRetour } from '../retour/LienRetour'
 import { CarteProposition } from './Cartes'
 import { Etape1 } from './Etape1'
 import { Etape2, type ErreurAnalyse } from './Etape2'
@@ -188,6 +189,7 @@ export function Approfondir() {
           <button type="button" className="btn btn-principal btn-plein" onClick={() => void quitter('Approfondissement abandonné')}>
             Abandonner
           </button>
+          <LienRetour />
         </main>
       </>
     )
@@ -324,6 +326,7 @@ export function Approfondir() {
           </p>
         )}
         {corps}
+        <LienRetour />
       </main>
       {etape === 3 && (
         <div className="pied">

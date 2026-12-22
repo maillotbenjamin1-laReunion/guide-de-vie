@@ -38,3 +38,12 @@ export const CSP = [
   "base-uri 'self'",
   "form-action 'none'",
 ].join('; ')
+
+/**
+ * Version affichée dans « Envoyer un retour » (CA-80) : 7 premiers caractères du commit déployé
+ * (`GITHUB_SHA`, fourni d'office par GitHub Actions), `dev` hors CI.
+ */
+export function versionDepuis(sha: string | undefined): string {
+  const s = (sha ?? '').trim().toLowerCase()
+  return /^[0-9a-f]{7,40}$/.test(s) ? s.slice(0, 7) : 'dev'
+}

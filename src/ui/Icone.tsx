@@ -58,6 +58,13 @@ const CHEMINS = {
       <path d="M12 11v5M12 8h.01" />
     </>
   ),
+  /** Lien qui s'ouvre ailleurs (« Envoyer un retour ») : flèche qui sort d'un carré. */
+  externe: (
+    <>
+      <path d="M14 4h6v6M20 4l-9 9" />
+      <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    </>
+  ),
 } as const
 
 export type NomIcone = keyof typeof CHEMINS

@@ -202,6 +202,39 @@ test('Approfondir sur le build de production : l\'écran (chargé à la demande)
   }
 })
 
+test('« Envoyer un retour » sur le build : lien présent, ouverture vers GitHub sans violation de CSP, hors ligne → toast (F4)', async ({ context, page }) => {
+  const violations: string[] = []
+  await surveiller(context, violations)
+  const urls: string[] = []
+  await context.route('https://github.com/**', (r) => {
+    urls.push(r.request().url())
+    return r.fulfill({ status: 200, contentType: 'text/html', body: '<title>GitHub simulé</title>' })
+  })
+  await ouvrirControlee(page)
+  await page.evaluate(() => (location.hash = '#/filvert'))
+  const lien = page.locator('main').getByRole('link', { name: /^Envoyer un retour/ })
+  await lien.scrollIntoViewIfNeeded()
+  const [popup] = await Promise.all([context.waitForEvent('page'), lien.click()])
+  await popup.waitForLoadState()
+  const url = new URL(popup.url())
+  await popup.close()
+  expect(url.searchParams.get('ecran')).toBe('Fil vert')
+  expect(url.searchParams.get('contexte')).toMatch(/^Écran : Fil vert\nVersion : (dev|[0-9a-f]{7})\n/)
+  expect(urls).toHaveLength(1)
+
+  await context.setOffline(true)
+  try {
+    await expect(lien).toContainText("Pas de connexion pour l'instant")
+    await lien.click()
+    await expect(page.getByRole('status').filter({ hasText: 'Pas de connexion' })).toBeVisible()
+    expect(urls).toHaveLength(1)
+  } finally {
+    await context.setOffline(false)
+  }
+  expect(await violationsPage(page)).toEqual([])
+  expect(violations).toEqual([])
+})
+
 test('mise à jour v1 → v2 : bandeau sans rechargement forcé, puis v2 chargée et IndexedDB intacte', async ({ context, page }) => {
   const violations: string[] = []
   await surveiller(context, violations)

@@ -2,7 +2,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { CSP, normaliserBase } from './src/config/build.ts'
+import { CSP, normaliserBase, versionDepuis } from './src/config/build.ts'
 
 // `base` : `/` en dev, `/guide-de-vie/` en CI pour GitHub Pages (BASE_PATH).
 const base = normaliserBase(process.env.BASE_PATH)
@@ -18,6 +18,8 @@ const csp = (): Plugin => ({
 
 export default defineConfig({
   base,
+  // Version envoyée avec « Envoyer un retour » (CA-80) : commit court en CI, `dev` en local.
+  define: { __VERSION__: JSON.stringify(versionDepuis(process.env.GITHUB_SHA)) },
   plugins: [
     react(),
     csp(),
