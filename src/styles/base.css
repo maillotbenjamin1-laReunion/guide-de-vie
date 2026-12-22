@@ -107,7 +107,11 @@ mark { background: var(--accent-fond); color: inherit; border-radius: 3px; paddi
 
 /* Grandes questions (Accueil) : la ligne ouvre la question, « ⋯ » ouvre son menu */
 .liste-gq, .liste-pr { margin-top: 8px; }
-.liste-pr > li { content-visibility: auto; contain-intrinsic-size: auto 72px; }
+.liste-pr > li { content-visibility: auto; contain-intrinsic-size: auto 48px; }
+/* Hauteur estimée = hauteur réelle la plus courante (question sur 1 ligne ; + endroit sur 2 lignes pour une sous-question).
+   Safari n'a pas d'ancrage du défilement : une estimation fausse fait sauter la liste quand les lignes se dessinent
+   après un saut (retour, VoiceOver, scrollIntoView) et le toucher tombe à côté. */
+.liste-pr > li.avec-endroit { contain-intrinsic-size: auto 88.6px; }
 .ligne-gq { display: flex; align-items: center; }
 .ligne-gq .carte-q { flex: 1; min-width: 0; padding-right: 4px; }
 .btn-menu-gq { flex: none; margin-right: 4px; font-size: 1.25rem; font-weight: 700; }
@@ -476,7 +480,10 @@ section > .section-titre + .puces-tags, section > .section-titre + .ft-sur, sect
 .filtres-tag { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn-filtre { padding: 8px 14px; }
 .btn-filtre[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); font-weight: 700; }
-.liste-vue-tag > li, .liste-tags > li { content-visibility: auto; contain-intrinsic-size: auto 56px; }
+/* Hauteurs estimées = hauteurs réelles d'une ligne courante (texte sur 1 ligne), mesurées à 320 et 390 px (WebKit) :
+   voir `.liste-pr` (pas d'ancrage du défilement dans Safari) et tests/e2e/defilement.spec.ts. */
+.liste-vue-tag > li { content-visibility: auto; contain-intrinsic-size: auto 78.2px; }
+.liste-tags > li { content-visibility: auto; contain-intrinsic-size: auto 48px; }
 .ligne-tag { justify-content: space-between; gap: 12px; }
 .lt-nom { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; hyphens: manual; }
 .lt-double { font-weight: 400; }

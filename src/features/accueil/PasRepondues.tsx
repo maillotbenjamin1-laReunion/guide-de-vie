@@ -36,7 +36,7 @@ function Section({ id, titre, nombre, children }: { id: string; titre: string; n
 function Ligne({ question, vers, children }: { question: Question; vers: string; children?: ReactNode }) {
   const { aller } = useNavigation()
   return (
-    <li>
+    <li className={children ? 'avec-endroit' : undefined}>
       <button type="button" className="ligne-lien" onClick={() => aller(vers)}>
         <span className="corps">
           <span className="lq texte-libre">{typo(question.texte)}</span>

@@ -155,6 +155,46 @@ test.describe('Pas encore répondues (CA-59, CA-55/I3, DT3, DT4)', () => {
     expect(ariane).toEqual(['Accueil', VIE])
   })
 
+  test('saut loin dans une longue liste : les lignes ne bougent pas en se dessinant, le toucher ouvre la bonne question', async ({ page }) => {
+    // Non-régression (CI, WebKit) : `content-visibility: auto` avec une hauteur estimée fausse (72 px pour des lignes
+    // de 48 px) ; Safari n'ayant pas d'ancrage du défilement, la liste sautait juste après le défilement et le toucher
+    // tombait à côté de la ligne visée.
+    await ouvrir(page)
+    const sous = Array.from({ length: 20 }, (_, i) => ({ id: `sq${i}`, texte: `Sous-question ${i} ?`, creeLe: D, modifieLe: D }))
+    const perdues = Array.from({ length: 20 }, (_, i) => ({ id: `p${i}`, texte: `Perdue ${i} ?`, creeLe: D, modifieLe: D }))
+    await injecter(page, {
+      reponses: [{ id: 'r-vie', questionId: 'seed-vie', creeLe: D, modifieLe: D }],
+      reponseVersions: [{ id: 'v-vie', reponseId: 'r-vie', texte: 'Un processus chimique', pourquoi: '', creeLe: D }],
+      questions: [...sous, ...perdues],
+      rattachements: sous.map((q, i) => ({ id: `r-vie>${q.id}`, questionId: q.id, parentId: 'r-vie', ordre: i, creeLe: D, modifieLe: D })),
+    })
+    await ouvrir(page, '/#/pas-repondues')
+    await expect(page.locator('main')).toContainText('53 questions sans aucune réponse')
+
+    for (const [section, nom] of [
+      [/^Sous-questions \(20\)$/, 'Sous-question 19 ?'],
+      [/^Sans place \(20\)$/, 'Perdue 19 ?'],
+    ] as const) {
+      await page.evaluate(() => window.scrollTo(0, 0))
+      const cible = region(page, section).getByRole('button', { name: new RegExp(`^${nom.replace(/[?]/g, '\\$&')}`) })
+      const deplacement = await cible.evaluate(
+        (el) =>
+          new Promise<number>((ok) => {
+            el.scrollIntoView({ block: 'end' })
+            const avant = el.getBoundingClientRect().top
+            let n = 0
+            const image = () => (++n < 4 ? requestAnimationFrame(image) : ok(el.getBoundingClientRect().top - avant))
+            requestAnimationFrame(image)
+          }),
+      )
+      expect(Math.abs(deplacement), `${nom} : déplacement après le dessin des lignes`).toBeLessThanOrEqual(4)
+    }
+
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await region(page, /^Sans place \(20\)$/).getByRole('button', { name: 'Perdue 19 ?', exact: true }).click()
+    await expect(titre(page, 'Perdue 19 ?')).toBeVisible()
+  })
+
   test('toutes répondues : pas de ligne sur l’Accueil ; liste ouverte directement → message (N = 0)', async ({ page }) => {
     await ouvrir(page)
     const ids = (await page.evaluate(
