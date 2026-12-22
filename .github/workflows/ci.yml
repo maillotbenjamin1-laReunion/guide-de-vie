@@ -33,7 +33,7 @@ jobs:
   e2e:
     name: e2e ${{ matrix.shard }}/4 (iPhone WebKit + Android Chromium)
     runs-on: ubuntu-latest
-    # ~335 tests par shard : ~6 min attendues (la suite entière dépassait 20 min sur un seul job).
+    # ~383 tests par shard : ~6 min attendues (la suite entière dépassait 20 min sur un seul job).
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -62,7 +62,8 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps webkit chromium
       # Parcours de l'appli sur le serveur de dev, réparti en 4 shards (par test : fullyParallel).
-      - run: npx playwright test --shard=${{ matrix.shard }}/4
+      # --project explicites : le projet « perf » (dependencies) casserait --shard (shard 1 = toute la suite, 2 à 4 = 0 test).
+      - run: npx playwright test --project=iphone-webkit --project=android-chromium --shard=${{ matrix.shard }}/4
       - name: Traces Playwright (en cas d'échec)
         if: failure()
         uses: actions/upload-artifact@v7
@@ -71,6 +72,37 @@ jobs:
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  # Mesures de perf (seuils sensibles à la charge d'un runner partagé) : informatif, ne bloque pas le déploiement
+  # (continue-on-error : le job reste visible en cas de dépassement, mais ne rend pas la CI rouge).
+  perf:
+    name: perf (informatif)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Version de Playwright
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache des navigateurs Playwright
+        id: pw-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-webkit-chromium
+      - name: Navigateurs + dépendances système
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps webkit chromium
+      - name: Dépendances système seules (navigateurs en cache)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps webkit chromium
+      - run: npx playwright test --project=perf --no-deps
 
   e2e-pwa:
     name: e2e PWA (build de production)
