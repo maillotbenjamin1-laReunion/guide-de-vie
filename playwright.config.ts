@@ -18,8 +18,16 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'iphone-webkit', use: { ...devices['iPhone 15'] } },
-    { name: 'android-chromium', use: { ...devices['Pixel 7'] } },
+    { name: 'iphone-webkit', use: { ...devices['iPhone 15'] }, testIgnore: /perf\.spec\.ts$/ },
+    { name: 'android-chromium', use: { ...devices['Pixel 7'] }, testIgnore: /perf\.spec\.ts$/ },
+    // Mesures de perf (WebKit) : APRÈS les deux autres projets, donc seules sur la machine (en parallèle des autres
+    // fichiers, la charge faussait « Chercher avec 300 tags »). Seules : `npx playwright test --project=perf --no-deps`.
+    {
+      name: 'perf',
+      use: { ...devices['iPhone 15'] },
+      testMatch: /perf\.spec\.ts$/,
+      dependencies: ['iphone-webkit', 'android-chromium'],
+    },
   ],
   webServer: {
     command: 'npm run dev',

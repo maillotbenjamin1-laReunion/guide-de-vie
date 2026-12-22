@@ -344,29 +344,62 @@ test.describe('Performance à 2 000 questions / 6 000 réponses (WebKit)', () =>
     await expect(champ).toBeFocused()
     await page.waitForTimeout(500) // index préparé 300 ms après l'ouverture
     const mesures: Record<string, number> = {}
+    // Trois passages par requête, on garde la MÉDIANE des moyennes : quand ce fichier tourne en parallèle des autres
+    // (`fullyParallel`), un passage peut tomber sur un pic de charge de la machine de test (vu sur iPhone-WebKit) ;
+    // une vraie régression, elle, ralentit les trois passages. Le seuil (100 ms) n'est pas relâché.
+    const PASSAGES = 3
+    const mediane = (l: number[]) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)]
     for (const requete of ['conscience', 'tag 000']) {
-      await champ.fill('')
-      let saisi = ''
-      const frappes: number[] = []
-      for (const c of requete) {
-        saisi += c
-        frappes.push(
-          await mesurerJusquAuCalme(
-            page,
-            `const i = document.querySelector('input[type=search]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, ${JSON.stringify(saisi)}); i.dispatchEvent(new Event('input', { bubbles: true }));`,
-          ),
-        )
+      const moyennes: number[] = []
+      for (let passage = 1; passage <= PASSAGES; passage++) {
+        await champ.fill('')
+        await expect(page.locator('p.sr[aria-live]')).not.toHaveText(/résultat/)
+        let saisi = ''
+        const frappes: number[] = []
+        for (const c of requete) {
+          saisi += c
+          frappes.push(
+            await mesurerJusquAuCalme(
+              page,
+              `const i = document.querySelector('input[type=search]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, ${JSON.stringify(saisi)}); i.dispatchEvent(new Event('input', { bubbles: true }));`,
+            ),
+          )
+        }
+        await expect(page.locator('p.sr[aria-live]')).toHaveText(/résultat/)
+        const moyenne = frappes.reduce((a, b) => a + b, 0) / frappes.length
+        moyennes.push(moyenne)
+        noter(`Chercher (tags) : frappe « ${requete} » passage ${passage} (moyenne)`, moyenne)
+        noter(`Chercher (tags) : frappe « ${requete} » passage ${passage} (pire)`, Math.max(...frappes))
+        expect(Math.max(...frappes), `pire « ${requete} »`).toBeLessThan(SEUIL_MS)
       }
-      await expect(page.locator('p.sr[aria-live]')).toHaveText(/résultat/)
-      const moyenne = frappes.reduce((a, b) => a + b, 0) / frappes.length
-      mesures[`moyenne « ${requete} »`] = moyenne
-      noter(`Chercher (tags) : frappe « ${requete} » (moyenne)`, moyenne)
-      noter(`Chercher (tags) : frappe « ${requete} » (pire)`, Math.max(...frappes))
-      expect(Math.max(...frappes), `pire « ${requete} »`).toBeLessThan(SEUIL_MS)
+      mesures[`moyenne « ${requete} » (médiane de ${PASSAGES} passages)`] = mediane(moyennes)
+      noter(`Chercher (tags) : frappe « ${requete} » (médiane des moyennes)`, mediane(moyennes))
     }
     // « Tag 000 » : le tag en tête du groupe « Tags », ses 500 questions dans « Questions » (50 affichées).
     await expect(page.getByRole('region', { name: /^Tags \(\d+\)/ }).getByRole('button').first()).toContainText('Tag 000')
     await expect(page.getByRole('region', { name: /^Questions \(\d+\)/ }).getByRole('button')).toHaveCount(50)
     for (const [nom, ms] of Object.entries(mesures)) expect(ms, nom).toBeLessThan(100)
+  })
+
+  test('Renommer un tag porté par 500 questions : validation → vue à jour (CA-75, T7)', async ({ page }) => {
+    test.setTimeout(120_000)
+    await injecter(page, donneesTags())
+    await page.getByRole('button', { name: 'Tags (300)' }).click()
+    await page.getByRole('list', { name: 'Tes tags' }).locator('[data-tag]').filter({ hasText: /^Tag 000/ }).click()
+    await expect(page.locator('#titre-ecran')).toHaveText('Tag 000')
+    const mesures: Record<string, number> = {}
+    for (const [n, nom] of [[1, 'Tag 000 bis'], [2, 'Tag 000']] as const) {
+      await page.getByRole('button', { name: /^Actions pour le tag/ }).click()
+      await page.getByRole('button', { name: 'Renommer' }).click()
+      await page.getByRole('textbox', { name: 'Nouveau nom' }).fill(nom)
+      mesures[`Renommer (500 questions) n°${n}`] = await mesurer(
+        page,
+        `document.querySelector('[role=dialog] button[type=submit]').click()`,
+        `() => document.querySelector('#titre-ecran')?.textContent === ${JSON.stringify(nom)} && !document.querySelector('[role=dialog]')`,
+      )
+      noter(`Renommer (500 questions) n°${n}`, mesures[`Renommer (500 questions) n°${n}`])
+    }
+    await expect(page.getByRole('list', { name: /^Questions du tag/ }).getByRole('listitem')).toHaveCount(100)
+    for (const [nom, ms] of Object.entries(mesures)) expect(ms, nom).toBeLessThan(SEUIL_MS)
   })
 })

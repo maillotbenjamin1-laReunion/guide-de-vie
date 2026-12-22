@@ -96,7 +96,7 @@ describe('écran Tags (CA-68, DT8)', () => {
     )
     await db.questions.put({ id: 'q-supprimee', texte: 'Supprimée ?', creeLe: J(1), modifieLe: J(2), supprimeLe: J(2) })
     const liste = await screen.findByRole('list', { name: 'Tes tags' })
-    await waitFor(() => expect(within(liste).getAllByRole('button').map(texte)).toEqual([
+    await waitFor(() => expect([...liste.querySelectorAll<HTMLElement>('[data-tag]')].map(texte)).toEqual([
       'Couple 2 questions',
       'Santé 4 questions',
       'Sens 1 question',
@@ -118,7 +118,7 @@ describe('écran Tags (CA-68, DT8)', () => {
     const champ = await screen.findByRole('searchbox', { name: 'Filtrer les tags' })
     await u.type(champ, 'EMO')
     const liste = screen.getByRole('list', { name: 'Tes tags' })
-    await waitFor(() => expect(within(liste).getAllByRole('button')).toHaveLength(1))
+    await waitFor(() => expect(liste.querySelectorAll('[data-tag]')).toHaveLength(1))
     await u.click(within(liste).getByRole('button', { name: /^Émotions/ }))
     await screen.findByRole('heading', { level: 1, name: 'Émotions' })
     await u.click(screen.getByRole('button', { name: 'Retour : Tags' }))

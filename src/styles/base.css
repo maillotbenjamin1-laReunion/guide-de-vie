@@ -475,3 +475,7 @@ section > .section-titre + .puces-tags, section > .section-titre + .ft-sur, sect
 .lt-double { font-weight: 400; }
 .lt-nb { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .note-doublon { border-left: 3px solid var(--accent); }
+.note-doublon > .btn { margin-top: 8px; }
+.ligne-avec-menu { display: flex; align-items: center; }
+.ligne-avec-menu > .ligne-tag { flex: 1; min-width: 0; padding-right: 4px; }
+.btn-menu-tag { flex: none; margin-right: 4px; font-size: 1.25rem; font-weight: 700; }

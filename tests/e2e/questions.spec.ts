@@ -1516,3 +1516,33 @@ test.describe('Non-régression sur l\'existant', () => {
   })
 })
 
+
+test.describe('Focus : menu des grandes questions → feuille suivante', () => {
+  // BUG ouvert (rapporté au chef de projet) : le focus tombe sur le h1 au lieu de « ⋯ » après menu → Renommer → fermeture.
+  test.fixme('« ⋯ » → Renommer : le focus entre dans la feuille puis revient sur « ⋯ » à la fermeture', async ({ page }) => {
+    await page.goto('/')
+    const menu = page.getByRole('button', { name: /^Actions pour « / }).first()
+    await menu.click()
+    await page.getByRole('dialog', { name: 'Cette grande question' }).getByRole('button', { name: 'Renommer' }).click()
+    const ren = page.getByRole('dialog').last()
+    await expect(ren).toBeVisible()
+    await expect(ren.locator(':focus')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const actif = await page.evaluate(() => document.activeElement?.tagName + ' ' + (document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '').slice(0, 40))
+    expect(actif).not.toMatch(/^BODY/)
+    await expect(menu).toBeFocused()
+  })
+})
+
+test.describe('Focus : témoin menu des grandes questions seul', () => {
+  test('« ⋯ » → Échap : le focus revient sur « ⋯ »', async ({ page }) => {
+    await page.goto('/')
+    const menu = page.getByRole('button', { name: /^Actions pour « / }).first()
+    await menu.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(menu).toBeFocused()
+  })
+})

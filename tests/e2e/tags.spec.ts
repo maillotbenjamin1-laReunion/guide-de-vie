@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -253,8 +254,8 @@ test.describe('Vue Tag et écran Tags, en lecture (CA-61, CA-67, CA-68)', () => 
     await ligneTags.click()
     await expect(page.locator('#titre-ecran')).toHaveText('Tags')
     const liste = page.getByRole('list', { name: 'Tes tags' })
-    expect((await liste.getByRole('button').allInnerTexts()).map(sp)).toEqual(['Santé 3 questions'])
-    await liste.getByRole('button').click()
+    expect((await liste.locator('[data-tag]').allInnerTexts()).map(sp)).toEqual(['Santé 3 questions'])
+    await liste.locator('[data-tag]').click()
     await expect(page.locator('#titre-ecran')).toHaveText('Santé')
     await expect(page.getByRole('button', { name: 'Retour : Tags' })).toBeVisible()
   })
@@ -264,10 +265,10 @@ test.describe('Vue Tag et écran Tags, en lecture (CA-61, CA-67, CA-68)', () => 
     const long = 'Une très longue étiquette de quarante car'.slice(0, 40)
     await taguer(page, 'seed-vie', [long, 'Sens'])
     await page.goto('/#/tags')
-    await expect(page.getByRole('list', { name: 'Tes tags' }).getByRole('button')).toHaveCount(2)
+    await expect(page.getByRole('list', { name: 'Tes tags' }).locator('[data-tag]')).toHaveCount(2)
     expect(await debordement(page)).toBeLessThanOrEqual(0)
     expect(await tropPetits(page)).toEqual([])
-    await page.getByRole('list', { name: 'Tes tags' }).getByRole('button').filter({ hasText: 'Une très longue' }).click()
+    await page.getByRole('list', { name: 'Tes tags' }).locator('[data-tag]').filter({ hasText: 'Une très longue' }).click()
     await expect(filtres(page)).toBeVisible()
     expect(await debordement(page)).toBeLessThanOrEqual(0)
     expect(await tropPetits(page)).toEqual([])
@@ -364,5 +365,198 @@ test.describe('Tags dans Chercher (CA-66, DT9)', () => {
     await expect(groupeChercher(page, /^Questions \(1\)/).locator('.tags-ligne .tag')).toBeVisible()
     expect(await debordement(page)).toBeLessThanOrEqual(0)
     expect(await tropPetits(page)).toEqual([])
+  })
+})
+
+/* ------------------------------------------------------------------ T7 : gérer les tags */
+
+const listeTags = (page: Page) => page.getByRole('list', { name: 'Tes tags' })
+/** Nom + compteur de chaque ligne (textContent : `innerText` est vide pour une ligne `content-visibility: auto` hors écran). */
+const lignesTags = async (page: Page) =>
+  (await listeTags(page).locator('[data-tag]').evaluateAll((els) => els.map((e) => [...e.children].map((c) => c.textContent).join(' ')))).map(sp)
+const menuTag = (page: Page, nom: string) => page.getByRole('button', { name: `Actions pour le tag « ${nom} »` })
+const confirmation = (page: Page) => page.getByRole('alertdialog')
+
+/** Crée le tag par « Créer « x » » (Entrée ne crée rien quand un approchant est proposé, I2). */
+async function creerTag(page: Page, id: string, nom: string) {
+  await ouvrirQuestion(page, id)
+  await ouvrirFeuille(page)
+  await champ(page).fill(nom)
+  const creer = feuille(page).getByRole('option', { name: `Créer le tag « ${nom} »` })
+  if (await creer.count()) await creer.click()
+  else await champ(page).press('Enter')
+  await expect(etat(page)).toHaveText(`« ${nom} » ajouté.`)
+  await feuille(page).getByRole('button', { name: 'Terminé' }).click()
+  await expect(feuille(page)).toHaveCount(0)
+}
+
+async function versTags(page: Page) {
+  await page.goto('/#/tags')
+  await expect(listeTags(page)).toBeVisible()
+}
+
+/** Exporte (téléchargement) depuis l'écran Sauvegarde ; renvoie le contenu du fichier. */
+async function exporter(page: Page) {
+  await page.goto('/#/sauvegarde')
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter maintenant' }).click()])
+  return { name: dl.suggestedFilename(), mimeType: 'application/json', buffer: await readFile((await dl.path())!) }
+}
+
+async function importerFusion(page: Page, f: { name: string; mimeType: string; buffer: Buffer }) {
+  await page.goto('/#/sauvegarde')
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Fusionner avec mes données' }).click()])
+  await chooser.setFiles(f)
+  await expect(page.locator('.sv-message')).toBeVisible()
+}
+
+test.describe('Gérer les tags : renommer, fusionner, supprimer (CA-69 à CA-73)', () => {
+  test('fusionner « émotion » dans « émotions », renommer, supprimer (essai du plan T7) ; Chercher et l’écran Question suivent', async ({ page }) => {
+    await creerTag(page, 'seed-vie', 'émotion')
+    await creerTag(page, MACHINE, 'émotions')
+    await creerTag(page, 'seed-vie', 'émotions')
+    await versTags(page)
+    expect(await lignesTags(page)).toEqual(['émotion 1 question', 'émotions 2 questions'])
+
+    // Fusion depuis l'écran Tags.
+    await menuTag(page, 'émotion').click()
+    const menu = page.getByRole('dialog', { name: '« émotion »' })
+    await expect(menu.getByRole('button', { name: 'Renommer' })).toBeFocused()
+    await menu.getByRole('button', { name: 'Fusionner avec…' }).click()
+    const sel = page.getByRole('dialog', { name: /^Fusionner « émotion » dans…$/ })
+    await expect(sel.getByRole('searchbox', { name: 'Chercher un tag' })).toBeFocused()
+    await sel.getByRole('button', { name: /^émotions/ }).click()
+    await expect(confirmation(page)).toContainText('La question de « émotion » passera dans « émotions ». « émotion » disparaîtra. 1 question avait déjà les deux.')
+    await expect(confirmation(page).getByRole('button', { name: 'Annuler' })).toBeFocused()
+    await confirmation(page).getByRole('button', { name: 'Fusionner' }).click()
+    await expect(confirmation(page)).toHaveCount(0)
+    await expect(page.locator('.toast')).toHaveText('« émotion » fusionné dans « émotions »')
+    await expect.poll(() => lignesTags(page)).toEqual(['émotions 2 questions'])
+    await expect(listeTags(page).locator('[data-tag]').first()).toBeFocused()
+
+    // Renommer (casse seule autorisée).
+    await menuTag(page, 'émotions').click()
+    await page.getByRole('button', { name: 'Renommer' }).click()
+    const nom = page.getByRole('textbox', { name: 'Nouveau nom' })
+    await expect(nom).toBeFocused()
+    await nom.fill('Émotions')
+    await nom.press('Enter')
+    await expect(page.locator('.toast')).toHaveText('Renommé en « Émotions »')
+    await expect.poll(() => lignesTags(page)).toEqual(['Émotions 2 questions'])
+    await expect(menuTag(page, 'Émotions')).toBeFocused()
+
+    // Chercher « emotion » : un seul tag, le nouveau nom.
+    await chercher(page, 'emotion')
+    await expect(groupeChercher(page, /^Tags \(1\)/)).toContainText('Émotions')
+    await expect(groupeChercher(page, /^Tags \(1\)/)).toContainText('2 questions')
+
+    // Supprimer depuis la vue du tag : retour à l'écran précédent ; les questions restent, sans l'étiquette.
+    await versTags(page)
+    await listeTags(page).locator('[data-tag]').click()
+    await expect(page.locator('#titre-ecran')).toHaveText('Émotions')
+    await menuTag(page, 'Émotions').click()
+    await page.getByRole('button', { name: 'Supprimer…' }).click()
+    await expect(confirmation(page)).toContainText('« Émotions » sera retiré de 2 questions. Les questions ne sont pas supprimées.')
+    await confirmation(page).getByRole('button', { name: 'Supprimer' }).click()
+    await expect(page.locator('#titre-ecran')).toHaveText('Tags')
+    await expect(page.getByText('Pas encore de tag.', { exact: false })).toBeVisible()
+    await ouvrirQuestion(page, 'seed-vie')
+    await expect(page.getByRole('button', { name: /^Tag :/ })).toHaveCount(0)
+    // Recréer le même nom : un tag neuf, vide (CA-71).
+    await creerTag(page, MACHINE, 'Émotions')
+    await versTags(page)
+    expect(await lignesTags(page)).toEqual(['Émotions 1 question'])
+  })
+
+  test('renommer vers un nom pris : refus + « Fusionner avec « x » » ; depuis la vue, on arrive sur la vue du tag gardé (pile remplacée)', async ({ page }) => {
+    await taguer(page, 'seed-vie', ['Sport', 'Corps'])
+    await taguer(page, MACHINE, ['Corps'])
+    await versTags(page)
+    await listeTags(page).locator('[data-tag]').filter({ hasText: 'Corps' }).click()
+    await expect(page.locator('#titre-ecran')).toHaveText('Corps')
+    await menuTag(page, 'Corps').click()
+    await page.getByRole('button', { name: 'Renommer' }).click()
+    await page.getByRole('textbox', { name: 'Nouveau nom' }).fill('SPORT')
+    await page.getByRole('button', { name: 'Renommer', exact: true }).click()
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('Un tag « Sport » existe déjà.')
+    await page.getByRole('button', { name: 'Fusionner avec « Sport »' }).click()
+    await expect(confirmation(page)).toContainText('Les 2 questions de « Corps » passeront dans « Sport ».')
+    await confirmation(page).getByRole('button', { name: 'Fusionner' }).click()
+    await expect(page.locator('#titre-ecran')).toHaveText('Sport')
+    await expect(page.locator('#titre-ecran')).toBeFocused()
+    await expect(page.getByText('2 questions', { exact: true })).toBeVisible()
+    expect(page.url()).toMatch(/#\/tags\/tag%3Asport$/)
+    await page.getByRole('button', { name: 'Retour : Tags' }).click()
+    await expect.poll(() => lignesTags(page)).toEqual(['Sport 2 questions'])
+  })
+
+  test('320×568 : menu, renommer, sélecteur et confirmations sans débordement, cibles ≥ 44 px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const long = 'Une très longue étiquette de quarante car'.slice(0, 40)
+    await taguer(page, 'seed-vie', [long, 'Sens'])
+    await versTags(page)
+    expect(await debordement(page)).toBeLessThanOrEqual(0)
+    expect(await tropPetits(page)).toEqual([])
+    await menuTag(page, long).click()
+    expect(await debordement(page)).toBeLessThanOrEqual(0)
+    expect(await tropPetits(page)).toEqual([])
+    await page.getByRole('button', { name: 'Fusionner avec…' }).click()
+    await expect(page.getByRole('searchbox', { name: 'Chercher un tag' })).toBeFocused()
+    expect(await debordement(page)).toBeLessThanOrEqual(0)
+    expect(await tropPetits(page)).toEqual([])
+    await page.getByRole('dialog').getByRole('button', { name: /^Sens/ }).click()
+    await expect(confirmation(page)).toBeVisible()
+    expect(await debordement(page)).toBeLessThanOrEqual(0)
+    expect(await tropPetits(page)).toEqual([])
+    await confirmation(page).getByRole('button', { name: 'Annuler' }).click()
+    await menuTag(page, long).click()
+    await page.getByRole('button', { name: 'Renommer' }).click()
+    expect(await debordement(page)).toBeLessThanOrEqual(0)
+    expect(await tropPetits(page)).toEqual([])
+  })
+
+  test('deux appareils (CA-72, CA-73) : « Santé » créé des deux côtés = un seul tag ; une fusion de tags l’emporte sur un ajout concurrent', async ({ page, browser, baseURL }, testInfo) => {
+    test.setTimeout(90_000)
+    const sansPartage = () => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true })
+    await page.addInitScript(sansPartage)
+    const ordi = await browser.newContext({ ...testInfo.project.use, baseURL })
+    const pOrdi = await ordi.newPage()
+    await pOrdi.addInitScript(sansPartage)
+    try {
+      // CA-72 : chacun crée « Santé » (et « émotion » / « émotions » sur le téléphone) avant toute synchro.
+      await taguer(page, 'seed-vie', ['Santé'])
+      await creerTag(page, 'seed-corps', 'émotion')
+      await creerTag(page, 'seed-sens', 'émotions')
+      await taguer(pOrdi, MACHINE, ['Santé'])
+      await importerFusion(page, await exporter(pOrdi))
+      await importerFusion(pOrdi, await exporter(page))
+      for (const p of [page, pOrdi]) {
+        await versTags(p)
+        await expect.poll(() => lignesTags(p)).toEqual(['émotion 1 question', 'émotions 1 question', 'Santé 2 questions'])
+      }
+
+      // CA-73 : le téléphone fusionne « émotion » dans « émotions » ; l'ordinateur, entre-temps, ajoute « émotion » à une question.
+      await menuTag(page, 'émotion').click()
+      await page.getByRole('button', { name: 'Fusionner avec…' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: /^émotions/ }).click()
+      await confirmation(page).getByRole('button', { name: 'Fusionner' }).click()
+      await expect.poll(() => lignesTags(page)).toEqual(['émotions 2 questions', 'Santé 2 questions'])
+      await ouvrirQuestion(pOrdi, MACHINE)
+      await ouvrirFeuille(pOrdi)
+      await champ(pOrdi).fill('émotion')
+      await champ(pOrdi).press('Enter')
+      await expect(etat(pOrdi)).toHaveText('« émotion » ajouté.')
+
+      // Synchro dans les deux sens, puis réimport du même fichier : même affichage partout.
+      const duTel = await exporter(page)
+      await importerFusion(page, await exporter(pOrdi))
+      await importerFusion(pOrdi, duTel)
+      await importerFusion(pOrdi, duTel)
+      for (const p of [page, pOrdi]) {
+        await versTags(p)
+        await expect.poll(() => lignesTags(p)).toEqual(['émotions 3 questions', 'Santé 2 questions'])
+      }
+    } finally {
+      await ordi.close()
+    }
   })
 })

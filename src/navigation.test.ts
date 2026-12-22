@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basculer, navInitiale, nomEcran, ongletParDefaut, precedent, sommet, suivre } from './navigation'
+import { basculer, navInitiale, nomEcran, ongletParDefaut, pileCourante, precedent, remplacerSommet, sommet, suivre } from './navigation'
 
 describe('navInitiale', () => {
   it("à l'Accueil : chaque onglet est à sa racine", () => {
@@ -75,5 +75,17 @@ describe('nomEcran', () => {
     expect(nomEcran('/idees')).toBe('Idées à trier')
     expect(nomEcran('/pas-repondues')).toBe('Pas encore répondues')
     expect(nomEcran('/inconnu')).toBe('Retour')
+  })
+})
+
+describe('remplacerSommet', () => {
+  it('remplace l’écran affiché sans allonger la pile (tag fusionné depuis sa vue)', () => {
+    const n = remplacerSommet(suivre(suivre(navInitiale('/'), '/tags'), '/tags/a'), '/tags/b')
+    expect(pileCourante(n)).toEqual(['/', '/tags', '/tags/b'])
+    expect(n.mouvement).toBe('avant')
+    expect(suivre(n, '/tags/b')).toBe(n)
+  })
+  it('sur une racine : comme une navigation normale', () => {
+    expect(pileCourante(remplacerSommet(navInitiale('/'), '/tags'))).toEqual(['/', '/tags'])
   })
 })

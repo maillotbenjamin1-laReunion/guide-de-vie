@@ -6,6 +6,7 @@ import {
   pileCourante,
   precedent,
   racineDe,
+  remplacerSommet,
   sommet,
   suivre,
   type Mouvement,
@@ -22,6 +23,8 @@ interface ContexteNav {
   /** Pile d'écrans de l'onglet courant, de sa racine à l'écran affiché (fil d'Ariane). */
   pile: readonly string[]
   aller: (chemin: string) => void
+  /** Remplace l'écran affiché (pas d'écran de plus dans la pile, ni dans l'historique du navigateur). */
+  remplacer: (chemin: string) => void
   retour: () => void
   allerOnglet: (o: Onglet) => void
   /** Positions de défilement mémorisées par onglet + écran. */
@@ -48,6 +51,13 @@ export function FournisseurNavigation({ children }: { children: ReactNode }) {
   const retour = useCallback(() => {
     naviguer(precedent(navCourante) ?? racineDe(navCourante.onglet), { replace: true })
   }, [naviguer, navCourante])
+  const remplacer = useCallback(
+    (c: string) => {
+      setNav(remplacerSommet(navCourante, c))
+      naviguer(c, { replace: true })
+    },
+    [naviguer, navCourante],
+  )
   const allerOnglet = useCallback(
     (o: Onglet) => {
       const n = basculer(navCourante, o)
@@ -66,11 +76,12 @@ export function FournisseurNavigation({ children }: { children: ReactNode }) {
       precedent: precedent(navCourante),
       pile: pileCourante(navCourante),
       aller,
+      remplacer,
       retour,
       allerOnglet,
       positions,
     }),
-    [chemin, navCourante, aller, retour, allerOnglet, positions],
+    [chemin, navCourante, aller, remplacer, retour, allerOnglet, positions],
   )
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>
 }

@@ -76,6 +76,13 @@ export function suivre(nav: Nav, chemin: string): Nav {
   return { ...nav, piles: { ...nav.piles, [nav.onglet]: [...pile, chemin] }, mouvement: 'avant' }
 }
 
+/** Remplace l'écran affiché par `chemin` dans la pile (tag fusionné depuis sa vue : on arrive sur la vue du tag cible). */
+export function remplacerSommet(nav: Nav, chemin: string): Nav {
+  const pile = pileCourante(nav)
+  if (pile.length < 2) return suivre(nav, chemin)
+  return { ...nav, piles: { ...nav.piles, [nav.onglet]: [...pile.slice(0, -1), chemin] }, mouvement: 'avant' }
+}
+
 /** Toucher un onglet : l'onglet actif revient à sa racine ; un autre onglet reprend sa pile. */
 export function basculer(nav: Nav, o: Onglet): Nav {
   if (o === nav.onglet) return { ...nav, piles: { ...nav.piles, [o]: [racineDe(o)] }, mouvement: 'onglet' }

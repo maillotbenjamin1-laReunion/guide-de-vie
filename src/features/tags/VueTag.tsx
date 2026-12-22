@@ -5,9 +5,10 @@ import { useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
 import { EtatQuestion } from '../../ui/EtatQuestion'
 import { Icone } from '../../ui/Icone'
-import { cheminQuestion } from '../../ui/libelleEcran'
+import { cheminQuestion, cheminTag } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
 import { guillemets, typo } from '../../ui/texte'
+import { GestionTag, type FaitGestion } from './MenuTag'
 import { nbQuestions } from './saisie'
 import { FILTRES, filtreDuTag, lireFiltre, PAR_PAGE, repartition, type FiltreTag } from './vue'
 
@@ -28,7 +29,9 @@ function TagIntrouvable() {
  * Vue d'un tag (`#/tags/:id`, CA-67, Design DT7) : « TAG », son nom, « N questions », filtres « Toutes · Pas
  * répondues · Je ne sais pas » (`aria-pressed`, désactivés à 0, gardés par tag en `sessionStorage`), puis ses
  * questions par ordre alphabétique avec leur n°1 ou leur état ; « Afficher plus » au-delà de 100. Un tag fusionné
- * entre-temps affiche la vue du tag qui le remplace, avec une note. Le menu « ⋯ » arrive à l'étape T7.
+ * entre-temps affiche la vue du tag qui le remplace, avec une note. « ⋯ » dans l'en-tête : Renommer · Fusionner
+ * avec… · Supprimer… (T7, I4) ; après une fusion on arrive sur la vue du tag cible (à la place de celle-ci dans la
+ * pile), après une suppression on revient à l'écran précédent.
  */
 export function VueTag({ id }: { id: string }) {
   const etat = useDonnees()
@@ -40,7 +43,11 @@ export function VueTag({ id }: { id: string }) {
 
 function Vue({ tag, fusionne }: { tag: Tag; fusionne?: Tag }) {
   const etat = useDonnees()
-  const { aller } = useNavigation()
+  const { aller, remplacer, retour } = useNavigation()
+  const [menu, setMenu] = useState(false)
+  const boutonMenu = useRef<HTMLButtonElement>(null)
+  /** Focus à rendre au « ⋯ » après la fermeture (voir `EcranTags` : la `Feuille` le perd d'une étape à l'autre). */
+  const rendreFocus = useRef(false)
   const garde = useMemo(() => filtreDuTag(tag.id), [tag.id])
   const questions = questionsDuTag(etat, tag.id)
   const groupes = useMemo(() => repartition(etat, questions), [etat, questions])
@@ -80,11 +87,43 @@ function Vue({ tag, fusionne }: { tag: Tag; fusionne?: Tag }) {
     setLimite((n) => n + PAR_PAGE)
   }
 
+  // Après l'effet de fermeture de la `Feuille`.
+  useEffect(() => {
+    if (menu || !rendreFocus.current) return
+    rendreFocus.current = false
+    boutonMenu.current?.focus()
+  })
+
+  function fermerMenu() {
+    rendreFocus.current = true
+    setMenu(false)
+  }
+
+  function fait(f: FaitGestion) {
+    if (f.type === 'renomme') return fermerMenu()
+    setMenu(false)
+    if (f.type === 'fusionne') remplacer(cheminTag(f.cible.id))
+    else if (f.type === 'supprime') retour()
+  }
+
+  const menuEntete = (
+    <button
+      ref={boutonMenu}
+      type="button"
+      className="btn-icone btn-menu-tag"
+      aria-label={`Actions pour le tag « ${tag.nom} »`}
+      aria-haspopup="dialog"
+      onClick={() => setMenu(true)}
+    >
+      ⋯
+    </button>
+  )
+
   const lignes = groupes[filtre]
   const visibles = lignes.slice(0, limite)
 
   return (
-    <Ecran titre={tag.nom} titreEnPage>
+    <Ecran titre={tag.nom} titreEnPage droite={menuEntete}>
       <div className="tete-tag">
         <p className="etiquette">Tag</p>
         <h1 className="titre-page texte-libre" id="titre-ecran" tabIndex={-1}>
@@ -143,6 +182,7 @@ function Vue({ tag, fusionne }: { tag: Tag; fusionne?: Tag }) {
           )}
         </>
       )}
+      {menu && <GestionTag tag={tag} quitteApres onFait={fait} onFermer={fermerMenu} />}
     </Ecran>
   )
 }
