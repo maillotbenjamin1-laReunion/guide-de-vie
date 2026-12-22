@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+
 /**
  * Module chargé à la demande (chunk paresseux) qu'on peut aussi PRÉcharger : une fois résolu, `module()` le rend
  * synchrone, ce qui permet d'afficher son contenu dans le même rendu que le geste qui l'ouvre (focus d'un champ
@@ -26,4 +28,18 @@ export function creerChargeur<M>(importer: () => Promise<M>): Chargeur<M> {
       return enCours
     },
   }
+}
+
+/**
+ * Précharge discrètement un chunk paresseux (300 ms après l'affichage, si `actif`) : au toucher, l'écran s'affiche en
+ * général dans le même rendu. Un échec est ignoré (réessayé à l'ouverture).
+ */
+export function usePrechargement<M>(chargeur: Chargeur<M>, actif = true): void {
+  useEffect(() => {
+    if (!actif || chargeur.module()) return
+    const t = setTimeout(() => {
+      chargeur.charger().catch(() => {})
+    }, 300)
+    return () => clearTimeout(t)
+  }, [chargeur, actif])
 }

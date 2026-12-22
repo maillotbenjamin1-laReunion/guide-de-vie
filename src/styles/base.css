@@ -410,6 +410,7 @@ input.champ { min-height: 48px; }
   .sc-barre-vide { fill: none; stroke: CanvasText; stroke-width: 1; }
   .sc-barre-pointille, .sc-bulle, .sc-croix { stroke: CanvasText; }
   .pt-vide, .pt-jsnp { border-color: CanvasText; }
+  .btn-filtre[aria-pressed="true"] { border: 3px solid Highlight; }
 }
 
 
@@ -462,3 +463,15 @@ input.champ { min-height: 48px; }
 .ft-sur > li + li { border-top: 1px solid var(--ligne); }
 section > .section-titre + .puces-tags, section > .section-titre + .ft-sur, section > .section-titre + p { margin-top: 6px; }
 .erreur-chargement { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+/* Tags (F3, T5 : DT3 ligne « Tags (N) » de l'Accueil, DT7 vue Tag, DT8 écran Tags) */
+.sur-une-ligne { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tete-tag > * + * { margin-top: 4px; }
+.filtres-tag { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-filtre { padding: 8px 14px; }
+.btn-filtre[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); font-weight: 700; }
+.liste-vue-tag > li, .liste-tags > li { content-visibility: auto; contain-intrinsic-size: auto 56px; }
+.ligne-tag { justify-content: space-between; gap: 12px; }
+.lt-nom { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; hyphens: manual; }
+.lt-double { font-weight: 400; }
+.lt-nb { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note-doublon { border-left: 3px solid var(--accent); }

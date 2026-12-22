@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { tagsDeLaQuestion } from '../../domain/tags'
-import { creerChargeur } from '../../ui/chargeur'
+import { creerChargeur, usePrechargement } from '../../ui/chargeur'
 import { Chargement } from '../../ui/Chargement'
 import { useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
+import { cheminTag } from '../../ui/libelleEcran'
+import { useNavigation } from '../../ui/Navigation'
 import { typo } from '../../ui/texte'
+import { chargeurEcransTags } from '../tags/acces'
 
 /**
  * Contenu de la feuille des tags : chunk paresseux (`features/tags/`), comme Approfondir, pour garder le bundle
@@ -17,11 +20,13 @@ type Module = Awaited<ReturnType<typeof chargeur.charger>>
 
 /**
  * Tags d'une question sous son titre (CA-61, DT5) : puces + « + Tag », qui ouvre la feuille « Tags de la question »
- * (CA-62 à 65, DT6). Les puces deviennent des liens vers la vue du tag à l'étape T5.
+ * (CA-62 à 65, DT6). Chaque puce ouvre la vue du tag (T5) ; les écrans des tags sont préchargés s'il y a des puces.
  */
 export function TagsQuestion({ questionId }: { questionId: string }) {
   const etat = useDonnees()
   const tags = tagsDeLaQuestion(etat, questionId)
+  const { aller } = useNavigation()
+  usePrechargement(chargeurEcransTags, tags.length > 0)
   const [ouverte, setOuverte] = useState(false)
   const [module, setModule] = useState<Module | null>(chargeur.module)
   const [echec, setEchec] = useState(false)
@@ -77,9 +82,11 @@ export function TagsQuestion({ questionId }: { questionId: string }) {
       <ul className="puces-tags" aria-label="Tags de cette question">
         {tags.map((t) => (
           <li key={t.id}>
-            <span className="puce-tag">
-              <span className="sr">Tag :</span> {typo(t.nom)}
-            </span>
+            <button type="button" className="btn-puce" aria-label={`Tag : ${t.nom}`} onClick={() => aller(cheminTag(t.id))}>
+              <span className="puce-tag">
+                <span className="sr">Tag :</span> {typo(t.nom)}
+              </span>
+            </button>
           </li>
         ))}
         <li>

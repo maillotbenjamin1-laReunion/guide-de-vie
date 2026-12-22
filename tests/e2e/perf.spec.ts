@@ -79,6 +79,27 @@ function donneesVierges() {
   }
 }
 
+/**
+ * Variante « tags » (Fonctionnalité 3, T5 ; CA-75) : 300 tags et 6 000 liens question-tag ; le tag « Tag 000 » porte
+ * 500 questions, les 5 500 autres liens sont répartis sur les 299 autres tags (3 par question au plus).
+ */
+function donneesTags() {
+  const d = donnees() as Record<string, Array<Record<string, unknown>>>
+  const ids = d.questions.map((q) => q.id as string)
+  const tags = Array.from({ length: 300 }, (_, i) => {
+    const nom = `Tag ${String(i).padStart(3, '0')}`
+    return { id: `tag:${nom.toLowerCase()}`, nom, cle: nom.toLowerCase(), creeLe: date(i), modifieLe: date(i) }
+  })
+  const liens = new Map<string, object>()
+  const lier = (t: number, q: string) => {
+    const tagId = tags[t].id
+    liens.set(`${tagId}>${q}`, { id: `${tagId}>${q}`, tagId, questionId: q, creeLe: date(0), modifieLe: date(0) })
+  }
+  for (let i = 0; i < 500; i++) lier(0, ids[i])
+  for (let k = 0; liens.size < 6_000; k++) lier(1 + (k % 299), ids[(k * 7) % ids.length])
+  return { ...d, tags, questionTags: [...liens.values()] }
+}
+
 async function injecter(page: Page, f: object = donnees()) {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Mes grandes questions' })).toBeVisible()
@@ -288,5 +309,30 @@ test.describe('Performance à 2 000 questions / 6 000 réponses (WebKit)', () =>
       await expect(page.getByRole('heading', { level: 1, name: 'Guide de vie' })).toBeVisible()
     }
     for (const [n, ms] of Object.entries(mesures)) expect(ms, `ouverture n°${n}`).toBeLessThan(SEUIL_MS)
+  })
+
+  test('Tags : écran Tags (300 tags) et vue d’un tag de 500 questions (CA-75, T5)', async ({ page }) => {
+    test.setTimeout(120_000)
+    await injecter(page, donneesTags())
+    await expect(page.getByRole('button', { name: 'Tags (300)' })).toBeVisible()
+    const mesures: Record<string, number> = {}
+    for (const n of [1, 2]) {
+      mesures[`Tags : ouverture n°${n}`] = await mesurer(
+        page,
+        `[...document.querySelectorAll('main button')].find((b) => b.textContent.startsWith('Tags (')).click()`,
+        `() => document.querySelector('h1')?.textContent === 'Tags' && document.querySelectorAll('main ul li').length >= 300`,
+      )
+      noter(`Tags : ouverture n°${n}`, mesures[`Tags : ouverture n°${n}`])
+      mesures[`Vue Tag (500 questions) : ouverture n°${n}`] = await mesurer(
+        page,
+        `[...document.querySelectorAll('main ul button')].find((b) => b.textContent.startsWith('Tag 000')).click()`,
+        `() => document.querySelector('h1')?.textContent === 'Tag 000' && document.querySelectorAll('main ul li').length === 100`,
+      )
+      noter(`Vue Tag (500 questions) : ouverture n°${n}`, mesures[`Vue Tag (500 questions) : ouverture n°${n}`])
+      await page.getByRole('button', { name: 'Accueil' }).last().click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Guide de vie' })).toBeVisible()
+    }
+    await expect(page.getByRole('button', { name: 'Tags (300)' })).toBeVisible()
+    for (const [nom, ms] of Object.entries(mesures)) expect(ms, nom).toBeLessThan(SEUIL_MS)
   })
 })

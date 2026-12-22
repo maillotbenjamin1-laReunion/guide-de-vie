@@ -88,6 +88,7 @@ export function nomEcran(chemin: string): string {
     '/': 'Accueil',
     '/idees': 'Idées à trier',
     '/pas-repondues': 'Pas encore répondues',
+    '/tags': 'Tags',
     '/filvert': 'Fil vert',
     '/astuces': 'Astuces',
     '/chercher': 'Chercher',

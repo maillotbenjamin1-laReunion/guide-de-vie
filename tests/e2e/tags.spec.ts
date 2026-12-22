@@ -190,3 +190,98 @@ test.describe('Tags depuis l’écran Question (CA-61 à CA-65)', () => {
     await expect(champ(page)).toBeFocused()
   })
 })
+
+/* ------------------------------------------------------------ T5 : vue Tag et écran Tags (lecture) */
+
+/** Ajoute les tags donnés à la question `id` depuis sa feuille (crée ceux qui n'existent pas). */
+async function taguer(page: Page, id: string, noms: string[]) {
+  await ouvrirQuestion(page, id)
+  await ouvrirFeuille(page)
+  for (const nom of noms) await ajouterParEntree(page, nom)
+  await feuille(page).getByRole('button', { name: 'Terminé' }).click()
+  await expect(feuille(page)).toHaveCount(0)
+}
+
+const listeVue = (page: Page) => page.getByRole('list', { name: /^Questions du tag / })
+const filtres = (page: Page) => page.getByRole('group', { name: 'Filtrer' })
+
+test.describe('Vue Tag et écran Tags, en lecture (CA-61, CA-67, CA-68)', () => {
+  test('toucher une étiquette → les questions du tag et lesquelles sont pas répondues (essai du plan T5) ; Accueil → Tags → vue', async ({ page }) => {
+    await taguer(page, MACHINE, ['Santé'])
+    await taguer(page, 'seed-corps', ['Santé'])
+    // seed-vie : une réponse (n°1) puis le tag.
+    await ouvrirQuestion(page)
+    await page.getByRole('button', { name: /Écrire ta première réponse/ }).click()
+    const f = page.getByRole('dialog', { name: 'Nouvelle réponse' })
+    await f.getByRole('textbox', { name: 'Réponse', exact: true }).fill('Un processus chimique')
+    await f.getByRole('button', { name: 'Ajouter', exact: true }).click()
+    await expect(f).toHaveCount(0)
+    await ouvrirFeuille(page)
+    await ajouterParEntree(page, 'Santé')
+    await feuille(page).getByRole('button', { name: 'Terminé' }).click()
+    // Pile d'écrans neuve (les `goto` successifs ci-dessus l'ont remplie de ces questions).
+    await page.reload()
+
+    // CA-61 : l'étiquette ouvre la vue du tag.
+    await page.getByRole('button', { name: 'Tag : Santé' }).click()
+    await expect(page.locator('#titre-ecran')).toHaveText('Santé')
+    await expect(page.locator('#titre-ecran')).toBeFocused()
+    await expect(page.getByText('3 questions', { exact: true })).toBeVisible()
+    const lignes = listeVue(page).getByRole('button')
+    await expect(lignes).toHaveCount(3)
+    const textes = (await lignes.allInnerTexts()).map(sp)
+    expect(textes[0]).toBe('Comment prendre soin de son corps et de sa santé ? Pas encore répondue')
+    expect(textes[1]).toBe("L'être humain n'est-il qu'une machine biologique ? Pas encore répondue")
+    expect(textes[2]).toMatch(/^Qu'est-ce que la vie \? .*Un processus chimique$/)
+    await expect(filtres(page).getByRole('button', { name: 'Toutes (3)' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(filtres(page).getByRole('button', { name: 'Je ne sais pas (0)' })).toBeDisabled()
+    await filtres(page).getByRole('button', { name: 'Pas répondues (2)' }).click()
+    await expect(lignes).toHaveCount(2)
+    await expect(filtres(page).getByRole('button', { name: 'Pas répondues (2)' })).toHaveAttribute('aria-pressed', 'true')
+
+    // Toucher une question l'ouvre ; retour : filtre gardé.
+    await lignes.first().click()
+    await expect(page.locator('#titre-ecran')).toContainText('Comment prendre soin')
+    await page.getByRole('button', { name: 'Retour : Santé' }).click()
+    await expect(filtres(page).getByRole('button', { name: 'Pas répondues (2)' })).toHaveAttribute('aria-pressed', 'true')
+
+    // Accueil : « Tags (1) » dans la carte « Idées à trier » → écran Tags → vue.
+    await page.goto('/#/')
+    const ligneTags = page.getByRole('button', { name: 'Tags (1)' })
+    await expect(ligneTags).toBeVisible()
+    await expect(ligneTags).toHaveAccessibleDescription('Santé')
+    await ligneTags.click()
+    await expect(page.locator('#titre-ecran')).toHaveText('Tags')
+    const liste = page.getByRole('list', { name: 'Tes tags' })
+    expect((await liste.getByRole('button').allInnerTexts()).map(sp)).toEqual(['Santé 3 questions'])
+    await liste.getByRole('button').click()
+    await expect(page.locator('#titre-ecran')).toHaveText('Santé')
+    await expect(page.getByRole('button', { name: 'Retour : Tags' })).toBeVisible()
+  })
+
+  test('320×568 : écran Tags et vue Tag sans débordement, cibles ≥ 44 px, nom de 40 caractères', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const long = 'Une très longue étiquette de quarante car'.slice(0, 40)
+    await taguer(page, 'seed-vie', [long, 'Sens'])
+    await page.goto('/#/tags')
+    await expect(page.getByRole('list', { name: 'Tes tags' }).getByRole('button')).toHaveCount(2)
+    expect(await debordement(page)).toBeLessThanOrEqual(0)
+    expect(await tropPetits(page)).toEqual([])
+    await page.getByRole('list', { name: 'Tes tags' }).getByRole('button').filter({ hasText: 'Une très longue' }).click()
+    await expect(filtres(page)).toBeVisible()
+    expect(await debordement(page)).toBeLessThanOrEqual(0)
+    expect(await tropPetits(page)).toEqual([])
+  })
+
+  test('chunk des écrans des tags qui ne se charge pas : message + « Réessayer », retour possible (DT10)', async ({ page }) => {
+    await taguer(page, 'seed-vie', ['Santé'])
+    await page.route(/\/features\/tags\/Ecrans\.ts/, (r) => r.abort())
+    await page.goto('/#/tags')
+    await page.reload()
+    await expect(page.getByRole('alert')).toContainText("Impossible d'afficher cet écran.")
+    await expect(page.locator('#titre-ecran')).toHaveText('Tags')
+    await page.unroute(/\/features\/tags\/Ecrans\.ts/)
+    await page.getByRole('button', { name: 'Réessayer' }).click()
+    await expect(page.getByRole('list', { name: 'Tes tags' })).toBeVisible()
+  })
+})

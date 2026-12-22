@@ -13,11 +13,33 @@ import { Historique } from './features/question/Historique'
 import { Question } from './features/question/Question'
 import { Reponse } from './features/reponse/Reponse'
 import { Sauvegarde } from './features/sauvegarde/Sauvegarde'
+import { chargeurEcransTags } from './features/tags/acces'
+import { tagActif } from './domain/tags'
 import { Chargement } from './ui/Chargement'
+import { useDonnees } from './ui/Donnees'
+import { EcranParesseux } from './ui/EcranParesseux'
 import { decoderId } from './ui/libelleEcran'
 
 /** Approfondir (parseur, cartes) : chargé à la première ouverture, pour garder un démarrage léger (SPEC §6 « Perf mobile »). */
 const Approfondir = lazy(() => import('./features/approfondir/Approfondir').then((m) => ({ default: m.Approfondir })))
+
+/** Écrans des tags (F3, T5) : chunk paresseux, avec chargement et erreur de chargement (DT10). */
+function RouteTags() {
+  return (
+    <EcranParesseux chargeur={chargeurEcransTags} titre="Tags">
+      {(m) => <m.EcranTags />}
+    </EcranParesseux>
+  )
+}
+
+function RouteVueTag({ id }: { id: string }) {
+  const etat = useDonnees()
+  return (
+    <EcranParesseux chargeur={chargeurEcransTags} titre={tagActif(etat, id)?.nom ?? 'Tag'}>
+      {(m) => <m.VueTag id={id} />}
+    </EcranParesseux>
+  )
+}
 
 /** Routes (hash). */
 export function Routes() {
@@ -26,6 +48,8 @@ export function Routes() {
       <Route path="/" component={Accueil} />
       <Route path="/idees" component={Idees} />
       <Route path="/pas-repondues" component={PasRepondues} />
+      <Route path="/tags" component={RouteTags} />
+      <Route path="/tags/:id">{(p) => <RouteVueTag key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/q/:id/historique">{(p) => <Historique key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/q/:id/sous/:parent">
         {(p) => <Question key={`${p.id}/${p.parent}`} id={decoderId(p.id)} parent={decoderId(p.parent)} />}
