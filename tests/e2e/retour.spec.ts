@@ -258,6 +258,37 @@ test.describe('Envoyer un retour : emplacement (CA-76, DR1, DR5)', () => {
     })
   }
 
+  test('texte agrandi (200 %) à 320 px : l’icône reste sur la ligne de « retour » et grandit avec le texte', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 })
+    await aller(page, '/sauvegarde')
+    const lien = lienRetour(page)
+    const avant = await lien.locator('svg').boundingBox()
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+    await lien.scrollIntoViewIfNeeded()
+    const m = await lien.evaluate((a) => {
+      const svg = a.querySelector('svg')!.getBoundingClientRect()
+      const titre = a.querySelector('.lien-retour-titre')!
+      // Boîte du mot « retour » (dernier mot du titre).
+      const texte = [...titre.querySelectorAll('*'), titre].flatMap((e) => [...e.childNodes]).find((n) => n.nodeType === 3 && /retour/.test(n.textContent!))!
+      const r = document.createRange()
+      const i = texte.textContent!.indexOf('retour')
+      r.setStart(texte, i)
+      r.setEnd(texte, i + 'retour'.length)
+      const mot = r.getBoundingClientRect()
+      return { svgHaut: svg.top, svgBas: svg.bottom, svgGauche: svg.left, svgTaille: svg.height, motHaut: mot.top, motBas: mot.bottom, motDroite: mot.right }
+    })
+    // Même ligne : les boîtes se chevauchent verticalement, l'icône est juste à droite du mot.
+    expect(m.svgHaut).toBeLessThan(m.motBas)
+    expect(m.svgBas).toBeGreaterThan(m.motHaut)
+    expect(m.svgGauche).toBeGreaterThanOrEqual(m.motDroite)
+    expect(m.svgGauche - m.motDroite).toBeLessThan(20)
+    // Taille en em : environ le double de la taille normale (16 px).
+    expect(avant!.height).toBeGreaterThan(15)
+    expect(avant!.height).toBeLessThan(17)
+    expect(m.svgTaille).toBeGreaterThan(30)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+
   test('absent des feuilles ; une seule fois par écran', async ({ page }) => {
     await injecter(page)
     await aller(page, `/q/${enc(ID.q)}`)

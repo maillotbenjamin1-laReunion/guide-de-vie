@@ -401,9 +401,10 @@ input.champ { min-height: 48px; }
 .defile > .pied-retour { margin-top: 32px; }
 .pied-retour { border-top: 1px solid var(--ligne); padding-top: 16px; text-align: center; }
 .lien-retour { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; max-width: 100%; padding: 8px 12px; border-radius: 12px; color: var(--doux); text-decoration: none; overflow-wrap: anywhere; }
-.lien-retour:focus-visible { border-radius: 12px; }
-.lien-retour-titre { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 4px; font-size: .875rem; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.lien-retour .ico-s { width: 16px; height: 16px; }
+/* Texte agrandi (200 %) : le dernier mot et l'icône restent ensemble ; icône en em (16 px à taille normale). */
+.lien-retour-titre { font-size: .875rem; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.lien-retour-fin { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; text-decoration: inherit; }
+.lien-retour .ico-s { width: 1.15em; height: 1.15em; }
 
 /* Grand écran (D10) : colonne centrée de 680 px, feuilles en fenêtres centrées */
 @media (min-width: 720px) {

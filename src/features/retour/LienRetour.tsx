@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { Icone } from '../../ui/Icone'
 import { useNavigation } from '../../ui/Navigation'
 import { estInstallee } from '../../ui/plateforme'
@@ -24,6 +24,8 @@ export function LienRetour() {
   const { chemin } = useNavigation()
   const toast = useToast()
   const [connecte, setConnecte] = useState(enLigne)
+  // Recalculé au toucher de toute façon (largeur après rotation) : inutile de le refaire à chaque rendu.
+  const href = useMemo(() => lienMaintenant(chemin), [chemin])
 
   useEffect(() => {
     const maj = () => setConnecte(enLigne())
@@ -49,9 +51,13 @@ export function LienRetour() {
 
   return (
     <div className="pied-retour">
-      <a className="lien-retour" href={lienMaintenant(chemin)} target="_blank" rel="noopener noreferrer" onClick={toucher}>
+      <a className="lien-retour" href={href} target="_blank" rel="noopener noreferrer" onClick={toucher}>
         <span className="lien-retour-titre">
-          Envoyer un retour <Icone nom="externe" petite />
+          Envoyer un{' '}
+          <span className="lien-retour-fin">
+            retour
+            <Icone nom="externe" petite />
+          </span>
         </span>{' '}
         {connecte ? (
           <span className="petit">

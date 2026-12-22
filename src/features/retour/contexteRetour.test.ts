@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import sourceRoutes from '../../routes.tsx?raw'
 import { cheminAstuce, cheminBrancheFilVert, cheminHistorique, cheminQuestion, cheminReponse, cheminTag } from '../../ui/libelleEcran'
 import { contexteTechnique, lienRetour, TYPES_ECRAN, typeEcran, URL_NOUVEAU_RETOUR, type EnvRetour } from './contexteRetour'
 
@@ -40,6 +41,17 @@ describe('typeEcran (CA-79, tableau du 4.3)', () => {
   it('couvre les 18 libellés de la liste fermée', () => {
     expect(new Set(cas.map(([, t]) => t))).toEqual(new Set(TYPES_ECRAN))
     expect(TYPES_ECRAN).toHaveLength(18)
+  })
+
+  it('chaque route de `routes.tsx` a son libellé (une route oubliée ici fait échouer ce test)', () => {
+    const chemins = [...sourceRoutes.matchAll(/<Route\s+path="([^"]+)"/g)].map((m) => m[1])
+    // Garde-fou : la lecture du source a bien trouvé les routes (sinon le test ne prouverait rien).
+    expect(chemins.length).toBeGreaterThanOrEqual(17)
+    expect(chemins).toContain('/q/:id/sous/:parent')
+    for (const chemin of chemins) {
+      const exemple = chemin.replace(/:[A-Za-z]+/g, 'id-exemple')
+      expect(typeEcran(exemple), chemin).not.toBe('Autre / je ne sais pas')
+    }
   })
 
   it('routes inconnues ou mal formées : « Autre / je ne sais pas »', () => {
