@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { App } from '../../App'
+import { ecrire } from '../../db/ecrire'
 import { db } from '../../db/schema'
 import { JSNP, RACINE } from '../../db/types'
 import { MAX_PAR_GROUPE } from './Chercher'
@@ -151,5 +152,72 @@ describe('onglet Chercher (CA-48 à CA-51)', () => {
     const g = await waitFor(() => groupe(new RegExp(`^Idées à trier \\(${MAX_PAR_GROUPE + 5}\\)`)))
     expect(within(g).getAllByRole('button')).toHaveLength(MAX_PAR_GROUPE)
     expect(within(g).getByText('… et 5 autres. Précise ta recherche pour les voir.')).toBeInTheDocument()
+  })
+})
+
+describe('tags dans Chercher (F3, T6, CA-66, DT9)', () => {
+  async function avecTags() {
+    await donnees()
+    await db.questions.add({ id: 'q2', texte: 'Faut-il courir chaque jour ?', creeLe: J(1), modifieLe: J(1) })
+    await db.rattachements.add({ id: `${RACINE}>q2`, questionId: 'q2', parentId: RACINE, ordre: 101, creeLe: J(1), modifieLe: J(1) })
+    await db.tags.bulkAdd([
+      { id: 'tag:jardinage', nom: 'Jardinage', cle: 'jardinage', creeLe: J(1), modifieLe: J(1) },
+      { id: 'tag:corps', nom: 'Corps', cle: 'corps', creeLe: J(1), modifieLe: J(1) },
+    ])
+    await db.questionTags.bulkAdd([
+      { id: 'tag:jardinage>q1', tagId: 'tag:jardinage', questionId: 'q1', creeLe: J(1), modifieLe: J(1) },
+      { id: 'tag:jardinage>q2', tagId: 'tag:jardinage', questionId: 'q2', creeLe: J(1), modifieLe: J(1) },
+      { id: 'tag:corps>q2', tagId: 'tag:corps', questionId: 'q2', creeLe: J(1), modifieLe: J(1) },
+    ])
+  }
+
+  it('« jradinage » : groupe « Tags » avant « Questions », puce surlignée et compteur ; étiquette du tag sur chaque question', async () => {
+    await avecTags()
+    const u = await ouvrir()
+    await u.type(champ(), 'jradinage')
+    const tags = await waitFor(() => groupe(/^Tags \(1\)/))
+    const bT = within(tags).getByRole('button')
+    expect(bT).toHaveTextContent('Tag : Jardinage')
+    expect(bT).toHaveTextContent('2 questions')
+    expect(bT.querySelector('.puce-tag mark')).toHaveTextContent('Jardinage')
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Tags (1)', 'Questions (2)'])
+
+    const lignes = within(groupe(/^Questions \(2\)/)).getAllByRole('button')
+    for (const b of lignes) {
+      const tag = b.querySelector('.tags-ligne .tag')!
+      expect(tag).toHaveTextContent('Tag : Jardinage')
+      expect(tag.querySelector('mark')).toHaveTextContent('Jardinage')
+    }
+    // Seul le tag trouvé est affiché (pas « Corps »).
+    expect(within(groupe(/^Questions/)).queryByText('Corps')).toBeNull()
+  })
+
+  it('une question trouvée par son texte n’affiche pas ses tags', async () => {
+    await avecTags()
+    const u = await ouvrir()
+    await u.type(champ(), 'courir')
+    const b = within(await waitFor(() => groupe(/^Questions \(1\)/))).getByRole('button')
+    expect(b.querySelector('.tags-ligne')).toBeNull()
+  })
+
+  it('toucher le tag ouvre sa vue ; retour sur Chercher avec la recherche', async () => {
+    await avecTags()
+    const u = await ouvrir()
+    await u.type(champ(), 'jardinage')
+    await u.click(within(await waitFor(() => groupe(/^Tags \(1\)/))).getByRole('button'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Jardinage' })).toBeInTheDocument()
+    // Vue chargée (chunk paresseux : l'écran de chargement porte déjà le titre).
+    expect(await screen.findByText('2 questions')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Retour : Chercher' }))
+    expect(await screen.findByRole('searchbox', { name: 'Chercher' })).toHaveValue('jardinage')
+  })
+
+  it('après suppression du tag, les résultats suivent sans rechargement', async () => {
+    await avecTags()
+    const u = await ouvrir()
+    await u.type(champ(), 'jardinage')
+    await waitFor(() => groupe(/^Tags \(1\)/))
+    await ecrire([{ table: 'tags', fiche: { id: 'tag:jardinage', nom: 'Jardinage', cle: 'jardinage', creeLe: J(1), modifieLe: J(5), supprimeLe: J(5) } }])
+    expect(await screen.findByText('Rien trouvé pour « jardinage ».')).toBeInTheDocument()
   })
 })

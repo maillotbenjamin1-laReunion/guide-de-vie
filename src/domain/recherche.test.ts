@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { JSNP, RACINE, type Idee, type Question, type Rattachement, type Reponse, type ReponseVersion } from '../db/types'
+import { ajouterTag, fusionnerTags, renommerTag, retirerTag, supprimerTag, type Contexte } from './actions'
 import { appliquer, construireEtat, type Donnees, type Etat } from './etat'
 import { reponsesFilVert } from './filVert'
 import {
@@ -160,8 +161,8 @@ describe('ce qui est cherché (CA-51)', () => {
       ],
     })
     expect([...documents(etat)].map((d) => d.id).sort()).toEqual(['astuce:a1', 'idee:i1', 'question:q1', 'question:q2', 'reponse:r1', 'reponse:r2'])
-    expect(TYPES_INDEXES).toEqual(['astuce', 'question', 'reponse', 'idee'])
-    expect(ORDRE_GROUPES).toEqual(['astuce', 'question', 'reponse', 'idee'])
+    expect(TYPES_INDEXES).toEqual(['astuce', 'tag', 'question', 'reponse', 'idee'])
+    expect(ORDRE_GROUPES).toEqual(['astuce', 'tag', 'question', 'reponse', 'idee'])
   })
 
   it('seulement la version courante d’une réponse : un ancien texte n’est plus trouvé', () => {
@@ -239,10 +240,108 @@ describe('index incrémental (mis à jour à chaque écriture)', () => {
   })
 })
 
+describe('tags (F3, T6, CA-66)', () => {
+  let n = 0
+  const ctx = (jour: number): Contexte => ({ maintenant: () => J(jour), nouvelId: () => `id-${++n}` })
+  const faire = (e: Etat, w: Parameters<typeof appliquer>[0]) => appliquer(w, e)
+  /** q1 et q2 portent « Santé », q1 porte aussi « Émotions ». */
+  function avecTags(): Etat {
+    let e = base()
+    e = faire(e, ajouterTag(e, 'q1', { nom: 'Santé' }, ctx(5)))
+    e = faire(e, ajouterTag(e, 'q2', { nom: 'Santé' }, ctx(5)))
+    e = faire(e, ajouterTag(e, 'q1', { nom: 'Émotions' }, ctx(5)))
+    return e
+  }
+
+  it('documents : un par tag actif (nom en texte) ; noms des tags de la question en mots-clés', () => {
+    const docs = [...documents(avecTags())]
+    expect(docs.filter((d) => d.type === 'tag').map((d) => [d.ref, d.texte])).toEqual([
+      ['tag:emotions', 'Émotions'],
+      ['tag:sante', 'Santé'],
+    ])
+    expect(docs.find((d) => d.id === 'question:q1')!.motsCles).toBe('Émotions\nSanté')
+    expect(docs.find((d) => d.id === 'question:q2')!.motsCles).toBe('Santé')
+  })
+
+  it('le nom d’un tag trouve le tag et ses questions, avec casse, accents, préfixe et fautes (CA-49)', () => {
+    const e = avecTags()
+    for (const r of ['santé', 'sante', 'SANTÉ', 'sant', 'snaté', 'santr']) {
+      const g = grouper(chercher(e, r))
+      expect(g.get('tag')!.map((t) => t.id), r).toEqual(['tag:sante'])
+      expect(g.get('question')!.map((t) => t.id).sort(), r).toEqual(['q1', 'q2'])
+    }
+    // Les termes trouvés surlignent le nom du tag (étiquette dans le résultat de la question).
+    const [q] = chercher(e, 'snaté').filter((t) => t.type === 'question')
+    expect(contientTerme('Santé', q.termes)).toBe(true)
+  })
+
+  it('groupe « Tags » entre Astuces et Questions', () => {
+    expect([...grouper(chercher(avecTags(), 'sante')).keys()]).toEqual(['astuce', 'tag', 'question', 'reponse', 'idee'])
+  })
+
+  it('tag retiré d’une question : elle n’est plus trouvée par ce tag ; le tag inutilisé reste trouvé', () => {
+    const i = new IndexRecherche()
+    let e = avecTags()
+    i.synchroniser(e)
+    e = faire(e, retirerTag(e, 'q2', 'tag:sante', ctx(6)))
+    i.synchroniser(e)
+    expect(i.derniersChangements).toBe(1)
+    expect(i.chercher('sante', { types: ['question'] }).map((t) => t.id)).toEqual(['q1'])
+    e = faire(e, retirerTag(e, 'q1', 'tag:sante', ctx(6)))
+    i.synchroniser(e)
+    expect(i.chercher('sante').map((t) => `${t.type}:${t.id}`)).toEqual(['tag:tag:sante'])
+  })
+
+  it('renommer : l’ancien nom n’est plus trouvé, le nouveau trouve le tag et ses questions (seuls eux réindexés)', () => {
+    const i = new IndexRecherche()
+    let e = avecTags()
+    i.synchroniser(e)
+    e = faire(e, renommerTag(e, 'tag:sante', 'Corps', ctx(6)))
+    i.synchroniser(e)
+    expect(i.derniersChangements).toBe(3) // le tag + q1 + q2
+    expect(i.chercher('sante')).toEqual([])
+    expect(i.chercher('corps').map((t) => `${t.type}:${t.id}`).sort()).toEqual(['question:q1', 'question:q2', 'tag:tag:sante'])
+  })
+
+  it('fusionner A dans B : A disparaît, ses questions sont trouvées par B', () => {
+    const i = new IndexRecherche()
+    let e = avecTags()
+    i.synchroniser(e)
+    e = faire(e, fusionnerTags(e, 'tag:emotions', 'tag:sante', ctx(6)))
+    i.synchroniser(e)
+    expect(i.chercher('emotions', { types: ['tag'] })).toEqual([])
+    expect([...documents(e)].find((d) => d.id === 'question:q1')!.motsCles).toBe('Santé')
+    expect(i.chercher('sante', { types: ['tag'] }).map((t) => t.id)).toEqual(['tag:sante'])
+    expect(i.chercher('sante', { types: ['question'] }).map((t) => t.id).sort()).toEqual(['q1', 'q2'])
+  })
+
+  it('supprimer : le tag et ses liens ne sont plus trouvés ; les questions restent (par leur texte)', () => {
+    const i = new IndexRecherche()
+    let e = avecTags()
+    i.synchroniser(e)
+    e = faire(e, supprimerTag(e, 'tag:sante', ctx(6)))
+    i.synchroniser(e)
+    expect(i.chercher('sante')).toEqual([])
+    expect(i.chercher('univers').map((t) => t.id)).toEqual(['q2'])
+  })
+
+  it('question supprimée : plus trouvée par son tag ; le tag reste', () => {
+    let e = avecTags()
+    e = faire(e, [{ table: 'questions', fiche: q('q2', "D'où vient l'univers ?", { modifieLe: J(6), supprimeLe: J(6) }) }])
+    expect(ids(e, 'sante').sort()).toEqual(['question:q1', 'tag:tag:sante'])
+  })
+
+  it('les sélecteurs (types restreints) ne proposent jamais de tag', () => {
+    const i = new IndexRecherche()
+    i.synchroniser(avecTags())
+    expect(i.chercher('sante', { types: ['question'] }).every((t) => t.type === 'question')).toBe(true)
+  })
+})
+
 describe('grouper', () => {
   it('un groupe par type indexé, dans l’ordre d’affichage, même vide', () => {
     const g = grouper(chercher(base(), 'raison'))
-    expect([...g.keys()]).toEqual(['astuce', 'question', 'reponse', 'idee'])
+    expect([...g.keys()]).toEqual(['astuce', 'tag', 'question', 'reponse', 'idee'])
     expect(g.get('question')!.map((t) => t.id)).toEqual(['q1'])
     expect(g.get('reponse')!.map((t) => t.id).sort()).toEqual(['r1', 'r2'])
     expect(g.get('idee')).toEqual([])

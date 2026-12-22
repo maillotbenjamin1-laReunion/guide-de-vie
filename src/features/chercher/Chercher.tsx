@@ -7,12 +7,14 @@ import { ChampRecherche } from '../../ui/ChampRecherche'
 import { useDonnees } from '../../ui/Donnees'
 import { Ecran } from '../../ui/Ecran'
 import { Icone } from '../../ui/Icone'
-import { cheminAstuce, cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
+import { usePrechargement } from '../../ui/chargeur'
+import { cheminAstuce, cheminQuestion, cheminReponse, cheminTag } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
-import { CorpsAstuce, CorpsQuestion, CorpsReponse } from '../../ui/Resultats'
+import { CorpsAstuce, CorpsQuestion, CorpsReponse, CorpsTag } from '../../ui/Resultats'
 import { Surligne } from '../../ui/Surligne'
 import { guillemets, INSECABLE, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
+import { chargeurEcransTags } from '../tags/acces'
 import { requeteGardee } from './requete'
 
 /** Au-delà, un groupe est coupé (« … et N autres ») : la liste reste légère sur iPhone. */
@@ -21,6 +23,7 @@ export const MAX_PAR_GROUPE = 50
 /** Écran ouvert par un résultat. */
 const CHEMINS: Record<TypeResultat, (id: string) => string> = {
   astuce: cheminAstuce,
+  tag: cheminTag,
   question: cheminQuestion,
   reponse: cheminReponse,
   idee: () => '/idees',
@@ -28,6 +31,7 @@ const CHEMINS: Record<TypeResultat, (id: string) => string> = {
 
 const TITRES: Record<TypeResultat, string> = {
   astuce: 'Astuces',
+  tag: 'Tags',
   question: 'Questions',
   reponse: 'Réponses',
   idee: 'Idées à trier',
@@ -66,6 +70,8 @@ export function Chercher() {
   const actif = jetons(differee).length > 0
   const groupes = useMemo(() => (actif ? grouper(indexRecherche(etat).chercher(differee)) : null), [actif, etat, differee])
   const total = groupes ? [...groupes.values()].reduce((n, g) => n + g.length, 0) : 0
+  // Un tag trouvé ouvre sa vue (chunk paresseux) : préchargée pour qu'elle s'affiche sans attente.
+  usePrechargement(chargeurEcransTags, (groupes?.get('tag')?.length ?? 0) > 0)
 
   async function ajouterEnIdee() {
     if (enCours.current) return
@@ -109,7 +115,7 @@ export function Chercher() {
       </p>
       {!groupes ? (
         <p className="note">
-          Cherche dans tes questions, réponses, astuces et idées. Les fautes de frappe et les accents sont tolérés : essaie
+          Cherche dans tes questions, tags, réponses, astuces et idées. Les fautes de frappe et les accents sont tolérés : essaie
           « tranhcer ».
         </p>
       ) : total === 0 ? (
@@ -192,5 +198,7 @@ function Corps({ type, t, etat, rang }: { type: TypeResultat; t: Trouve; etat: E
       )
     case 'astuce':
       return <CorpsAstuce etat={etat} id={t.id} termes={t.termes} />
+    case 'tag':
+      return <CorpsTag etat={etat} id={t.id} termes={t.termes} />
   }
 }

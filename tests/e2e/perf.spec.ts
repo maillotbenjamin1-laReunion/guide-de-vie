@@ -335,4 +335,38 @@ test.describe('Performance à 2 000 questions / 6 000 réponses (WebKit)', () =>
     await expect(page.getByRole('button', { name: 'Tags (300)' })).toBeVisible()
     for (const [nom, ms] of Object.entries(mesures)) expect(ms, nom).toBeLessThan(SEUIL_MS)
   })
+
+  test('Chercher avec 300 tags / 6 000 liens : frappe → affichage, groupe « Tags » (CA-75, T6)', async ({ page }) => {
+    test.setTimeout(120_000)
+    await injecter(page, donneesTags())
+    await page.getByRole('button', { name: 'Chercher' }).click()
+    const champ = page.getByRole('searchbox')
+    await expect(champ).toBeFocused()
+    await page.waitForTimeout(500) // index préparé 300 ms après l'ouverture
+    const mesures: Record<string, number> = {}
+    for (const requete of ['conscience', 'tag 000']) {
+      await champ.fill('')
+      let saisi = ''
+      const frappes: number[] = []
+      for (const c of requete) {
+        saisi += c
+        frappes.push(
+          await mesurerJusquAuCalme(
+            page,
+            `const i = document.querySelector('input[type=search]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, ${JSON.stringify(saisi)}); i.dispatchEvent(new Event('input', { bubbles: true }));`,
+          ),
+        )
+      }
+      await expect(page.locator('p.sr[aria-live]')).toHaveText(/résultat/)
+      const moyenne = frappes.reduce((a, b) => a + b, 0) / frappes.length
+      mesures[`moyenne « ${requete} »`] = moyenne
+      noter(`Chercher (tags) : frappe « ${requete} » (moyenne)`, moyenne)
+      noter(`Chercher (tags) : frappe « ${requete} » (pire)`, Math.max(...frappes))
+      expect(Math.max(...frappes), `pire « ${requete} »`).toBeLessThan(SEUIL_MS)
+    }
+    // « Tag 000 » : le tag en tête du groupe « Tags », ses 500 questions dans « Questions » (50 affichées).
+    await expect(page.getByRole('region', { name: /^Tags \(\d+\)/ }).getByRole('button').first()).toContainText('Tag 000')
+    await expect(page.getByRole('region', { name: /^Questions \(\d+\)/ }).getByRole('button')).toHaveCount(50)
+    for (const [nom, ms] of Object.entries(mesures)) expect(ms, nom).toBeLessThan(100)
+  })
 })

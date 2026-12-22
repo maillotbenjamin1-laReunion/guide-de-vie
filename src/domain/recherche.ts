@@ -14,13 +14,18 @@ import { JSNP } from '../db/types'
 import type { Etat } from './etat'
 import { classementEffectif } from './classement'
 import { estATrier } from './idees'
+import { normaliser } from './normaliser'
 import { versionCourante } from './reponses'
+import { tagsActifs, tagsDeLaQuestion } from './tags'
 
 /** Types de résultats, dans l'ordre d'affichage des groupes (CA-48). */
-export type TypeResultat = 'astuce' | 'question' | 'reponse' | 'idee'
-export const ORDRE_GROUPES: readonly TypeResultat[] = ['astuce', 'question', 'reponse', 'idee']
+export type TypeResultat = 'astuce' | 'tag' | 'question' | 'reponse' | 'idee'
+export const ORDRE_GROUPES: readonly TypeResultat[] = ['astuce', 'tag', 'question', 'reponse', 'idee']
 
-/** Document indexé. `texte` = champ principal ; `secondaire` = « pourquoi »… ; `motsCles` = déclencheurs (astuces). */
+/**
+ * Document indexé. `texte` = champ principal ; `secondaire` = « pourquoi »… ; `motsCles` = déclencheurs (astuces),
+ * noms des tags (questions).
+ */
 export interface DocRecherche {
   /** `${type}:${ref}` (unique dans l'index). */
   id: string
@@ -33,6 +38,12 @@ export interface DocRecherche {
 }
 
 type Extracteur = (etat: Etat) => Iterable<DocRecherche>
+
+/** Noms des tags de la question, un par ligne (mots-clés du document). */
+const nomsDesTags = (etat: Etat, questionId: string): string => {
+  const tags = tagsDeLaQuestion(etat, questionId)
+  return tags.length === 0 ? '' : tags.length === 1 ? tags[0].nom : tags.map((t) => t.nom).join('\n')
+}
 
 const doc = (type: TypeResultat, ref: string, texte: string, secondaire = '', motsCles = ''): DocRecherche => ({
   id: `${type}:${ref}`,
@@ -47,15 +58,21 @@ const doc = (type: TypeResultat, ref: string, texte: string, secondaire = '', mo
  * Ce qui est cherché (CA-51). Astuces non supprimées (tous les champs : situation et astuce en texte principal,
  * « pourquoi ça marche » en secondaire, déclencheurs en mots-clés, pondérés comme le texte, CA-49) ; questions non
  * supprimées ; réponses non supprimées d'une question non supprimée (texte et « pourquoi » de la version courante ;
- * écartées incluses, l'affichage les marque) ; idées non rangées.
+ * écartées incluses, l'affichage les marque) ; idées non rangées. Tags (F3, CA-66) : tags effectifs actifs (nom en
+ * texte) ; chaque question a les noms de ses tags en mots-clés (même poids que son texte). Renommer, fusionner ou
+ * supprimer un tag change la signature des questions concernées : l'index incrémental ne remplace qu'elles.
  */
 export const EXTRACTEURS: Partial<Record<TypeResultat, Extracteur>> = {
   *astuce(etat) {
     for (const a of etat.astuces.values())
       if (!a.supprimeLe) yield doc('astuce', a.id, `${a.situation}\n${a.astuce}`, a.pourquoi, a.declencheurs.join('\n'))
   },
+  *tag(etat) {
+    for (const t of tagsActifs(etat)) yield doc('tag', t.id, t.nom)
+  },
   *question(etat) {
-    for (const q of etat.questions.values()) if (!q.supprimeLe) yield doc('question', q.id, q.texte)
+    for (const q of etat.questions.values())
+      if (!q.supprimeLe) yield doc('question', q.id, q.texte, '', nomsDesTags(etat, q.id))
   },
   *reponse(etat) {
     for (const r of etat.reponses.values()) {
@@ -80,15 +97,7 @@ export function* documents(etat: Etat): Generator<DocRecherche> {
 
 /* ---------- Normalisation ---------- */
 
-/** Minuscules, sans accents ni ligatures. Ne découpe pas : voir `jetons`. */
-export function normaliser(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/œ/g, 'oe')
-    .replace(/æ/g, 'ae')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-}
+export { normaliser }
 
 /** Découpe en mots (lettres et chiffres ; apostrophes, tirets, ponctuation séparent). */
 export const decouper = (texte: string): string[] => texte.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean)
@@ -170,6 +179,12 @@ export class IndexRecherche {
   private ms = nouveauMiniSearch()
   private signatures = new Map<string, string>()
   private dernier: Etat | undefined
+  private changes = 0
+
+  /** Nombre de documents ajoutés, remplacés ou retirés par le dernier `synchroniser` (tests de l'incrémental). */
+  get derniersChangements(): number {
+    return this.changes
+  }
 
   /** Nombre de documents indexés. */
   get taille(): number {
@@ -182,12 +197,14 @@ export class IndexRecherche {
    */
   synchroniser(etat: Etat): void {
     if (etat === this.dernier) return
+    let changes = 0
     const vus = new Set<string>()
     for (const d of documents(etat)) {
       vus.add(d.id)
       const sig = signature(d)
       const avant = this.signatures.get(d.id)
       if (avant === sig) continue
+      changes++
       if (avant === undefined) this.ms.add(d)
       else this.ms.replace(d)
       this.signatures.set(d.id, sig)
@@ -196,7 +213,9 @@ export class IndexRecherche {
       if (vus.has(id)) continue
       this.ms.discard(id)
       this.signatures.delete(id)
+      changes++
     }
+    this.changes = changes
     this.dernier = etat
   }
 

@@ -14,7 +14,7 @@
 import type { Question, QuestionTag, Tag } from '../db/types'
 import type { Etat } from './etat'
 import { questionActive } from './questions'
-import { normaliser } from './recherche'
+import { normaliser } from './normaliser'
 
 /** Longueur maximale d'un nom de tag (CA-63), en caractères (un emoji compte pour un). */
 export const NOM_TAG_MAX = 40

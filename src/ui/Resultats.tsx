@@ -7,6 +7,7 @@ import type { Etat } from '../domain/etat'
 import { reponsesFilVert } from '../domain/filVert'
 import { contientTerme, extrait, rangsDe } from '../domain/recherche'
 import { versionCourante } from '../domain/reponses'
+import { compteurs, tagsDeLaQuestion } from '../domain/tags'
 import { EtatQuestion } from './EtatQuestion'
 import { Pastille } from './LigneN1'
 import { Surligne } from './Surligne'
@@ -51,7 +52,8 @@ export function CorpsAstuce({ etat, id, termes }: { etat: Etat; id: string; term
 }
 
 /**
- * Question : texte (600), puis sa n°1, « ? Je ne sais pas encore » ou « Pas encore répondue » (CA-55).
+ * Question : texte (600), puis sa n°1, « ? Je ne sais pas encore » ou « Pas encore répondue » (CA-55), puis les tags
+ * trouvés en étiquettes surlignées (CA-66, DT9 : explique pourquoi la question est trouvée).
  * `selecteur` : pas de marque « Pas encore répondue » (DT1 : bruit dans les sélecteurs).
  */
 export function CorpsQuestion({
@@ -68,6 +70,7 @@ export function CorpsQuestion({
   const q = etat.questions.get(id)
   if (!q) return null
   const vide = selecteur && etatReponse(etat, id) === 'pas_repondue'
+  const tags = termes.length > 0 ? tagsDeLaQuestion(etat, id).filter((t) => contientTerme(t.nom, termes)) : []
   return (
     <span className="corps">
       <span className="lq texte-libre">
@@ -78,6 +81,36 @@ export function CorpsQuestion({
           <EtatQuestion etat={etat} questionId={id} />
         </span>
       )}
+      {tags.length > 0 && (
+        <span className="petit doux tags-ligne">
+          {tags.map((t) => (
+            <span key={t.id} className="tag texte-libre">
+              <span className="sr">Tag :</span>{' '}
+              <Surligne texte={t.nom} termes={termes} />
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** Tag (CA-66, DT9) : puce avec le nom surligné, puis « N questions ». */
+export function CorpsTag({ etat, id, termes }: { etat: Etat; id: string; termes: readonly string[] }) {
+  const t = etat.tags.get(id)
+  if (!t) return null
+  const n = compteurs(etat).get(id) ?? 0
+  return (
+    <span className="corps">
+      <span className="lq">
+        <span className="puce-tag">
+          <span className="sr">Tag :</span>{' '}
+          <Surligne texte={t.nom} termes={termes} />
+        </span>
+      </span>
+      <span className="petit doux">
+        {n} question{n > 1 ? 's' : ''}
+      </span>
     </span>
   )
 }

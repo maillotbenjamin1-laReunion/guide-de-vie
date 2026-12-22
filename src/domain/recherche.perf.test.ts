@@ -4,7 +4,8 @@
  * pour garder de la place pour un téléphone 3 à 4 fois plus lent.
  */
 import { describe, expect, it } from 'vitest'
-import { RACINE, type Idee, type Question, type Rattachement, type Reponse, type ReponseVersion } from '../db/types'
+import { RACINE, type Idee, type Question, type QuestionTag, type Rattachement, type Reponse, type ReponseVersion, type Tag } from '../db/types'
+import { renommerTag } from './actions'
 import { appliquer, construireEtat, type Etat } from './etat'
 import { grouper, IndexRecherche } from './recherche'
 
@@ -90,5 +91,63 @@ describe('performance sur 2 000 éléments', () => {
     expect(Math.max(...durees)).toBeLessThan(60)
     expect(incr).toBeLessThan(construction)
     expect(construction).toBeLessThan(1500)
+  })
+})
+
+/**
+ * F3, T6 (CA-75) : 2 000 questions, 300 tags, 6 000 liens ; « Tag 000 » porte 500 questions. Le renommage de ce tag ne
+ * réindexe que lui et ses 500 questions ; la frappe reste dans les mêmes seuils.
+ */
+function etatTags(): Etat {
+  const base = etat2000()
+  const d = '2026-12-01T10:00:00.000Z'
+  const r = alea(7)
+  const ecritures: Parameters<typeof appliquer>[0] = []
+  const ids = [...base.questions.keys()]
+  for (let i = 300; i < 2000; i++) {
+    const texte = `${MOTS[Math.floor(r() * MOTS.length)]} ${MOTS[Math.floor(r() * MOTS.length)]} ${i} ?`
+    ecritures.push({ table: 'questions', fiche: { id: `q${i}`, texte, creeLe: d, modifieLe: d } satisfies Question })
+    ids.push(`q${i}`)
+  }
+  const tags: Tag[] = Array.from({ length: 300 }, (_, i) => {
+    const nom = `Tag ${String(i).padStart(3, '0')} ${MOTS[i % MOTS.length]}`
+    return { id: `t${i}`, nom, cle: nom.toLowerCase(), creeLe: d, modifieLe: d }
+  })
+  for (const t of tags) ecritures.push({ table: 'tags', fiche: t })
+  const liens = new Map<string, QuestionTag>()
+  const lier = (t: number, q: string) => liens.set(`t${t}>${q}`, { id: `t${t}>${q}`, tagId: `t${t}`, questionId: q, creeLe: d, modifieLe: d })
+  for (let i = 0; i < 500; i++) lier(0, ids[i])
+  for (let k = 0; liens.size < 6000; k++) lier(1 + (k % 299), ids[(k * 7) % ids.length])
+  for (const l of liens.values()) ecritures.push({ table: 'questionTags', fiche: l })
+  return appliquer(ecritures, base)
+}
+
+describe('performance avec 300 tags et 6 000 liens (F3, T6)', () => {
+  it('frappe toujours rapide ; renommer un tag de 500 questions ne réindexe que 501 documents', () => {
+    const etat = etatTags()
+    const index = new IndexRecherche()
+    const construction = mesurer(() => index.synchroniser(etat))
+    expect(index.taille).toBe(2000 + 1700 + 300)
+
+    index.chercher('raison')
+    const frappes = ['t', 'ta', 'tag', 'tag 0', 'sant', 'santé', 'snaté', 'tranhcer', 'conscience libre', 'zzzz']
+    const durees = frappes.map((f) => mesurer(() => grouper(index.chercher(f))))
+    const moyenne = durees.reduce((a, b) => a + b, 0) / durees.length
+    expect(grouper(index.chercher('sante')).get('tag')!.length).toBeGreaterThan(0)
+
+    const apres = appliquer(renommerTag(etat, 't0', 'Xylophonique'), etat)
+    const renommage = mesurer(() => index.synchroniser(apres))
+    expect(index.derniersChangements).toBe(501)
+    expect(index.chercher('xylophonique', { types: ['question'] }).length).toBe(500)
+    expect(index.chercher('xylophonique', { types: ['tag'] }).map((t) => t.id)).toEqual(['t0'])
+
+    console.info(
+      `[perf recherche tags] construction ${construction.toFixed(1)} ms · frappe moyenne ${moyenne.toFixed(1)} ms · ` +
+        `pire ${Math.max(...durees).toFixed(1)} ms · renommage (500 questions) ${renommage.toFixed(1)} ms`,
+    )
+    expect(moyenne).toBeLessThan(25)
+    expect(Math.max(...durees)).toBeLessThan(60)
+    expect(renommage).toBeLessThan(construction)
+    expect(construction).toBeLessThan(2500)
   })
 })

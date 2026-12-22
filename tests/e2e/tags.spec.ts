@@ -285,3 +285,84 @@ test.describe('Vue Tag et écran Tags, en lecture (CA-61, CA-67, CA-68)', () => 
     await expect(page.getByRole('list', { name: 'Tes tags' })).toBeVisible()
   })
 })
+
+/* ------------------------------------------------------------------ T6 : Chercher */
+
+const groupeChercher = (page: Page, nom: RegExp) => page.getByRole('region', { name: nom })
+
+async function chercher(page: Page, texte: string) {
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Chercher' }).click()
+  const c = page.getByRole('searchbox', { name: 'Chercher' })
+  await expect(c).toBeFocused()
+  await c.fill(texte)
+}
+
+test.describe('Tags dans Chercher (CA-66, DT9)', () => {
+  test('« santé », « sante », « snaté » → le tag (compteur, ouvre sa vue) puis ses questions avec l’étiquette surlignée (essai du plan T6)', async ({ page }) => {
+    await taguer(page, MACHINE, ['Santé'])
+    await taguer(page, CONSCIENCE, ['Santé', 'Couple'])
+    await page.goto('/#/')
+    await page.reload()
+
+    for (const requete of ['santé', 'SANTE', 'snaté']) {
+      await chercher(page, requete)
+      const tags = groupeChercher(page, /^Tags \(1\)/)
+      await expect(tags).toBeVisible()
+      await expect(tags.getByRole('button')).toHaveCount(1)
+      await expect(tags.getByRole('button')).toHaveAccessibleName(/^Tag\s?:\s?Santé\s+2\squestions$/)
+      await expect(tags.locator('.puce-tag mark')).toHaveText('Santé')
+      // Les groupes : Tags avant Questions.
+      expect((await page.getByRole('heading', { level: 2 }).allTextContents()).map(sp).slice(0, 2)).toEqual(['Tags (1)', 'Questions (3)'])
+      const questions = groupeChercher(page, /^Questions \(3\)/)
+      // Les deux questions taguées portent l'étiquette surlignée (« Tag : » pour VoiceOver) ; celle trouvée par son texte, non.
+      const machine = questions.getByRole('button', { name: /machine biologique/ })
+      await expect(machine.locator('.tags-ligne .tag')).toHaveText(/Tag\s:\sSanté/)
+      await expect(machine.locator('.tags-ligne .tag mark')).toHaveText('Santé')
+      await expect(questions.getByRole('button', { name: /conscience/ }).locator('.tags-ligne .tag')).toHaveCount(1)
+      await expect(questions.getByRole('button', { name: /corps et de sa santé/ }).locator('.tags-ligne')).toHaveCount(0)
+    }
+
+    // Toucher le tag → sa vue ; retour → Chercher avec la recherche.
+    await groupeChercher(page, /^Tags \(1\)/).getByRole('button').click()
+    await expect(page.locator('#titre-ecran')).toHaveText('Santé')
+    await expect(page.getByText('2 questions', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Retour : Chercher' }).click()
+    await expect(page.getByRole('searchbox', { name: 'Chercher' })).toHaveValue('snaté')
+    await expect(groupeChercher(page, /^Tags \(1\)/)).toBeVisible()
+  })
+
+  test('retirer le tag d’une question, en créer un sur une autre : Chercher suit sans rechargement', async ({ page }) => {
+    await taguer(page, MACHINE, ['Philosophie'])
+    await taguer(page, CONSCIENCE, ['Philosophie'])
+    await chercher(page, 'philosophie')
+    await expect(groupeChercher(page, /^Questions \(2\)/)).toBeVisible()
+    await expect(groupeChercher(page, /^Tags \(1\)/)).toContainText('2 questions')
+
+    // Retrait sur « conscience » (feuille des tags), retour sur Chercher.
+    await ouvrirQuestion(page, CONSCIENCE)
+    await ouvrirFeuille(page)
+    await feuille(page).getByRole('button', { name: 'Retirer « Philosophie »' }).click()
+    await expect(etat(page)).toContainText('retiré')
+    await feuille(page).getByRole('button', { name: 'Terminé' }).click()
+    await chercher(page, 'philosophie')
+    await expect(groupeChercher(page, /^Questions \(1\)/)).toBeVisible()
+    await expect(groupeChercher(page, /^Tags \(1\)/)).toContainText('1 question')
+
+    // Nouveau tag : aussitôt cherchable.
+    await taguer(page, 'seed-vie', ['Ornithologie'])
+    await chercher(page, 'ornitologie')
+    await expect(groupeChercher(page, /^Tags \(1\)/)).toContainText('Ornithologie')
+    await expect(groupeChercher(page, /^Questions \(1\)/)).toContainText("Qu'est-ce que la vie")
+  })
+
+  test('320×568 : résultats avec tags sans débordement, cibles ≥ 44 px, nom de 40 caractères', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const long = 'Anticonstitutionnellementxyzabcdefghijk'
+    await taguer(page, MACHINE, [long])
+    await chercher(page, 'anticonstitutionnellement')
+    await expect(groupeChercher(page, /^Tags \(1\)/)).toBeVisible()
+    await expect(groupeChercher(page, /^Questions \(1\)/).locator('.tags-ligne .tag')).toBeVisible()
+    expect(await debordement(page)).toBeLessThanOrEqual(0)
+    expect(await tropPetits(page)).toEqual([])
+  })
+})
