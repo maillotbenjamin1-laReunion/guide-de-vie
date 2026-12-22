@@ -230,10 +230,15 @@ test.describe('Vue Tag et écran Tags, en lecture (CA-61, CA-67, CA-68)', () => 
     await expect(page.getByText('3 questions', { exact: true })).toBeVisible()
     const lignes = listeVue(page).getByRole('button')
     await expect(lignes).toHaveCount(3)
-    const textes = (await lignes.allInnerTexts()).map(sp)
-    expect(textes[0]).toBe('Comment prendre soin de son corps et de sa santé ? Pas encore répondue')
-    expect(textes[1]).toBe("L'être humain n'est-il qu'une machine biologique ? Pas encore répondue")
-    expect(textes[2]).toMatch(/^Qu'est-ce que la vie \? .*Un processus chimique$/)
+    // Lecture qui patiente : `innerText` d'une ligne `content-visibility: auto` vaut "" tant que le navigateur n'a pas
+    // fait le rendu qui décide de sa visibilité (juste après l'insertion) ; `allInnerTexts()` lu trop tôt rendait [""].
+    await expect
+      .poll(async () => (await lignes.allInnerTexts()).map(sp))
+      .toEqual([
+        'Comment prendre soin de son corps et de sa santé ? Pas encore répondue',
+        "L'être humain n'est-il qu'une machine biologique ? Pas encore répondue",
+        expect.stringMatching(/^Qu'est-ce que la vie \? .*Un processus chimique$/),
+      ])
     await expect(filtres(page).getByRole('button', { name: 'Toutes (3)' })).toHaveAttribute('aria-pressed', 'true')
     await expect(filtres(page).getByRole('button', { name: 'Je ne sais pas (0)' })).toBeDisabled()
     await filtres(page).getByRole('button', { name: 'Pas répondues (2)' }).click()
@@ -254,7 +259,7 @@ test.describe('Vue Tag et écran Tags, en lecture (CA-61, CA-67, CA-68)', () => 
     await ligneTags.click()
     await expect(page.locator('#titre-ecran')).toHaveText('Tags')
     const liste = page.getByRole('list', { name: 'Tes tags' })
-    expect((await liste.locator('[data-tag]').allInnerTexts()).map(sp)).toEqual(['Santé 3 questions'])
+    await expect.poll(async () => (await liste.locator('[data-tag]').allInnerTexts()).map(sp)).toEqual(['Santé 3 questions'])
     await liste.locator('[data-tag]').click()
     await expect(page.locator('#titre-ecran')).toHaveText('Santé')
     await expect(page.getByRole('button', { name: 'Retour : Tags' })).toBeVisible()
