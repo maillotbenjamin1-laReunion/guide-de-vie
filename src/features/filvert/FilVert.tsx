@@ -8,7 +8,7 @@ import { Ecran } from '../../ui/Ecran'
 import { cheminQuestion } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
 import { Introuvable } from '../bientot/Bientot'
-import { BandeauContradictions } from '../contradictions/Marques'
+import { LigneContradictions } from '../contradictions/Marques'
 import { TaVerite } from '../science/TaVerite'
 import { ArbreFilVert } from './Arbre'
 import { EncoreOuvertes } from './EncoreOuvertes'
@@ -20,7 +20,7 @@ import { guillemets } from '../../ui/texte'
  * Onglet Fil vert (CA-31 à CA-35) : « ce que je pense aujourd'hui », les réponses n°1 de question en question
  * depuis les grandes questions, sur 2 niveaux, puis « N questions plus loin » ; tout déplier / tout replier ;
  * questions encore ouvertes regroupées en fin de liste (« Encore ouvertes (N) », CA-32) ; bilan daté en bas.
- * Bandeau « N contradictions à trancher » en haut (CA-38), puis « Ta vérité » (CA-S8).
+ * Ligne « Contradictions (N) » en haut (F6, CA-101), puis « Ta vérité » (CA-S8).
  */
 export function FilVert() {
   const etat = useDonnees()
@@ -36,8 +36,9 @@ export function FilVert() {
   return (
     <Ecran titre="Fil vert">
       <p className="doux">Ce que je pense aujourd'hui : mes réponses n°1, de question en question.</p>
-      <BandeauContradictions />
-      {/* Résumé « Ta vérité » (CA-S8, Design D9.6) en haut, sous le bandeau éventuel (décision de B, 2026-12-21). */}
+      {/* Ligne permanente « Contradictions (N) », même à 0 (F6, CA-101) : remplace le bandeau sur cet onglet. */}
+      <LigneContradictions />
+      {/* Résumé « Ta vérité » (CA-S8, Design D9.6) en haut, sous la ligne des contradictions (CA-31 révisé). */}
       {racines.length > 0 && <TaVerite etat={etat} />}
       {racines.length === 0 ? (
         <div className="note">Pas encore de grande question. Ajoute-en depuis l'Accueil : ton fil vert part de là.</div>

@@ -6,7 +6,7 @@ import { Astuce } from './features/astuces/Astuce'
 import { Astuces } from './features/astuces/Astuces'
 import { Introuvable } from './features/bientot/Bientot'
 import { Chercher } from './features/chercher/Chercher'
-import { Contradictions } from './features/contradictions/Contradictions'
+import { chargeurContradictions } from './features/contradictions/acces'
 import { BrancheFilVert, FilVert } from './features/filvert/FilVert'
 import { Idees } from './features/idees/Idees'
 import { chargeurHistorique } from './features/question/accesHistorique'
@@ -50,6 +50,15 @@ function RouteHistorique({ id }: { id: string }) {
   )
 }
 
+/** Écran Contradictions : chunk paresseux (F6 C1, CA-105). */
+function RouteContradictions() {
+  return (
+    <EcranParesseux chargeur={chargeurContradictions} titre="Contradictions">
+      {(m) => <m.Contradictions />}
+    </EcranParesseux>
+  )
+}
+
 function RouteVueTag({ id }: { id: string }) {
   const etat = useDonnees()
   return (
@@ -75,7 +84,7 @@ export function Routes() {
       <Route path="/q/:id">{(p) => <Question key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/r/:id">{(p) => <Reponse key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/filvert" component={FilVert} />
-      <Route path="/contradictions" component={Contradictions} />
+      <Route path="/contradictions" component={RouteContradictions} />
       <Route path="/filvert/:id">{(p) => <BrancheFilVert key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/astuces" component={Astuces} />
       <Route path="/a/:id">{(p) => <Astuce key={p.id} id={decoderId(p.id)} />}</Route>

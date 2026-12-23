@@ -178,6 +178,13 @@ export const PREMIERE_LIGNE = 'Tu m’aides à approfondir ma réflexion personn
 
 export const NIVEAUX_PROMPT = 'Établi, Bien soutenu, Débattu, Hypothèse, Contredit par les preuves, Hors du champ de la science'
 
+/**
+ * F6 : consigne stricte des contradictions, la même pour Approfondir et « Chercher avec l'IA » (un seul endroit à
+ * régler quand on aura de vraies réponses) : vraies contradictions seulement, au plus 10, une phrase d'explication.
+ */
+export const CONSIGNE_CONTRADICTIONS =
+  'Ne retiens que de vraies contradictions : deux réponses qui ne peuvent pas être vraies en même temps. Pas de simples tensions, nuances ou différences d’accent. Au plus 10, les plus fortes d’abord. Explique chacune en une seule phrase. S’il n’y en a aucune, écris « - aucune ».'
+
 /** Lignes d'exemple du format (une par section) : l'analyse les ignore si l'IA les recopie. */
 export const EXEMPLES = {
   precision: 'une version plus précise de ma question',
@@ -216,6 +223,7 @@ export function construirePrompt(ctx: ContexteApprofondir, options: Options, inc
   if (o.objections) L.push(`- des objections à ${cibleVisee}`)
   if (o.contradictions) L.push(`- les réponses de mon fil vert qui contredisent ${cibleVisee}`)
   if (o.science) L.push(surReponse ? '- ce qu’en dit la science sur la réponse à approfondir' : '- ce qu’en dit la science sur chacune de mes réponses numérotées')
+  if (o.contradictions) L.push('', CONSIGNE_CONTRADICTIONS)
   if (o.science)
     L.push(
       '',

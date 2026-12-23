@@ -5,6 +5,7 @@ import { donneesDepuisEtat } from '../sauvegarde'
 import { etatApprofondir } from '../../test/approfondir'
 import {
   aucuneOption,
+  CONSIGNE_CONTRADICTIONS,
   construirePrompt,
   contexteApprofondir,
   OPTIONS_PAR_DEFAUT,
@@ -111,6 +112,21 @@ describe('construirePrompt (SPEC §4)', () => {
     expect(p).not.toContain('fil vert (ce que je pense')
     expect(p).not.toContain('libre arbitre')
     expect(p).not.toContain('### CONTRADICTIONS')
+  })
+
+  it('consigne stricte des contradictions (F6, CA-113) : après la liste « Propose-moi », seulement si demandées', () => {
+    const ctx = contexteApprofondir(etatApprofondir(), { type: 'question', id: 'machine' })!
+    const avec = construirePrompt(ctx, tout, true)
+    expect(avec).toContain(CONSIGNE_CONTRADICTIONS)
+    expect(CONSIGNE_CONTRADICTIONS).toMatch(/^Ne retiens que de vraies contradictions/)
+    expect(CONSIGNE_CONTRADICTIONS).toContain('Au plus 10, les plus fortes d’abord.')
+    expect(CONSIGNE_CONTRADICTIONS).toContain('écris « - aucune »')
+    const i = avec.indexOf(CONSIGNE_CONTRADICTIONS)
+    expect(i).toBeGreaterThan(avec.indexOf('- les réponses de mon fil vert qui contredisent'))
+    expect(i).toBeLessThan(avec.indexOf('### CONTRADICTIONS'))
+    // Fil vert non inclus : pas de contradictions, donc pas de consigne.
+    expect(construirePrompt(ctx, tout, false)).not.toContain(CONSIGNE_CONTRADICTIONS)
+    expect(construirePrompt(ctx, { ...tout, contradictions: false }, true)).not.toContain(CONSIGNE_CONTRADICTIONS)
   })
 
   it('seules les sections cochées figurent', () => {

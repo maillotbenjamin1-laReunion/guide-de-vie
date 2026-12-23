@@ -173,12 +173,17 @@ const schemaClassementVersion: z.ZodType<ClassementVersion> = z.object({
   raison: z.string().optional(),
   creeLe: date,
 })
+/**
+ * F6 : longueur maximale du « Pourquoi » d'un lien « contredit » à l'import (`note`, champ du format 1 ; l'appli
+ * n'écrit jamais plus de `NOTE_CONTRADICTION_MAX` = 500 caractères). Borne sans changement de format.
+ */
+export const NOTE_IMPORT_MAX = 1000
 const schemaContradiction: z.ZodType<Contradiction> = z
   .object({
     id,
     a: id,
     b: id,
-    note: z.string().optional(),
+    note: z.string().max(NOTE_IMPORT_MAX).optional(),
     via: via.optional(),
     evenements,
     ...modifiable,

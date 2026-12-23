@@ -264,7 +264,7 @@ describe('double tap sur les actions qui écrivent sans formulaire : une seule �
   })
 
   it('« Ce n’est plus une contradiction » (écran Contradictions)', async () => {
-    const { avant } = await ouvrirSur('#/contradictions', /^Contradictions/)
+    const { avant } = await ouvrirSur('#/contradictions', /^Contradictions \(/)
     await tapsRepetes(screen.getByRole('button', { name: /^Ce n'est plus une contradiction/ }))
     await uneSeuleEcriture(avant)
   })

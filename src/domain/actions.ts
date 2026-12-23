@@ -523,11 +523,15 @@ export function ecarterReponse(etat: Etat, reponseId: string, ctx: Contexte = co
 
 /* ---------- Contradictions (CA-36, CA-38) ---------- */
 
+/** F6 : longueur maximale du « Pourquoi » écrit sur un lien « contredit » (l'analyse borne déjà l'explication à 500). */
+export const NOTE_CONTRADICTION_MAX = 500
+
 /**
  * « Marquer une contradiction » entre deux réponses (CA-36) : un seul lien, sans sens, à id déterministe `a~b`
  * trié (le même sur tous les appareils : pas de doublon à la fusion). Un lien retiré puis remarqué reprend la même
  * fiche (sans `supprimeLe`, daté de maintenant), comme un rangement.
  * À simuler avant d'écrire (`nouvellesApres`) : l'alerte de CA-37 s'affiche si le lien devient actif.
+ * `note` (F6, CA-104) : explication de l'IA (« Pourquoi, selon l'IA »), seulement depuis Approfondir.
  */
 export function marquerContradiction(
   etat: Etat,
@@ -535,6 +539,7 @@ export function marquerContradiction(
   autreId: string,
   ctx: Contexte = contexteParDefaut,
   via: Via = 'saisie',
+  note?: string,
 ): Ecritures {
   reponseOuErreur(etat, reponseId)
   reponseOuErreur(etat, autreId)
@@ -544,12 +549,21 @@ export function marquerContradiction(
   const ancien = etat.contradictions.get(id)
   const now = ctx.maintenant()
   if (ancien && !ancien.supprimeLe) throw new ErreurAction('Elles sont déjà marquées comme contradictoires.')
+  // F6 (CA-104) : « Pourquoi » donné par l'IA, sur une ligne et borné ; absent (marqué à la main) = pas de `note`.
+  const pourquoi = note?.replace(/\s+/g, ' ').trim().slice(0, NOTE_CONTRADICTION_MAX).trim()
+  const avecNote = pourquoi ? { note: pourquoi } : {}
   if (ancien) {
-    const { supprimeLe: _retire, ...reste } = ancien
+    // Reprise d'un lien retiré : l'ancienne explication est remplacée par la nouvelle, ou retirée (jamais gardée).
+    const { supprimeLe: _retire, note: _ancienne, ...reste } = ancien
     const evenements = evenementsApresReprise(ancien)
-    return [{ table: 'contradictions', fiche: { ...reste, a, b, via, evenements, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) } }]
+    return [
+      {
+        table: 'contradictions',
+        fiche: { ...reste, a, b, via, ...avecNote, evenements, creeLe: now, modifieLe: modifieApres(ancien.modifieLe, now) },
+      },
+    ]
   }
-  return [{ table: 'contradictions', fiche: { id, a, b, via, creeLe: now, modifieLe: now } }]
+  return [{ table: 'contradictions', fiche: { id, a, b, via, ...avecNote, creeLe: now, modifieLe: now } }]
 }
 
 /** « Ce n'est plus une contradiction » (CA-38) : retrait logique, daté (l'historique le garde). */

@@ -3,7 +3,7 @@ import { RACINE, type Proposition } from '../../db/types'
 import type { ContexteApprofondir } from '../../domain/approfondir/prompt'
 import { cle } from '../../domain/approfondir/analyse'
 import { destination, etatCaseDepart, texteCaseDepart } from '../../domain/approfondir/precisions'
-import { empechement, questionObjection } from '../../domain/approfondir/propositions'
+import { questionObjection } from '../../domain/approfondir/propositions'
 import { questionActive } from '../../domain/questions'
 import { classementEffectif, rang as rangDe } from '../../domain/classement'
 import { fmtJourAnnee } from '../../domain/dates'
@@ -18,6 +18,8 @@ import { IndicateurScience } from '../../ui/IndicateurScience'
 import { SelecteurReponse } from '../../ui/Selecteur'
 import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { FeuilleEvaluation } from '../science/FeuilleEvaluation'
+import { CarteContradiction } from './CarteContradiction'
+import { Gabarit } from './Gabarit'
 import { TYPES } from './textes'
 
 const court = (t: string, n = 48) => couper(surUneLigne(t), n)
@@ -120,90 +122,6 @@ function CarteDecidee({ p, focus, onAnnuler }: { p: Proposition; focus: boolean;
   )
 }
 
-/** Gabarit commun : entête, « existe déjà », corps, empêchement, Rejeter / Accepter. */
-function Gabarit({
-  p,
-  k,
-  n,
-  titre,
-  focus,
-  libelleAccepter = 'Accepter',
-  existe = 'existe déjà',
-  departId,
-  onDecider,
-  children,
-}: {
-  p: Proposition
-  k: number
-  n: number
-  titre: string
-  focus: boolean
-  libelleAccepter?: string
-  /** Libellé de « existe déjà » (F5 : « existe déjà : c'est la question de départ »). */
-  existe?: string
-  /** F5 : question de départ des versions plus précises (empêchement si elle a disparu). */
-  departId?: string
-  onDecider: (d: Proposition['decision']) => void
-  children: ReactNode
-}) {
-  const etat = useDonnees()
-  const id = useId()
-  const accepter = useRef<HTMLButtonElement>(null)
-  const rejeter = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (focus) accepter.current?.focus()
-  }, [focus])
-  const empeche = empechement(p, etat, departId)
-  // Contradiction déjà marquée : l'accepter ne ferait rien, un seul bouton « Rejeter » (Design, phase 2).
-  const seulRejeter = p.existeDeja && p.type === 'contradiction'
-  useEffect(() => {
-    if (focus && seulRejeter) rejeter.current?.focus()
-  }, [focus, seulRejeter])
-  return (
-    <li className="carte prop">
-      <p className="prop-entete">
-        <span>{titre}</span>
-        <span>
-          {k} sur {n}
-        </span>
-      </p>
-      {p.existeDeja && (
-        <p>
-          <span className="tag petit doux">{existe}</span>
-        </p>
-      )}
-      {children}
-      {empeche && !seulRejeter && (
-        <p className="petit prop-empeche" id={`${id}-e`}>
-          {empeche}
-        </p>
-      )}
-      <div className="rangee-btn prop-actions">
-        <button
-          ref={rejeter}
-          type="button"
-          className={p.existeDeja ? 'btn btn-principal' : 'btn'}
-          onClick={() => onDecider('rejetee')}
-        >
-          Rejeter
-        </button>
-        {!seulRejeter && (
-        <button
-          ref={accepter}
-          type="button"
-          className={p.existeDeja ? 'btn' : 'btn btn-principal'}
-          disabled={!!empeche}
-          aria-describedby={empeche ? `${id}-e` : undefined}
-          onClick={() => onDecider('acceptee')}
-        >
-          {libelleAccepter}
-        </button>
-        )}
-      </div>
-    </li>
-  )
-}
-
 /**
  * Carte d'une proposition (CA-44 ; Design D4 « Cartes Accepter / Rejeter », maquette l. 891-903, schéma 5c).
  * Tout texte vient de l'IA : rendu comme texte brut, jamais interprété.
@@ -214,6 +132,9 @@ export function CarteProposition(props: PropsCarte) {
   const [feuille, setFeuille] = useState<'texte' | 'changer' | null>(null)
   if (p.decision) return <CarteDecidee p={p} focus={focus} onAnnuler={() => onDecider(null)} />
   if (p.type === 'science') return <CarteScienceProposition {...props} />
+  // F6 (CA-113, I6) : carte à deux côtés, la même que pour « Chercher avec l'IA ».
+  if (p.type === 'contradiction')
+    return <CarteContradiction p={p} k={k} n={n} focus={focus} entete={TYPES.contradiction} onDecider={onDecider} />
 
   const modifierTexte = (
     <button type="button" className="btn-texte petit" onClick={() => setFeuille('texte')}>
@@ -231,19 +152,6 @@ export function CarteProposition(props: PropsCarte) {
       <>
         <p className="prop-texte texte-libre">{guillemets(p.texte)}</p>
         {modifierTexte}
-      </>
-    )
-  } else if (p.type === 'contradiction') {
-    const qAutre = etat.reponses.get(p.autreReponse ?? '')?.questionId
-    corps = (
-      <>
-        <p className="prop-texte texte-libre">
-          Ta réponse {guillemets(court(texteReponse(etat, p.reponseVisee ?? ''), 60))} ⟷ {guillemets(texteReponse(etat, p.autreReponse ?? ''))}
-        </p>
-        <p className="petit doux texte-libre">
-          {(qAutre && etat.questions.get(qAutre)?.texte) || ''}
-          {p.explication ? ` — ${p.explication}` : ''}
-        </p>
       </>
     )
   } else {
@@ -293,7 +201,6 @@ export function CarteProposition(props: PropsCarte) {
         n={n}
         titre={titre}
         focus={focus}
-        libelleAccepter={p.type === 'contradiction' ? 'Marquer contredit' : 'Accepter'}
         existe={existe}
         departId={p.type === 'precision' ? ctx.questionId : undefined}
         onDecider={onDecider}

@@ -88,6 +88,9 @@ const titre = (page: Page, texte: string | RegExp) => page.getByRole('heading', 
 const toast = (page: Page, texte: string | RegExp) => page.getByRole('status').filter({ hasText: texte })
 const alerte = (page: Page) => page.getByRole('alertdialog', { name: 'Contradiction dans ton fil vert' })
 const bandeau = (page: Page) => page.locator('.alerte').filter({ hasText: /à trancher/ })
+/** F6 (CA-101) : ligne permanente « Contradictions (N) » de l'onglet Fil vert (à la place du bandeau). */
+const ligneContra = (page: Page) => page.locator('.ligne-contra .ligne-lien')
+const DEFINITION = /^Une contradiction, ce sont deux réponses de ton fil vert/
 const GARDER = 'Garder les deux, je tranche plus tard'
 const ANNULER = 'Annuler mon changement'
 
@@ -309,10 +312,11 @@ test.describe('Marquer une contradiction (CA-36)', () => {
     await nav(page).getByRole('button', { name: 'Accueil' }).click()
     await expect(bandeau(page)).toBeVisible()
     await expect(bandeau(page)).toContainText('1 contradiction à trancher')
-    // Fil vert.
+    // Fil vert : la ligne « Contradictions (1) · à trancher » remplace le bandeau (F6, CA-101).
     await nav(page).getByRole('button', { name: 'Fil vert' }).click()
     await expect(titre(page, 'Fil vert')).toBeVisible()
-    await expect(bandeau(page)).toContainText('1 contradiction à trancher')
+    await expect(ligneContra(page)).toHaveAccessibleName('Contradictions : 1 à trancher')
+    await expect(bandeau(page)).toHaveCount(0)
     const t = await filVertTextes(page)
     expect(t.filter((x) => x.endsWith('⚠')).map((x) => x.replace(' ⚠', '')).sort()).toEqual([TXT.h1, TXT.l1].sort())
     // Les autres n°1 n'ont pas de marque.
@@ -448,7 +452,7 @@ test.describe('Alerte avant écriture : Réordonner (CA-37)', () => {
     await nav(page).getByRole('button', { name: 'Accueil' }).click()
     await expect(bandeau(page)).toContainText('1 contradiction à trancher')
     await nav(page).getByRole('button', { name: 'Fil vert' }).click()
-    await expect(bandeau(page)).toContainText('1 contradiction à trancher')
+    await expect(ligneContra(page)).toHaveAccessibleName('Contradictions : 1 à trancher')
     expect((await filVertTextes(page)).filter((x) => x.endsWith('⚠')).map((x) => x.replace(' ⚠', '')).sort()).toEqual([TXT.h1, TXT.l2].sort())
   })
 
@@ -787,17 +791,18 @@ test.describe('Alerte avant écriture : sous-questions et rangements', () => {
 /* ------------------------------------------------------------------ CA-38 : bandeaux et écran */
 
 test.describe('Bandeaux et écran Contradictions (CA-38)', () => {
-  test('aucune contradiction : pas de bandeau, écran vide avec sa note', async ({ page }) => {
+  test('aucune contradiction : pas de bandeau, ligne « Contradictions (0) » sur le Fil vert, écran vide qui explique', async ({ page }) => {
     await injecter(page, base())
     await expect(bandeau(page)).toHaveCount(0)
     await nav(page).getByRole('button', { name: 'Fil vert' }).click()
     await expect(bandeau(page)).toHaveCount(0)
+    await expect(ligneContra(page)).toHaveAccessibleName('Contradictions : aucune')
     await aller(page, '/contradictions')
     await expect(titre(page, 'Contradictions (0)')).toBeVisible()
-    await expect(page.getByText('Aucune contradiction dans ton fil vert.')).toBeVisible()
+    await expect(page.getByText(DEFINITION)).toBeVisible()
   })
 
-  test('Accueil : bandeau avant la saisie express, « Voir » ouvre l\'écran ; même chose depuis le Fil vert', async ({ page }) => {
+  test('Accueil : bandeau avant la saisie express, « Voir » ouvre l\'écran ; depuis le Fil vert, la ligne « Contradictions (1) »', async ({ page }) => {
     await injecter(page, base({ liens: [lien(ID.l1, ID.h1)] }))
     await expect(bandeau(page)).toContainText('1 contradiction à trancher')
     const ordre = await page.evaluate(() => {
@@ -809,8 +814,8 @@ test.describe('Bandeaux et écran Contradictions (CA-38)', () => {
     await bandeau(page).getByRole('button', { name: 'Voir les contradictions' }).click()
     await expect(titre(page, 'Contradictions (1)')).toBeVisible()
     await nav(page).getByRole('button', { name: 'Fil vert' }).click()
-    await expect(bandeau(page)).toContainText('1 contradiction à trancher')
-    await bandeau(page).getByRole('button', { name: 'Voir les contradictions' }).click()
+    await expect(bandeau(page)).toHaveCount(0)
+    await ligneContra(page).click()
     await expect(titre(page, 'Contradictions (1)')).toBeVisible()
   })
 
@@ -834,7 +839,7 @@ test.describe('Bandeaux et écran Contradictions (CA-38)', () => {
     await page.getByRole('button', { name: new RegExp(`^Ce n'est plus une contradiction : « ${TXT.h1}|^Ce n'est plus une contradiction : « ${TXT.l1}`) }).click()
     await expect(toast(page, 'Lien « contredit » retiré')).toBeVisible()
     await expect(titre(page, 'Contradictions (0)')).toBeVisible()
-    await expect(page.getByText('Aucune contradiction dans ton fil vert.')).toBeVisible()
+    await expect(page.getByText(DEFINITION)).toBeVisible()
     await expect(page.locator('#titre-ecran')).toBeFocused()
     const l = (await dump(page)).contradictions
     expect(l).toHaveLength(1)
@@ -910,6 +915,8 @@ test.describe('Historique : « contradiction marquée / retirée » (CA-30)', ()
 
   test('la marque est une seule entrée par lien et le retrait vient après (ordre chronologique)', async ({ page }) => {
     await injecter(page, base({ liens: [lien(ID.l2, ID.h1, { supprimeLe: '2026-12-11T10:00:00.000Z', modifieLe: '2026-12-11T10:00:00.000Z' })] }), '/#/q/seed-libre-arbitre/historique')
+    // Écran Historique chargé à la demande : attendre son contenu avant de lire le texte (innerText ne patiente pas).
+    await expect(page.locator('main')).toContainText('contradiction retirée')
     const txt = await page.locator('main').innerText()
     expect(txt.match(/contradiction marquée/g)).toHaveLength(1)
     expect(txt.match(/contradiction retirée/g)).toHaveLength(1)
@@ -940,6 +947,8 @@ test.describe('Deux appareils (CA-8)', () => {
   }
   const nbActives = async (page: Page) => {
     await aller(page, '/contradictions')
+    // Écran chargé à la demande (F6, CA-105) : attendre le titre avec son compteur.
+    await expect(page.locator('h1').first()).toHaveText(/\(\d+\)/)
     return Number(/\((\d+)\)/.exec((await page.locator('h1').first().innerText()) ?? '')?.[1])
   }
 

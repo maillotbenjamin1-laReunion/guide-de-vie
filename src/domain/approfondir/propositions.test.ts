@@ -18,6 +18,7 @@ import {
   ecrituresPropositions,
   empechement,
   marquerDoublons,
+  CONTRADICTIONS_MAX,
   PROPOSITIONS_MAX,
   pourquoiSource,
   questionObjection,
@@ -253,6 +254,36 @@ describe('contradictions', () => {
   })
 })
 
+describe('contradictions : consigne stricte (F6, CA-113)', () => {
+  it(`au plus ${CONTRADICTIONS_MAX} cartes, dans l’ordre de l’IA ; les suivantes comptées « au-delà »`, () => {
+    const lignes = Array.from({ length: 13 }, (_, i) => `- F${(i % 3) + 1} | raison ${i + 1}`)
+    const a = analyse(`### QUESTIONS\n- Une question ?\n### CONTRADICTIONS\n${lignes.join('\n')}`)
+    const contra = a.propositions.filter((p) => p.type === 'contradiction')
+    expect(contra).toHaveLength(CONTRADICTIONS_MAX)
+    expect(contra.map((p) => p.explication)).toEqual(Array.from({ length: 10 }, (_, i) => `raison ${i + 1}`))
+    expect(a.propositions.filter((p) => p.type === 'question')).toHaveLength(1)
+    expect(a.auDela).toBe(3)
+    expect(a.ignorees).toBe(0)
+  })
+
+  it('« - aucune » : ni carte, ni ligne ignorée', () => {
+    const a = analyse('### QUESTIONS\n- Une question ?\n### CONTRADICTIONS\n- aucune')
+    expect(resume(a.propositions)).toEqual(['question Une question ?'])
+    expect(a.ignorees).toBe(0)
+    expect(a.auDela).toBe(0)
+  })
+
+  it('l’explication devient la note du lien ; sans explication, pas de note', () => {
+    const etat = etatApprofondir()
+    const ctx = contexteApprofondir(etat, SUR_MACHINE)!
+    const { propositions } = analyser('### CONTRADICTIONS\n- F1 | Si tout est déterminé, rien ne dépasse.\n- F2', ctx, etat)
+    const apres = appliquer(ecrituresPropositions(etat, 'machine', accepter(propositions), horloge()).ecritures, etat)
+    expect(apres.contradictions.get(idContradiction('m1', 'l1'))?.note).toBe('Si tout est déterminé, rien ne dépasse.')
+    expect(apres.contradictions.get(idContradiction('m1', 'v1'))).toBeDefined()
+    expect(apres.contradictions.get(idContradiction('m1', 'v1'))?.note).toBeUndefined()
+  })
+})
+
 describe('science', () => {
   it.each([
     ['- 1 | Établi | x', 'm1', 'etabli'],
@@ -440,8 +471,11 @@ describe('ecrituresPropositions (CA-44, CA-45, CA-S5)', () => {
     expect(v.pourquoi).toBe(pourquoiSource("Philip Goff, Galileo's Error, 2019"))
     expect(versionCourante(apres, ordre[4])!.pourquoi).toBe('')
 
-    // Contradiction : lien « contredit » via Approfondir.
-    expect(apres.contradictions.get(idContradiction('m1', 'v1'))?.via).toBe('approfondir')
+    // Contradiction : lien « contredit » via Approfondir, avec l'explication de l'IA comme « Pourquoi » (F6, CA-104).
+    expect(apres.contradictions.get(idContradiction('m1', 'v1'))).toMatchObject({
+      via: 'approfondir',
+      note: "Ta n°1 ici ne peut pas être testée, or c'est ton critère de vérité.",
+    })
 
     // Science : évaluation origine « ia », sources non vérifiées.
     const ev = evaluationCourante(apres, 'm1')!

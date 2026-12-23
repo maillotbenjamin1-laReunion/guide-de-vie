@@ -31,6 +31,7 @@ import { Ecran } from '../../ui/Ecran'
 import { cheminAstuce, cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
 import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
+import { PourquoiIA } from '../../ui/PourquoiIA'
 import { CorpsAstuce } from '../../ui/Resultats'
 import { SelecteurAstuce, SelecteurReponse } from '../../ui/Selecteur'
 import { MESSAGE_SOUTIEN } from '../astuces/textes'
@@ -286,6 +287,7 @@ export function Reponse({ id }: { id: string }) {
                   <CorpsLien etat={etat} reponseId={l.autre} horsFilVert={!l.active} aTrancher={l.active} />
                   <Icone nom="droite" />
                 </button>
+                <PourquoiIA texte={l.contradiction.note} />
                 <button
                   type="button"
                   className="btn-texte btn-retirer-contra"

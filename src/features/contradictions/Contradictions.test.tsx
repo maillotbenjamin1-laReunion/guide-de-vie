@@ -97,20 +97,21 @@ describe('alerte de contradiction (CA-37)', () => {
     // Accueil : bandeau (CA-38).
     await u.click(within(screen.getByRole('navigation', { name: 'Navigation principale' })).getByRole('button', { name: 'Accueil' }))
     expect(await screen.findByText('1 contradiction à trancher')).toBeInTheDocument()
-    // Fil vert : bandeau et marque d'alerte sur les deux réponses.
+    // Fil vert : ligne « Contradictions (1) · à trancher » (F6, CA-101, à la place du bandeau) et marque d'alerte sur les deux réponses.
     await u.click(within(screen.getByRole('navigation', { name: 'Navigation principale' })).getByRole('button', { name: 'Fil vert' }))
     await screen.findByRole('heading', { level: 1, name: 'Fil vert' })
-    expect(screen.getByText('1 contradiction à trancher')).toBeInTheDocument()
+    expect(screen.queryByText('1 contradiction à trancher')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Contradictions : 1 à trancher' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Fil vert :\s*Bêta\s*\(en contradiction\)$/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Fil vert :\s*Gamma\s*\(en contradiction\)$/ })).toBeInTheDocument()
 
-    await u.click(screen.getByRole('button', { name: 'Voir les contradictions' }))
+    await u.click(screen.getByRole('button', { name: 'Contradictions : 1 à trancher' }))
     await screen.findByRole('heading', { level: 1, name: 'Contradictions (1)' })
     expect(screen.getByRole('button', { name: /^Fil vert :\s*« Bêta ».*Qu'est-ce que la vie \? · n°1/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Fil vert :\s*« Gamma »/ })).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: "Ce n'est plus une contradiction : « Bêta » et « Gamma »" }))
-    expect(await screen.findByText('Aucune contradiction dans ton fil vert.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Contradictions (0)' })).toHaveFocus()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Contradictions (0)' })).toHaveFocus()
+    expect(screen.getByText(/^Une contradiction, ce sont deux réponses/)).toBeInTheDocument()
     expect((await db.contradictions.get('b~g'))?.supprimeLe).toBeTruthy()
   })
 

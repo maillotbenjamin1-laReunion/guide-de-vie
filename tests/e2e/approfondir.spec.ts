@@ -785,7 +785,8 @@ test.describe('Analyse de réponses réalistes (CA-43)', () => {
     await expect(carteDe(page, 'Harry Frankfurt')).toContainText('Source citée : Harry Frankfurt, Freedom of the Will, 1971')
     await expect(carteDe(page, 'Harry Frankfurt')).toContainText('non vérifiée')
     await expect(carteDe(page, 'illusion utile')).not.toContainText('Source citée') // « Source : aucune »
-    await expect(carteDe(page, 'Ta réponse « Nous sommes libres »')).toContainText(TXT.h1)
+    // Carte à deux côtés (F6, CA-113) : la réponse visée, « contredit », puis la réponse du fil vert.
+    await expect(carteDe(page, 'Contradiction avec ton fil vert').locator('.citation-rep')).toHaveText([/«\sNous sommes libres\s»/, new RegExp(TXT.h1)])
   })
 
   test('réponse de ChatGPT (phrase d\'intro, bloc ```markdown, puces *, conclusion) : 6 cartes, la conclusion n\'en fait pas une', async ({ page }) => {
@@ -1098,9 +1099,14 @@ test.describe('Étape 3/3 : décider chaque carte (CA-44)', () => {
     await interrupteurFilVert(page).check()
     await collerEtAnalyser(page, '### CONTRADICTIONS\n- F2 | Le hasard réel ne va pas avec un monde déterminé.')
     const c = carteDe(page, 'Contradiction avec ton fil vert')
-    await expect(c).toContainText(`Ta réponse « ${TXT.l2} » ⟷ « ${TXT.h1} »`)
-    await expect(c).toContainText(QT.hasard)
-    await expect(c).toContainText('Le hasard réel ne va pas avec un monde déterminé.')
+    // Carte à deux côtés (F6, CA-113) : l2 (hors fil vert) puis h1 (fil vert), « contredit », « Pourquoi, selon l'IA ».
+    const cotes = c.locator('.citation-rep')
+    await expect(cotes).toHaveCount(2)
+    await expect(cotes.nth(0)).toContainText(`« ${TXT.l2} »`)
+    await expect(cotes.nth(0)).toContainText('(hors fil vert)')
+    await expect(cotes.nth(1)).toContainText(`« ${TXT.h1} »`)
+    await expect(cotes.nth(1)).toContainText(QT.hasard)
+    await expect(c.locator('.contra-pourquoi')).toContainText("Pourquoi, selon l'IA : Le hasard réel ne va pas avec un monde déterminé.")
     await accepter(c, 'Marquer contredit')
     await expect(carteDe(page, /Acceptée/)).toContainText(`« ${TXT.l2} » ⟷ « ${TXT.h1} »`)
     await terminer(page, 1).click()
@@ -1108,10 +1114,18 @@ test.describe('Étape 3/3 : décider chaque carte (CA-44)', () => {
     await expect(toast(page, '1 ajout dans ton arbre')).toBeVisible()
     const liens = ((await dump(page)).contradictions ?? []).filter((l) => !l.supprimeLe)
     expect(liens).toHaveLength(1)
-    expect(liens[0]).toMatchObject({ id: [ID.l2, ID.h1].sort().join('~'), via: 'approfondir' })
+    expect(liens[0]).toMatchObject({
+      id: [ID.l2, ID.h1].sort().join('~'),
+      via: 'approfondir',
+      note: 'Le hasard réel ne va pas avec un monde déterminé.',
+    })
     await aller(page, `/r/${ID.l2}`)
     await expect(page.getByRole('heading', { level: 2, name: /Contredit \(1\)/ })).toBeVisible()
     await expect(page.locator('section[aria-labelledby="t-contredit"]')).toContainText('(hors fil vert)')
+    // « Pourquoi, selon l'IA » sur la vue réponse (F6, CA-104).
+    await expect(page.locator('section[aria-labelledby="t-contredit"] .contra-pourquoi')).toContainText(
+      "Pourquoi, selon l'IA : Le hasard réel ne va pas avec un monde déterminé.",
+    )
   })
 
   test('contradiction qui touche le fil vert : « Terminer » affiche l\'alerte, rien n\'est écrit avant ; « Annuler mon changement » n\'écrit rien et garde le tri', async ({ page }) => {
@@ -2148,10 +2162,12 @@ test.describe('Accessibilité et mobile (CA-54)', () => {
         await accepter(carteDe(page, 'Peut-on être responsable'))
         const e3 = await contrastes(['.prop-entete', '.prop-texte', '.prop .tag', '.sc-compare dt', '.citation', '.note-ia', '.prop .petit.doux', '.prop-faite .ok', '.prop-faite .btn-texte', '.pied .btn-principal', '.sc-a-verifier .btn'])
         for (const c of [...e1, ...e2, ...e3]) if (c.ratio >= 0) expect(c.ratio, `${c.s} (${mode})`).toBeGreaterThanOrEqual(4.5)
-        // Le vert est réservé au fil vert : aucune carte, aucun bouton d'Approfondir n'en utilise.
+        // Le vert est réservé au fil vert : aucune carte, aucun bouton d'Approfondir n'en utilise, sauf la réponse du
+        // fil vert citée dans une carte de contradiction (F6, Design DF6 : vert + pastille, comme dans l'alerte).
         const verts = await page.evaluate(() => {
           const sortie: string[] = []
           for (const el of document.querySelectorAll('.prop *, .prop, .pied *')) {
+            if (el.closest('.citation-rep .n1')) continue
             const cs = getComputedStyle(el)
             for (const p of [cs.color, cs.backgroundColor, cs.borderTopColor]) {
               const m = p.match(/[\d.]+/g)?.map(Number)

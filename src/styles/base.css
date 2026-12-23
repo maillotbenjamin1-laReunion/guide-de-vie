@@ -323,6 +323,23 @@ select.champ { min-height: 48px; }
 .liste-contredit .ligne-lien { padding-bottom: 0; }
 .liste-contredit .btn-retirer-contra { margin-left: 12px; font-size: .9375rem; }
 .rep-meta .attention { white-space: normal; }
+/* Contradictions F6 (Design DF2-DF4) : ligne permanente du Fil vert, « Pourquoi, selon l'IA : », hors fil vert. */
+.ligne-contra .ligne-lien { min-height: 48px; }
+.corps-contra { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: .25em; font-size: 1.0625rem; font-weight: 600; color: var(--texte); }
+.ligne-contra.a-trancher { background: var(--alerte-fond); border-color: transparent; }
+.ligne-contra .attention-texte { font-weight: 600; }
+.contra-pourquoi { margin: 0 16px; padding-left: 10px; border-left: 3px solid var(--bord-champ); font-size: .875rem; color: var(--texte); white-space: normal; overflow-wrap: anywhere; }
+.contra-pourquoi strong { font-weight: 600; }
+.alerte-corps .contra-pourquoi, .prop .contra-pourquoi { margin: 0; }
+.liste-contredit .contra-pourquoi { margin: 4px 12px 4px 16px; }
+.contra-entre-hors { padding: 0 16px; }
+.contra-trouver > * + *, .contra-hors > * + * { margin-top: 8px; }
+.contra-hors > h2 { text-transform: none; letter-spacing: 0; }
+.contra-vide > p + p { margin-top: 8px; }
+.contra-vide strong { color: var(--texte); font-weight: 600; }
+.citation-rep .rep-supprimee { color: var(--doux); font-style: italic; }
+.citation-rep .texte-libre { overflow-wrap: anywhere; }
+@media (forced-colors: active) { .contra-pourquoi { border-left-color: CanvasText; } }
 
 /* Ce qu'en dit la science (étape 10, Design D9) : jauge bleue, jamais de vert ; libellé toujours affiché. */
 .sc { display: inline-flex; align-items: center; gap: 6px; color: var(--texte); font-weight: 400; }

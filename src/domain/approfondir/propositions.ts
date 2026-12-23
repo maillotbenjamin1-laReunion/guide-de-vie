@@ -48,6 +48,8 @@ import { questionActive } from '../questions'
 
 /** Au plus 50 propositions (SPEC §4). */
 export const PROPOSITIONS_MAX = 50
+/** F6 (CA-113) : au plus 10 propositions de contradiction (la consigne le demande ; l'IA ne le respecte pas toujours). */
+export const CONTRADICTIONS_MAX = 10
 /** Longueur maximale du texte d'une proposition (question, réponse, objection). */
 export const TEXTE_MAX = 500
 /** Longueur maximale d'une source citée. */
@@ -225,6 +227,8 @@ export function analyser(texte: string, ctx: ContexteApprofondir, etat: Etat): A
   const lecture = lire(texte)
   let ignorees = lecture.ignorees
   const brutes: Omit<Proposition, 'id'>[] = []
+  let contradictions = 0
+  let auDelaContradictions = 0
   const base = { decision: null, modifiee: false } as const
   for (const el of lecture.elements) {
     const s = el.section
@@ -251,11 +255,19 @@ export function analyser(texte: string, ctx: ContexteApprofondir, etat: Etat): A
       }
       brutes.push({ ...base, type: 'objection', texte: texteDe(el.champs), reponseVisee: ctx.visee })
     } else if (s === 'contradiction') {
+      // F6 : la consigne stricte demande « - aucune » s'il n'y en a pas : ni carte, ni ligne ignorée.
+      if (estAucune(el.champs.join(' '))) continue
       const c = ctx.visee ? lireContradiction(el, ctx) : null
       if (!c || c.autre === ctx.visee) {
         ignorees++
         continue
       }
+      // F6 (CA-113) : au plus 10 cartes contradiction, dans l'ordre de l'IA ; les suivantes comptées « au-delà ».
+      if (contradictions >= CONTRADICTIONS_MAX) {
+        auDelaContradictions++
+        continue
+      }
+      contradictions++
       brutes.push({
         ...base,
         type: 'contradiction',
@@ -275,7 +287,7 @@ export function analyser(texte: string, ctx: ContexteApprofondir, etat: Etat): A
   return {
     propositions: marquerDoublons(gardees, etat, ctx),
     ignorees,
-    auDela: Math.max(0, valides.length - PROPOSITIONS_MAX),
+    auDela: Math.max(0, valides.length - PROPOSITIONS_MAX) + auDelaContradictions,
     promptRecolle: valides.length === 0 && lecture.ressembleAuPrompt,
   }
 }
@@ -415,7 +427,7 @@ function ecrituresDe(etat: Etat, questionId: string, p: Proposition, ctx: Contex
     case 'objection':
       return ajouterSousQuestion(etat, p.reponseVisee!, questionObjection(p.texte), ctx, 'approfondir')
     case 'contradiction':
-      return marquerContradiction(etat, p.reponseVisee!, p.autreReponse!, ctx, 'approfondir')
+      return marquerContradiction(etat, p.reponseVisee!, p.autreReponse!, ctx, 'approfondir', p.explication)
     case 'science':
       return evaluerScience(
         etat,

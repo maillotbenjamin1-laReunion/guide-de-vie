@@ -20,6 +20,7 @@ import { Feuille } from '../../ui/Feuille'
 import { cheminQuestion } from '../../ui/libelleEcran'
 import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
+import { PourquoiIA } from '../../ui/PourquoiIA'
 import { couper, surUneLigne, guillemets } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { avecAvertissement } from '../science/messages'
@@ -163,6 +164,8 @@ function AlerteContradiction({
       <div id={`${id}-corps`} className="alerte-corps">
         <Citation etat={apres} intro={p.intro} reponseId={p.a} />
         <Citation etat={apres} intro="Elle contredit ta n°1 :" reponseId={p.b} />
+        {/* F6 (CA-104) : explication de l'IA du lien présenté, sous la seconde citation. */}
+        <PourquoiIA texte={apres.contradictions.get(alerte.nouvelles[0].id)?.note} />
         {autres > 0 && (
           <p className="petit">
             Et {autres} autre{autres > 1 ? 's contradictions' : ' contradiction'} : tu {autres > 1 ? 'les' : 'la'} retrouveras dans

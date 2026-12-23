@@ -28,6 +28,8 @@ export const autreReponse = (c: Contradiction, reponseId: string): string => (c.
 
 interface IndexContradictions {
   actives: readonly Contradiction[]
+  /** Liens vivants dont au moins une réponse n'est pas dans le fil vert (F6, CA-103), même ordre. */
+  horsFilVert: readonly Contradiction[]
   /** Réponse → liens vivants qui la concernent. */
   parReponse: ReadonlyMap<string, readonly Contradiction[]>
 }
@@ -43,17 +45,19 @@ function indexDe(etat: Etat): IndexContradictions {
   if (!i) {
     const fv = reponsesFilVert(etat)
     const actives: Contradiction[] = []
+    const horsFilVert: Contradiction[] = []
     const parReponse = new Map<string, Contradiction[]>()
     const vivantes = [...etat.contradictions.values()].filter((c) => vivante(etat, c)).sort(parDateLien)
     for (const c of vivantes) {
       if (fv.has(c.a) && fv.has(c.b)) actives.push(c)
+      else horsFilVert.push(c)
       for (const r of [c.a, c.b]) {
         const l = parReponse.get(r)
         if (l) l.push(c)
         else parReponse.set(r, [c])
       }
     }
-    i = { actives, parReponse }
+    i = { actives, horsFilVert, parReponse }
     cache.set(etat, i)
   }
   return i
@@ -61,6 +65,9 @@ function indexDe(etat: Etat): IndexContradictions {
 
 /** Contradictions actives : les deux réponses sont dans le fil vert (bandeaux, écran Contradictions, marques). */
 export const contradictionsActives = (etat: Etat): readonly Contradiction[] => indexDe(etat).actives
+
+/** Liens « contredit » vivants hors fil vert (F6, CA-103 : section « Hors fil vert (N) » de l'écran Contradictions). */
+export const contradictionsHorsFilVert = (etat: Etat): readonly Contradiction[] => indexDe(etat).horsFilVert
 
 /** La réponse est-elle dans au moins une contradiction active (marque d'alerte) ? */
 export const enContradiction = (etat: Etat, reponseId: string): boolean =>
