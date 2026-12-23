@@ -22,8 +22,9 @@ interface Demande {
 /**
  * Ouvrir Approfondir (CA-40) ou le mode Préciser (F5, CA-98) : prépare la session puis ouvre l'écran. Dans le bundle
  * d'entrée ; n'importe rien du chunk d'Approfondir. Une session sur la même cible et dans le même mode est reprise telle
- * quelle (sans contenu, une session d'un autre mode est remplacée) ; une session en cours avec du contenu sur une autre
- * cible n'est jamais remplacée sans le demander (« Reprendre celui-là » / « Le remplacer »). `apresCreation` : on vient
+ * quelle ; sans contenu, toute autre session est remplacée (mode Préciser : option des versions précises cochée) ; avec
+ * du contenu, une session sur une autre cible OU sur la même cible dans l'autre mode n'est jamais remplacée sans le
+ * demander (« Reprendre celui-là » / « Le remplacer »). `apresCreation` : on vient
  * de créer la question (« … et préciser avec l'IA ») → « Ta question est bien ajoutée. » en tête de cette demande.
  * Rendre `feuille` dans le composant qui utilise le hook.
  */
@@ -39,9 +40,9 @@ export function useOuvrirApprofondir(): {
   async function commencer(cible: Cible, mode: ModeApprofondir, apresCreation: boolean, remplacer: boolean) {
     try {
       const s = await lireSession()
-      const meme = !!s && memeCible(s.cible, cible)
-      if (s && !meme && aDuContenu(s) && !remplacer) return setDemande({ cible, mode, apresCreation, autre: s })
-      if (!s || !meme || (modeDe(s) !== mode && !aDuContenu(s))) await enregistrerSession(nouvelleSession(cible, new Date().toISOString(), mode))
+      const reprise = !!s && memeCible(s.cible, cible) && modeDe(s) === mode
+      if (s && !reprise && aDuContenu(s) && !remplacer) return setDemande({ cible, mode, apresCreation, autre: s })
+      if (!reprise) await enregistrerSession(nouvelleSession(cible, new Date().toISOString(), mode))
       setDemande(null)
       aller(CHEMIN_APPROFONDIR)
     } catch {

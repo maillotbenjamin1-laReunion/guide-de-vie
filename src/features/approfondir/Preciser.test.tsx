@@ -140,6 +140,59 @@ describe('entrées « … préciser avec l’IA » (CA-98)', () => {
     expect((await db.questions.toArray()).some((x) => x.texte === 'Faut-il tout dire ?')).toBe(true)
     expect((await session())?.texteColle).toBe('du contenu')
   })
+
+  it('même question, Approfondir en cours avec du contenu → « Préciser avec l’IA… » demande ; « Le remplacer » → mode Préciser, option cochée', async () => {
+    const u = await demarrer('#/q/seed-vie')
+    await screen.findByRole('heading', { level: 1, name: VIE })
+    await db.sessions.put({ ...nouvelleSession({ type: 'question', id: 'seed-vie' }, J(9)), etape: 2, texteColle: 'du contenu' })
+    await u.click(screen.getByRole('button', { name: 'Actions pour cette question' }))
+    await u.click(within(await screen.findByRole('dialog', { name: 'Cette question' })).getByRole('button', { name: 'Préciser avec l’IA…' }))
+    const d = within(await screen.findByRole('alertdialog', { name: 'Un approfondissement est en cours' }, { timeout: 3000 }))
+    expect(d.getByText(/étape 2 sur 3\. Le remplacer perd le texte collé et les décisions\./)).toBeInTheDocument()
+    expect((await session())?.texteColle).toBe('du contenu')
+    await u.click(d.getByRole('button', { name: 'Le remplacer' }))
+    await screen.findByRole('heading', { level: 1, name: `« ${VIE} »` })
+    expect(document.querySelector('.entete-label')).toHaveTextContent('Préciser')
+    expect(screen.getByRole('checkbox', { name: 'des versions plus précises de ma question' })).toBeChecked()
+    const s = await session()
+    expect(s).toMatchObject({ mode: 'preciser', etape: 1, texteColle: '' })
+  })
+
+  it('même question, « Reprendre celui-là » : l’approfondissement en cours est repris tel quel (mode Approfondir)', async () => {
+    const u = await demarrer('#/q/seed-vie')
+    await screen.findByRole('heading', { level: 1, name: VIE })
+    await db.sessions.put({ ...nouvelleSession({ type: 'question', id: 'seed-vie' }, J(9)), texteColle: 'du contenu' })
+    await u.click(screen.getByRole('button', { name: 'Actions pour cette question' }))
+    await u.click(within(await screen.findByRole('dialog', { name: 'Cette question' })).getByRole('button', { name: 'Préciser avec l’IA…' }))
+    const d = within(await screen.findByRole('alertdialog', { name: 'Un approfondissement est en cours' }, { timeout: 3000 }))
+    await u.click(d.getByRole('button', { name: 'Reprendre celui-là' }))
+    await screen.findByRole('heading', { level: 1, name: `« ${VIE} »` })
+    expect(document.querySelector('.entete-label')).toHaveTextContent('Approfondir')
+    expect((await session())).toMatchObject({ texteColle: 'du contenu' })
+    expect((await session())?.mode).toBeUndefined()
+  })
+
+  it('même question, session sans contenu dans l’autre mode : bascule directement en mode Préciser (option cochée)', async () => {
+    const u = await demarrer('#/q/seed-vie')
+    await screen.findByRole('heading', { level: 1, name: VIE })
+    await db.sessions.put(nouvelleSession({ type: 'question', id: 'seed-vie' }, J(9)))
+    await u.click(screen.getByRole('button', { name: 'Actions pour cette question' }))
+    await u.click(within(await screen.findByRole('dialog', { name: 'Cette question' })).getByRole('button', { name: 'Préciser avec l’IA…' }))
+    await screen.findByRole('heading', { level: 1, name: `« ${VIE} »` })
+    expect(screen.queryByRole('alertdialog', { name: 'Un approfondissement est en cours' })).not.toBeInTheDocument()
+    expect(document.querySelector('.entete-label')).toHaveTextContent('Préciser')
+    expect(screen.getByRole('checkbox', { name: 'des versions plus précises de ma question' })).toBeChecked()
+  })
+
+  it('même question, Préciser en cours avec du contenu → « Approfondir » demande aussi', async () => {
+    const u = await demarrer('#/q/seed-vie')
+    await screen.findByRole('heading', { level: 1, name: VIE })
+    await db.sessions.put({ ...nouvelleSession({ type: 'question', id: 'seed-vie' }, J(9), 'preciser'), texteColle: 'du contenu' })
+    await u.click(screen.getByRole('button', { name: 'Approfondir' }))
+    const d = within(await screen.findByRole('alertdialog', { name: 'Un approfondissement est en cours' }, { timeout: 3000 }))
+    await u.click(d.getByRole('button', { name: 'Annuler' }))
+    expect(await session()).toMatchObject({ mode: 'preciser', texteColle: 'du contenu' })
+  })
 })
 
 describe('entrées des feuilles (CA-98 a)', () => {
@@ -190,6 +243,31 @@ describe('3/3 en mode Préciser (CA-93, CA-94, CA-96)', () => {
     expect(screen.getAllByText('Version plus précise')).toHaveLength(3)
   })
 
+  it('après un remplacement : l’écran d’arrivée défile jusqu’à la première question créée (DP7), focus sur son h1', async () => {
+    const defiler = vi.fn(function (this: Element) {
+      return this
+    })
+    Element.prototype.scrollIntoView = defiler as unknown as Element['scrollIntoView']
+    try {
+      const u = await demarrer('#/q/pardon', { ...sessionTri(), garderDepart: false })
+      await reprendre(u)
+      await screen.findByRole('heading', { level: 2, name: 'Versions plus précises (3)' })
+      await u.click(screen.getAllByRole('button', { name: 'Accepter' })[0])
+      await u.click(screen.getAllByRole('button', { name: 'Accepter' })[0])
+      await u.click(screen.getByRole('button', { name: 'Rejeter' }))
+      await u.click(screen.getByRole('button', { name: 'Terminer (2 acceptées)' }))
+      await u.click(within(screen.getByRole('alertdialog', { name: 'Terminer ?' })).getByRole('button', { name: 'Terminer' }))
+      await waitFor(() => expect(window.location.hash).toBe('#/'))
+      const v1 = (await db.questions.toArray()).find((q) => q.texte === 'V1 ?')!
+      await waitFor(() => expect(defiler).toHaveBeenCalledWith({ block: 'nearest' }))
+      expect(defiler).toHaveBeenCalledTimes(1)
+      expect((defiler.mock.contexts[0] as Element).getAttribute('data-question')).toBe(v1.id)
+      expect(document.activeElement?.id).toBe('titre-ecran')
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
   it('case décochée, toutes cartes traitées : confirmation quand même ; « Revenir » n’écrit rien ; « Terminer » remplace et revient avant l’écran de la question', async () => {
     const u = await demarrer('#/q/pardon', { ...sessionTri(), garderDepart: false })
     await reprendre(u)
@@ -215,6 +293,31 @@ describe('3/3 en mode Préciser (CA-93, CA-94, CA-96)', () => {
     const vs = (await db.questions.toArray()).filter((q) => q.preciseDe === 'pardon').map((q) => q.texte)
     expect(vs.sort()).toEqual(['V1 ?', 'V2 ?'])
     expect(await db.sessions.count()).toBe(0)
+  })
+
+  it('remplacement + alerte de contradiction → « Revoir » : un retour saute l’écran de la question remplacée (jamais « n’existe plus »)', async () => {
+    await db.questions.add({ id: 'autre', texte: 'Faut-il mentir ?', creeLe: J(1), modifieLe: J(1) })
+    await db.rattachements.add({ id: 'racine>autre', questionId: 'autre', parentId: 'racine', ordre: 1, creeLe: J(1), modifieLe: J(1) })
+    await db.reponses.add({ id: 'b', questionId: 'autre', creeLe: J(1), modifieLe: J(1) })
+    await db.reponseVersions.add({ id: 'vb', reponseId: 'b', texte: 'Bêta', pourquoi: '', creeLe: J(1) })
+    await db.classementVersions.add({ id: 'c2', questionId: 'autre', ordre: ['b', JSNP], ecartees: [], creeLe: J(2) })
+    const contra: Proposition = { id: 'c1', type: 'contradiction', texte: '', reponseVisee: 'a', autreReponse: 'b', decision: null, modifiee: false }
+    const u = await demarrer('#/q/pardon', { ...sessionTri('pardon', [prec('p1', 'V1 ?'), contra]), garderDepart: false })
+    await reprendre(u)
+    await screen.findByRole('heading', { level: 2, name: 'Versions plus précises (1)' })
+    await u.click(screen.getAllByRole('button', { name: 'Accepter' })[0])
+    await u.click(screen.getByRole('button', { name: 'Marquer contredit' }))
+    await u.click(screen.getByRole('button', { name: 'Terminer (2 acceptées)' }))
+    await u.click(within(screen.getByRole('alertdialog', { name: 'Terminer ?' })).getByRole('button', { name: 'Terminer' }))
+    const alerte = within(await screen.findByRole('alertdialog', { name: 'Contradiction dans ton fil vert' }))
+    await u.click(alerte.getByRole('button', { name: /^Revoir/ }))
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/q\/(seed-vie|autre)$/))
+    await waitFor(async () => expect((await db.questions.get('pardon'))?.supprimeLe).toBeTruthy())
+    await waitFor(async () => expect(await db.sessions.count()).toBe(0))
+    await screen.findByRole('heading', { level: 1, name: /Qu'est-ce que la vie|Faut-il mentir/ })
+    await u.click(document.querySelector<HTMLButtonElement>('.btn-retour')!)
+    await waitFor(() => expect(window.location.hash).toBe('#/'))
+    expect(screen.queryByText(/n’existe plus/)).not.toBeInTheDocument()
   })
 
   it('question avec réponses : la case est remplacée par « elle reste » ; départ gardée → message « ajoutées juste après »', async () => {

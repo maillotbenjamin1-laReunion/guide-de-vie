@@ -535,5 +535,5 @@ section > .section-titre + .puces-tags, section > .section-titre + .ft-sur, sect
 .prop-groupe { padding: 14px; }
 .prop-groupe > * + * { margin-top: 8px; }
 .liste-endroits { margin: 4px 0 0; padding-left: 1.25rem; list-style: disc; }
-.liste-etapes { margin: 6px 0 0; padding-left: 1.25rem; }
+.liste-etapes { margin: 6px 0 0; padding-left: 1.4em; list-style: decimal; }
 .lien-histo { padding: 0; font-size: inherit; overflow-wrap: anywhere; }

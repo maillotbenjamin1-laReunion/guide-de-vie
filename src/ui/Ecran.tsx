@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { LienRetour } from '../features/retour/LienRetour'
 import { useDonnees } from './Donnees'
+import { defilerVersQuestion, prendreDefilement } from './defilement'
 import { Entete } from './Entete'
 import { libelleEcran } from './libelleEcran'
 import { useNavigation } from './Navigation'
@@ -46,6 +47,9 @@ export function Ecran({ titre, droite, children, titreEnPage = false, entete, fo
       const pos = nav.positions.get(cle)
       el.scrollTop = (nav.mouvement === 'retour' || nav.mouvement === 'onglet') && pos ? pos : 0
     }
+    // F5 (DP7) : question de départ remplacée → jusqu'à la première question créée ; le focus reste sur le titre.
+    const aDefiler = prendreDefilement()
+    if (el && aDefiler) defilerVersQuestion(el, aDefiler)
     if (focusOuverture?.current && nav.mouvement !== 'retour') focusOuverture.current.focus({ preventScroll: true })
     else if (nav.mouvement !== 'initial') document.getElementById('titre-ecran')?.focus({ preventScroll: true })
     // Uniquement quand l'écran change.

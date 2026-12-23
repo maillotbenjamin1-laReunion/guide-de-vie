@@ -154,6 +154,24 @@ describe('format d’export 3 (CA-90)', () => {
     if (!futur.ok) expect(futur.message).toContain('champ « contexteLe »')
     expect(casse((q) => ((q.contexte = 'a'.repeat(1000)), (q.contexteLe = J(5)))).ok).toBe(true)
   })
+
+  it('incohérences : situation sans contexteLe, question version précise d’elle-même → refus (message existant)', () => {
+    const casse = (modif: (q: Record<string, unknown>) => void) => {
+      const f = JSON.parse(serialiser(construireExport(donneesDepuisEtat(neuf()), J(20))))
+      modif(f.donnees.questions[0])
+      return lireFichier(JSON.stringify(f), new Date(J(20)))
+    }
+    const sansDate = casse((q) => (q.contexte = 'x'))
+    expect(sansDate).toMatchObject({ ok: false, motif: 'invalide' })
+    if (!sansDate.ok) expect(sansDate.message).toContain('(questions n°1, champ « contexteLe »)')
+    expect(casse((q) => (q.contexte = ''))).toMatchObject({ ok: false, motif: 'invalide' })
+    const elleMeme = casse((q) => (q.preciseDe = q.id))
+    expect(elleMeme).toMatchObject({ ok: false, motif: 'invalide' })
+    if (!elleMeme.ok) expect(elleMeme.message).toContain('(questions n°1, champ « preciseDe »)')
+    // Date seule (sans situation) : acceptée ; preciseDe vers une autre question : acceptée.
+    expect(casse((q) => (q.contexteLe = J(5))).ok).toBe(true)
+    expect(casse((q) => (q.preciseDe = 'autre-question')).ok).toBe(true)
+  })
 })
 
 describe('fusion de « Ma situation », champ par champ (CA-89, CA-90)', () => {

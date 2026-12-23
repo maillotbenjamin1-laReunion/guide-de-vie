@@ -9,6 +9,7 @@ import { acceptablesEnLot, accepterEnLot, MIN_EN_LOT } from '../../domain/approf
 import { aDuContenu, acceptees, decider, modeDe, nonTraitees, remplacer } from '../../domain/approfondir/session'
 import { questionActive } from '../../domain/questions'
 import { nombreClassees } from '../../domain/classement'
+import { defilerALArrivee } from '../../ui/defilement'
 import { useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
@@ -281,10 +282,16 @@ export function Approfondir() {
       }
       // « Revoir » a déjà ouvert l'autre question ; revenir ici plus tard ramène à l'écran précédent.
       // Question de départ remplacée (CA-96) : si Approfondir a été ouvert depuis son écran, on revient à celui d'avant
-      // (jamais « Cet élément n'existe plus »).
+      // (jamais « Cet élément n'existe plus ») ; après « Revoir », son écran est retiré de la pile.
       const avant = nav.precedent && lireChemin(nav.precedent)
-      if (issue !== 'revoir') {
-        if (app.departRemplace && avant && avant.type === 'question' && avant.id === departId) nav.retourDe(2)
+      const sauterAvant = app.departRemplace && !!avant && avant.type === 'question' && avant.id === departId
+      if (issue === 'revoir') {
+        if (sauterAvant) nav.retirer(nav.precedent!)
+      } else {
+        // DP7 : à l'arrivée, défiler jusqu'à la première question créée à la place de la question de départ.
+        const premiere = app.departRemplace && app.ecritures.find((e) => e.table === 'questions' && e.fiche.preciseDe === departId)
+        if (premiere) defilerALArrivee(premiere.fiche.id)
+        if (sauterAvant) nav.retourDe(2)
         else nav.retour()
       }
       if (!close) toast(MESSAGE_NON_CLOSE, { duree: 8000 })

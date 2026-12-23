@@ -83,6 +83,18 @@ export function remplacerSommet(nav: Nav, chemin: string): Nav {
   return { ...nav, piles: { ...nav.piles, [nav.onglet]: [...pile.slice(0, -1), chemin] }, mouvement: 'avant' }
 }
 
+/**
+ * Retire de la pile de l'onglet courant le dernier écran `chemin` situé SOUS l'écran affiché (jamais le sommet ni la
+ * racine) ; l'URL ne change pas. F5 (CA-96) : la question de départ remplacée quand l'alerte de contradiction a ouvert
+ * une autre question (« Revoir ») — un retour ne doit jamais afficher « Cet élément n'existe plus ».
+ */
+export function retirerDessous(nav: Nav, chemin: string): Nav {
+  const pile = pileCourante(nav)
+  const i = pile.lastIndexOf(chemin, pile.length - 2)
+  if (i < 1) return nav
+  return { ...nav, piles: { ...nav.piles, [nav.onglet]: [...pile.slice(0, i), ...pile.slice(i + 1)] } }
+}
+
 /** Toucher un onglet : l'onglet actif revient à sa racine ; un autre onglet reprend sa pile. */
 export function basculer(nav: Nav, o: Onglet): Nav {
   if (o === nav.onglet) return { ...nav, piles: { ...nav.piles, [o]: [racineDe(o)] }, mouvement: 'onglet' }

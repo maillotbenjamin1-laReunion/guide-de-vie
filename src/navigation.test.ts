@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basculer, navInitiale, nomEcran, ongletParDefaut, pileCourante, precedent, remplacerSommet, sommet, suivre } from './navigation'
+import { basculer, navInitiale, nomEcran, ongletParDefaut, pileCourante, precedent, remplacerSommet, retirerDessous, sommet, suivre } from './navigation'
 
 describe('navInitiale', () => {
   it("à l'Accueil : chaque onglet est à sa racine", () => {
@@ -87,5 +87,25 @@ describe('remplacerSommet', () => {
   })
   it('sur une racine : comme une navigation normale', () => {
     expect(pileCourante(remplacerSommet(navInitiale('/'), '/tags'))).toEqual(['/', '/tags'])
+  })
+})
+
+describe('retirerDessous', () => {
+  const pile = (...c: string[]) => c.reduce(suivre, navInitiale('/'))
+  it('retire l’écran sous le sommet, sans toucher au sommet ni à l’onglet (question remplacée, « Revoir »)', () => {
+    const n = retirerDessous(pile('/q/d', '/approfondir', '/q/x'), '/q/d')
+    expect(pileCourante(n)).toEqual(['/', '/approfondir', '/q/x'])
+    expect(sommet(n)).toBe('/q/x')
+    expect(suivre(n, '/q/x')).toBe(n)
+  })
+  it('avant que la navigation suivante soit suivie : même résultat une fois l’écran ajouté', () => {
+    const n = retirerDessous(pile('/q/d', '/approfondir'), '/q/d')
+    expect(pileCourante(suivre(n, '/q/x'))).toEqual(['/', '/approfondir', '/q/x'])
+  })
+  it('jamais le sommet ni la racine ; absent : pile inchangée', () => {
+    const n = pile('/q/d', '/approfondir')
+    expect(retirerDessous(n, '/approfondir')).toBe(n)
+    expect(retirerDessous(n, '/')).toBe(n)
+    expect(retirerDessous(n, '/q/zzz')).toBe(n)
   })
 })

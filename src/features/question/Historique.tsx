@@ -62,10 +62,11 @@ function Entree({ e, etat }: { e: EntreeQuestion; etat: Etat }) {
         <p className="petit">
           {date} · {e.type === 'creeeEnPrecisant' ? 'Créée en précisant' : 'Précisée en'}
         </p>
+        {/* Lien seul sur sa ligne (bouton de 44 px) ; « via Approfondir » en dessous : l'interligne reste régulier à 320 px. */}
         <p className="petit">
           <Liee q={e.type === 'creeeEnPrecisant' ? e.depart : e.question} />
-          {e.type === 'creeeEnPrecisant' && <span className="doux"> · {VIA.approfondir}</span>}
         </p>
+        {e.type === 'creeeEnPrecisant' && <p className="petit doux">{VIA.approfondir}</p>}
       </li>
     )
   if (e.type === 'sousQuestion' || e.type === 'sousQuestionRetiree')

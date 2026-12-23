@@ -141,6 +141,9 @@ const schemaQuestion: z.ZodType<Question> = z.object({
   preciseDe: id.optional(),
   ...modifiable,
 })
+  // F5 : une situation est toujours datée (fusion par `contexteLe`) ; une question n'est jamais la version précise d'elle-même.
+  .refine((q) => q.contexte === undefined || q.contexteLe !== undefined, { message: 'Situation sans date.', path: ['contexteLe'] })
+  .refine((q) => q.preciseDe !== q.id, { message: 'Question version précise d’elle-même.', path: ['preciseDe'] })
 const schemaRattachement: z.ZodType<Rattachement> = z
   .object({
     id,

@@ -16,7 +16,7 @@ export function LignesSousQuestions({ reponseId }: { reponseId: string }) {
   return (
     <>
       {sousQuestions(etat, reponseId).map(({ question: s }) => (
-        <li key={s.id}>
+        <li key={s.id} data-question={s.id}>
           <button type="button" className="ligne-lien" onClick={() => aller(cheminQuestion(s.id, reponseId))}>
             <span className="corps">
               <span className="lq texte-libre">{typo(s.texte)}</span>

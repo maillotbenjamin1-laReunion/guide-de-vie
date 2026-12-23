@@ -404,7 +404,8 @@ export function remplacementPrevu(etat: Etat, questionId: string, propositions: 
 function ecrituresDe(etat: Etat, questionId: string, p: Proposition, ctx: Contexte): Ecritures {
   switch (p.type) {
     case 'precision':
-      return ecrituresPrecisions(etat, questionId, [p.texte], ctx)
+      // Les versions précises s'écrivent toutes ensemble, avant les autres cartes (`ecrituresPropositions`, étape 1).
+      throw new Error('Version précise : à écrire par ecrituresPrecisions, pas carte par carte.')
     case 'question':
       return !p.reponseVisee || p.reponseVisee === RACINE
         ? creerGrandeQuestion(etat, p.texte, ctx, 'approfondir')

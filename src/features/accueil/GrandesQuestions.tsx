@@ -111,7 +111,7 @@ export function GrandesQuestions() {
       {liste.length > 0 ? (
         <ul className="carte liste liste-gq">
           {liste.map(({ question: q }) => (
-            <li key={q.id} className="ligne-gq">
+            <li key={q.id} className="ligne-gq" data-question={q.id}>
               <button type="button" className="carte-q" onClick={() => aller(cheminQuestion(q.id))}>
                 <span className="corps">
                   <span className="lq texte-libre">{typo(q.texte)}</span>

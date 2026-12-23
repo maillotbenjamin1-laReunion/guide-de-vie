@@ -7,6 +7,7 @@ import {
   precedent,
   racineDe,
   remplacerSommet,
+  retirerDessous,
   sommet,
   suivre,
   type Mouvement,
@@ -28,6 +29,11 @@ interface ContexteNav {
   retour: () => void
   /** Remonte de `n` écrans d'un coup (F5 : question de départ remplacée, son écran est sauté). */
   retourDe: (n: number) => void
+  /**
+   * Retire de la pile un écran situé sous l'écran affiché, sans changer l'URL (F5 : question de départ remplacée après
+   * « Revoir »). Mise à jour fonctionnelle : correcte même si une navigation vient d'avoir lieu.
+   */
+  retirer: (chemin: string) => void
   allerOnglet: (o: Onglet) => void
   /** Positions de défilement mémorisées par onglet + écran. */
   positions: Map<string, number>
@@ -65,6 +71,7 @@ export function FournisseurNavigation({ children }: { children: ReactNode }) {
     },
     [naviguer, navCourante],
   )
+  const retirer = useCallback((c: string) => setNav((n) => retirerDessous(n, c)), [])
   const allerOnglet = useCallback(
     (o: Onglet) => {
       const n = basculer(navCourante, o)
@@ -86,10 +93,11 @@ export function FournisseurNavigation({ children }: { children: ReactNode }) {
       remplacer,
       retour,
       retourDe,
+      retirer,
       allerOnglet,
       positions,
     }),
-    [chemin, navCourante, aller, remplacer, retour, retourDe, allerOnglet, positions],
+    [chemin, navCourante, aller, remplacer, retour, retourDe, retirer, allerOnglet, positions],
   )
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>
 }
