@@ -13,6 +13,8 @@ describe('session Approfondir', () => {
     expect(aDuContenu(s)).toBe(false)
     expect(aDuContenu({ ...s, texteColle: '  ' })).toBe(false)
     expect(aDuContenu({ ...s, texteColle: 'x' })).toBe(true)
+    // F5 (CA-88) : « Inclure ma situation » absent = activé (pas de migration des sessions existantes).
+    expect(s).not.toHaveProperty('inclureContexte')
   })
 
   it('décider, remplacer, compter', () => {

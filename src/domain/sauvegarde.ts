@@ -1,7 +1,10 @@
 /**
  * Sauvegarde (SPEC §4 « Format d'export » et « Fusion », CA-6 à CA-11). Pur : ni React ni Dexie.
  *
- * - Format 2 : `{ app, schemaVersion, exporteLe, donnees: { <12 tables> } }` (`sessions` et `meta` ne sont pas exportées).
+ * - Format 3 : `{ app, schemaVersion, exporteLe, donnees: { <12 tables> } }` (`sessions` et `meta` ne sont pas exportées).
+ *   Le format 3 (F5) ajoute à `Question` les champs facultatifs `contexte`, `contexteLe` (« Ma situation ») et
+ *   `preciseDe` : un fichier format 2 se lit tel quel (`MIGRATIONS[2]`), une appli format 2 refuse un fichier format 3
+ *   (sinon zod retirerait ces champs sans rien dire).
  *   Le format 1 (10 tables, sans `tags` ni `questionTags`) est encore lu : `MIGRATIONS[1]` ajoute deux tableaux vides.
  * - Lecture d'un fichier : JSON → en-tête (app, version) → validation zod complète → dédoublonnage.
  *   Aucune écriture n'a lieu tant que tout n'est pas valide (CA-9).
@@ -9,7 +12,8 @@
  *   tables modifiables → union par id, le plus grand `modifieLe` l'emporte, à égalité le local reste
  *   (les suppressions logiques se propagent puisqu'elles mettent `modifieLe` à jour) ; pour les liens à id
  *   déterministe (rangements, contradictions, soutiens, tags de questions), les cycles passés (`evenements`) des deux
- *   côtés sont unis ; pour un tag, `supprimeLe` et `fusionneDans` sont collants entre versions du même tag (`fusionnerTag`).
+ *   côtés sont unis ; pour un tag, `supprimeLe` et `fusionneDans` sont collants entre versions du même tag (`fusionnerTag`) ;
+ *   pour une question, « Ma situation » (`contexte`, `contexteLe`) se fusionne à part, par sa propre date (`fusionnerQuestion`).
  *   La fusion ne renvoie que les écritures nécessaires : réimporter le même fichier ne produit rien (idempotent).
  */
 import { z } from './zod'
@@ -36,7 +40,7 @@ import { longueurNom, NOM_TAG_MAX, normaliserTag } from './tags'
 
 export const APP = 'guide-de-vie'
 /** Version du format d'export. À augmenter (avec une migration) à chaque changement de schéma. */
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 /** Au-delà, on refuse de lire le fichier (protège la mémoire du téléphone). */
 export const TAILLE_MAX_OCTETS = 50 * 1024 * 1024
 
@@ -127,7 +131,16 @@ const idAttendu = <T extends { id: string }>(calcul: (f: T) => string) =>
     { message: string; path: string[] },
   ]
 
-const schemaQuestion: z.ZodType<Question> = z.object({ id, texte: z.string(), ...modifiable })
+/** F5 : longueur maximale de « Ma situation » (CA-86 ; aussi la borne de `modifierContexte`). */
+export const CONTEXTE_MAX = 1000
+const schemaQuestion: z.ZodType<Question> = z.object({
+  id,
+  texte: z.string(),
+  contexte: z.string().max(CONTEXTE_MAX).optional(),
+  contexteLe: date.optional(),
+  preciseDe: id.optional(),
+  ...modifiable,
+})
 const schemaRattachement: z.ZodType<Rattachement> = z
   .object({
     id,
@@ -239,6 +252,8 @@ const schemaEntete = z.object({
 const MIGRATIONS: Record<number, (donnees: unknown) => unknown> = {
   // 1 → 2 (fonctionnalité 3) : pas de tags dans un fichier format 1. Ce qui s'y trouverait sous ces noms est ignoré.
   1: (d) => (d && typeof d === 'object' && !Array.isArray(d) ? { ...d, tags: [], questionTags: [] } : d),
+  // 2 → 3 (F5) : les champs ajoutés à `Question` sont facultatifs, rien à transformer.
+  2: (d) => d,
 }
 
 /* ---------- Lecture d'un fichier ---------- */
@@ -289,7 +304,7 @@ const instant = (iso: string): number => Date.parse(iso)
 /** Tolérance d'horloge : au-delà, une date du fichier est jugée impossible (horloge déréglée). */
 export const AVANCE_MAX_MS = 24 * 60 * 60 * 1000
 
-const CHAMPS_DATE = ['creeLe', 'modifieLe', 'supprimeLe', 'rangeeLe'] as const
+const CHAMPS_DATE = ['creeLe', 'modifieLe', 'supprimeLe', 'rangeeLe', 'contexteLe'] as const
 
 /**
  * Première date située plus de 24 h après `maintenant`. Une telle fiche gagnerait toutes
@@ -410,6 +425,31 @@ export function fusionnerTag(gagnant: Tag, perdant: Tag): Tag {
   return fiche
 }
 
+/** Vrai si la situation `a` (`contexte`, `contexteLe`) l'emporte sur `b` : date plus récente (absente = plus ancienne que
+ * tout) ; à date égale, le plus petit texte (même résultat dans les deux sens). */
+function situationGagne(a: Question, b: Question): boolean {
+  if (a.contexteLe === undefined) return false
+  if (b.contexteLe === undefined) return true
+  const da = instant(a.contexteLe)
+  const db = instant(b.contexteLe)
+  if (da !== db) return da > db
+  return (a.contexte ?? '') < (b.contexte ?? '')
+}
+
+/**
+ * Fusion de deux versions d'une question (F5, CA-89) : la plus récente (`gagnant`) donne la fiche, puis le couple
+ * (`contexte`, `contexteLe`) le plus récent par `contexteLe` y est recopié : une situation écrite sur un appareil
+ * n'est pas perdue quand l'autre renomme la question, un retrait (`''`) se propage s'il est le plus récent.
+ * Commutatif et idempotent.
+ */
+export function fusionnerQuestion(gagnant: Question, perdant: Question): Question {
+  if (!situationGagne(perdant, gagnant)) return gagnant
+  const fiche: Question = { ...gagnant, contexteLe: perdant.contexteLe }
+  if (perdant.contexte === undefined) delete fiche.contexte
+  else fiche.contexte = perdant.contexte
+  return fiche
+}
+
 /**
  * Fiche à garder quand le même id existe des deux côtés (`null` : rien à écrire, `local` reste tel quel).
  * Tables modifiables : la plus récente l'emporte (à égalité, le local) ; pour un lien, la gagnante reçoit en plus
@@ -428,6 +468,12 @@ function ficheGagnante(t: NomTable, local: FicheBrute, distant: FicheBrute): Fic
     return fusion.supprimeLe === gagnant.supprimeLe && fusion.fusionneDans === gagnant.fusionneDans
       ? null
       : (fusion as unknown as FicheBrute)
+  }
+  if (t === 'questions') {
+    const [gagnant, perdant] = (distantGagne ? [distant, local] : [local, distant]) as unknown as [Question, Question]
+    const fusion = fusionnerQuestion(gagnant, perdant)
+    // Locale gagnante : rien à écrire, sauf si la situation du fichier est plus récente (seule elle change).
+    return distantGagne || fusion !== gagnant ? (fusion as unknown as FicheBrute) : null
   }
   if (!TABLES_LIENS.has(t)) return distantGagne ? distant : null
   const [gagnant, perdant] = (distantGagne ? [distant, local] : [local, distant]) as unknown as [Lien, Lien]

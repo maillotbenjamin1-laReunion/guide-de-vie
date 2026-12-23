@@ -13,7 +13,8 @@ import {
 import { Icone } from '../../ui/Icone'
 import { useToast } from '../../ui/Toast'
 import { copier } from './pressePapiers'
-import { guillemets } from '../../ui/texte'
+import { guillemets, surUneLigne } from '../../ui/texte'
+import { FeuilleSituation } from '../question/FeuilleSituation'
 
 interface Props {
   session: SessionApprofondir
@@ -33,11 +34,30 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
   const toast = useToast()
   const [voir, setVoir] = useState(false)
   const [copie, setCopie] = useState<'non' | 'ok' | 'manuel'>('non')
+  /**
+   * Situation incluse dans le dernier texte copié : si elle change ensuite (modifiée, retirée, interrupteur), « Copié ✓ »
+   * repasse à « Copier le texte » (DP4). Les options cochées après la copie gardent « Copié ✓ — copier à nouveau » (CA-41).
+   */
+  const [copiee, setCopiee] = useState('')
+  const [feuilleSituation, setFeuilleSituation] = useState(false)
   const manuel = useRef<HTMLTextAreaElement>(null)
+  const interrupteur = useRef<HTMLInputElement>(null)
+  const aRendreLeFocus = useRef(false)
   const { options, inclureFilVert } = session
+  // F5 (CA-88) : « Inclure ma situation » activé par défaut (absent de la session = activé).
+  const inclureContexte = session.inclureContexte !== false
+  const situation = inclureContexte && !!ctx.contexte
+  const situationIncluse = situation ? ctx.contexte! : ''
   const effectives = optionsEffectives(ctx, options, inclureFilVert)
   const rien = aucuneOption(effectives)
-  const prompt = construirePrompt(ctx, options, inclureFilVert)
+  const prompt = construirePrompt(ctx, options, inclureFilVert, inclureContexte)
+
+  // Retour de la feuille « Ma situation » : focus sur l'interrupteur (DP11), après le retour de focus de la feuille.
+  useEffect(() => {
+    if (!aRendreLeFocus.current || feuilleSituation) return
+    aRendreLeFocus.current = false
+    interrupteur.current?.focus({ preventScroll: true })
+  })
 
   // Copie refusée : le texte est affiché et sélectionné pour une copie à la main.
   useEffect(() => {
@@ -55,6 +75,7 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
     maj(garderCopie)
     void fait.then((ok) => {
       setCopie(ok ? 'ok' : 'manuel')
+      setCopiee(situationIncluse)
       if (ok) toast('Copié ✓')
     })
   }
@@ -97,6 +118,45 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
         </h1>
         {surReponse && <p className="petit doux texte-libre">Réponse à : {ctx.question}</p>}
       </div>
+      {ctx.contexte && (
+        // F5 (CA-88, DP4) : sous le sujet, car il dit ce qui part. Aperçu, note et « Modifier » hors du `<label>`.
+        <div className="carte carte-situation">
+          <label className="case interrupteur">
+            <strong>Inclure ma situation</strong>
+            <input
+              ref={interrupteur}
+              type="checkbox"
+              role="switch"
+              checked={inclureContexte}
+              aria-describedby={`${id}-sit ${id}-sit-note`}
+              onChange={(e) => {
+                const v = e.target.checked
+                maj((x) => ({ ...x, inclureContexte: v }))
+              }}
+            />
+          </label>
+          <div className="situation-corps">
+            <p className="petit doux texte-libre apercu-2" id={`${id}-sit`}>
+              {guillemets(surUneLigne(ctx.contexte))}
+            </p>
+            <p className="petit" id={`${id}-sit-note`}>
+              {inclureContexte ? "Elle partira chez le service d'IA choisi, comme le reste du texte." : 'Elle reste sur ton appareil.'}
+            </p>
+            <button type="button" className="btn-texte petit" aria-haspopup="dialog" onClick={() => setFeuilleSituation(true)}>
+              Modifier ma situation
+            </button>
+          </div>
+        </div>
+      )}
+      {feuilleSituation && (
+        <FeuilleSituation
+          questionId={ctx.questionId}
+          onFermer={() => {
+            aRendreLeFocus.current = true
+            setFeuilleSituation(false)
+          }}
+        />
+      )}
       <fieldset>
         <legend>Je veux :</legend>
         {option('questions', 'des questions que je ne me suis pas posées')}
@@ -142,7 +202,7 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
           aria-describedby={rien ? `${id}-rien` : undefined}
           onClick={copierTexte}
         >
-          {copie === 'ok' ? 'Copié ✓ — copier à nouveau' : 'Copier le texte'}
+          {copie === 'ok' && copiee === situationIncluse ? 'Copié ✓ — copier à nouveau' : 'Copier le texte'}
         </button>
         {rien && (
           <p className="petit doux" id={`${id}-rien`}>
@@ -177,7 +237,8 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
         )}
       </div>
       <p className="note">
-        Ce texte part chez le service que tu choisis : la question et tes réponses{inclureFilVert ? ', et les titres de ton fil vert' : ''}.
+        Ce texte part chez le service que tu choisis : la question et tes réponses{situation ? ', ta situation' : ''}
+        {inclureFilVert ? ', et les titres de ton fil vert' : ''}.
         Les services gratuits peuvent utiliser les conversations pour s’entraîner : vérifie dans leurs réglages.
       </p>
       <div>

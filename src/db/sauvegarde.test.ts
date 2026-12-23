@@ -211,12 +211,12 @@ describe('fichiers format 1 dans l’appli v2 (CA-74)', () => {
     expect(souventUtilises(etat, 'autre').map((t) => [t.id, compteurs(etat).get(t.id)])).toEqual([['tag:sante', 1]])
   })
 
-  it('Tout remplacer avec un fichier format 2 remplace aussi les tags (y compris par rien)', async () => {
+  it('Tout remplacer avec un fichier format 3 remplace aussi les tags (y compris par rien)', async () => {
     await ecrire([{ table: 'tags', fiche: tag }, { table: 'questionTags', fiche: lien }], base)
     const autre: Tag = { id: 'tag:corps', nom: 'Corps', cle: 'corps', creeLe: J(3), modifieLe: J(3) }
     const l = lireFichier(JSON.stringify(fichier({ tags: [autre] })), new Date(J(11)))
     if (!l.ok) throw new Error(l.message)
-    expect(l.fichier.formatOrigine).toBe(2)
+    expect(l.fichier.formatOrigine).toBe(3)
     await remplacerTout(l.fichier, base)
     const d = await chargerDonnees(base)
     expect(d.tags).toEqual([autre])

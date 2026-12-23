@@ -4,7 +4,13 @@
  * reprendre à la même étape si iOS a fermé l'appli pendant le passage par Safari (CA-42). Pur.
  */
 import type { Proposition, SessionApprofondir } from '../../db/types'
-import { OPTIONS_PAR_DEFAUT, type Cible } from './prompt'
+import type { Cible, Options } from './prompt'
+
+/**
+ * Tout coché par défaut (CA-40) ; les contradictions ne comptent que si le fil vert est inclus. Ici et non dans
+ * `prompt.ts` : ce module est dans le bundle d'entrée, `prompt.ts` doit rester dans le chunk d'Approfondir (F5 P1).
+ */
+export const OPTIONS_PAR_DEFAUT: Options = { questions: true, reponses: true, objections: true, contradictions: true, science: true }
 
 export const ID_SESSION = 'courante'
 

@@ -9,7 +9,7 @@ import { Chercher } from './features/chercher/Chercher'
 import { Contradictions } from './features/contradictions/Contradictions'
 import { BrancheFilVert, FilVert } from './features/filvert/FilVert'
 import { Idees } from './features/idees/Idees'
-import { Historique } from './features/question/Historique'
+import { chargeurHistorique } from './features/question/accesHistorique'
 import { Question } from './features/question/Question'
 import { Reponse } from './features/reponse/Reponse'
 import { Sauvegarde } from './features/sauvegarde/Sauvegarde'
@@ -41,6 +41,15 @@ function RoutePasRepondues() {
   )
 }
 
+/** Historique d'une question : chunk paresseux (F5 P1, budget du bundle d'entrée). */
+function RouteHistorique({ id }: { id: string }) {
+  return (
+    <EcranParesseux chargeur={chargeurHistorique} titre="Historique">
+      {(m) => <m.Historique id={id} />}
+    </EcranParesseux>
+  )
+}
+
 function RouteVueTag({ id }: { id: string }) {
   const etat = useDonnees()
   return (
@@ -59,7 +68,7 @@ export function Routes() {
       <Route path="/pas-repondues" component={RoutePasRepondues} />
       <Route path="/tags" component={RouteTags} />
       <Route path="/tags/:id">{(p) => <RouteVueTag key={p.id} id={decoderId(p.id)} />}</Route>
-      <Route path="/q/:id/historique">{(p) => <Historique key={p.id} id={decoderId(p.id)} />}</Route>
+      <Route path="/q/:id/historique">{(p) => <RouteHistorique key={p.id} id={decoderId(p.id)} />}</Route>
       <Route path="/q/:id/sous/:parent">
         {(p) => <Question key={`${p.id}/${p.parent}`} id={decoderId(p.id)} parent={decoderId(p.parent)} />}
       </Route>

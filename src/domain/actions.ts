@@ -27,7 +27,7 @@ import { idContradiction, idQuestionTag, idRattachement, idSoutien, nouvelId } f
 import { grandesQuestions } from './questions'
 import { versionCourante } from './reponses'
 import { evaluationCourante, NIVEAUX } from './science'
-import { estUrlWeb } from './sauvegarde'
+import { CONTEXTE_MAX, estUrlWeb } from './sauvegarde'
 import { evenementsApresReprise } from './liens'
 import {
   idPourNouveauTag,
@@ -175,6 +175,34 @@ export function renommerQuestion(etat: Etat, id: string, texte: string, ctx: Con
   if (!t) throw new ErreurAction('À remplir.')
   if (t === q.texte) return []
   return [{ table: 'questions', fiche: { ...q, texte: t, modifieLe: modifieApres(q.modifieLe, ctx.maintenant()) } }]
+}
+
+/** `1042` → « 1 042 » (espace fine insécable : nombre affiché tel quel dans un message). */
+export const milliers = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')
+
+/**
+ * F5 « Ma situation » (CA-86) : texte nettoyé, `''` = retrait, au-delà de 1 000 caractères refus (rien d'écrit).
+ * Texte identique (ou retrait d'une situation absente) : rien. La situation porte sa propre date (`contexteLe`) pour
+ * la fusion champ par champ, et **ne touche pas `modifieLe`** : sinon, situation modifiée sur un appareil APRÈS un
+ * renommage sur l'autre, la fiche entière (ancien titre) gagnerait la fusion et le renommage serait perdu (CA-89,
+ * « ou l'inverse »). Aucune incidence sur le classement ni le fil vert : `ecrire()` direct.
+ */
+export function modifierContexte(etat: Etat, id: string, texte: string, ctx: Contexte = contexteParDefaut): Ecritures {
+  const q = questionOuErreur(etat, id)
+  const t = nettoyerTexte(texte)
+  if (t.length > CONTEXTE_MAX) throw new ErreurAction(`${milliers(CONTEXTE_MAX)} caractères au plus (${milliers(t.length)}).`)
+  if (t === (q.contexte ?? '')) return []
+  const now = ctx.maintenant()
+  return [
+    {
+      table: 'questions',
+      fiche: {
+        ...q,
+        contexte: t,
+        contexteLe: modifieApres(q.contexteLe ?? q.modifieLe, now),
+      },
+    },
+  ]
 }
 
 /**

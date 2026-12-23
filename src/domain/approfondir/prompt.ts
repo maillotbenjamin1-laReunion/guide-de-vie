@@ -17,8 +17,11 @@ import { texteReponse } from '../reponses'
 export type Cible = SessionApprofondir['cible']
 export type Options = SessionApprofondir['options']
 
-/** Tout coché par défaut (CA-40) ; les contradictions ne comptent que si le fil vert est inclus. */
-export const OPTIONS_PAR_DEFAUT: Options = { questions: true, reponses: true, objections: true, contradictions: true, science: true }
+/**
+ * Tout coché par défaut (CA-40) : défini dans `session.ts` (bundle d'entrée, utilisé par le bouton « Approfondir »), pour
+ * que ce module-ci (texte copié) reste dans le chunk d'Approfondir. Réexporté ici pour les tests.
+ */
+export { OPTIONS_PAR_DEFAUT } from './session'
 
 /** Au-delà, le fil vert est coupé dans le texte copié (les IA gratuites limitent la longueur des messages). */
 export const FIL_VERT_MAX = 150
@@ -43,6 +46,8 @@ export interface ContexteApprofondir {
   cible: Cible
   questionId: string
   question: string
+  /** F5 « Ma situation » de la question (absente ou vide : pas de champ). */
+  contexte?: string
   /** Texte de la réponse à approfondir (cible réponse). */
   reponse?: string
   /** La réponse à approfondir est écartée : elle n'a pas de numéro. */
@@ -99,7 +104,7 @@ export function contexteApprofondir(etat: Etat, cible: Cible, references?: Refer
     questionId = etat.reponses.get(cible.id)!.questionId
     reponse = texteReponse(etat, cible.id)
   }
-  const question = questionActive(etat, questionId)!.texte
+  const { texte: question, contexte } = questionActive(etat, questionId)!
   const { ordre, ecartees } = classementEffectif(etat, questionId)
   const lignes: ContexteApprofondir['lignes'] = []
   const numeros: string[] = []
@@ -127,6 +132,7 @@ export function contexteApprofondir(etat: Etat, cible: Cible, references?: Refer
     cible,
     questionId,
     question,
+    ...(contexte ? { contexte } : {}),
     ...(reponse !== undefined ? { reponse } : {}),
     cibleEcartee: cible.type === 'reponse' && ecartees.includes(cible.id),
     lignes,
@@ -181,13 +187,15 @@ export const EXEMPLES = {
 /**
  * Le texte à copier (SPEC §4, Fonctionnalité 2 §4). Seules les sections demandées figurent dans le format.
  * Les textes de B sont mis sur une ligne chacun (le format est « une ligne par élément »).
+ * `inclureContexte` (F5, CA-88, activé par défaut) : ligne `Ma situation : « … »` juste sous la question.
  */
-export function construirePrompt(ctx: ContexteApprofondir, options: Options, inclureFilVert: boolean): string {
+export function construirePrompt(ctx: ContexteApprofondir, options: Options, inclureFilVert: boolean, inclureContexte = true): string {
   const o = optionsEffectives(ctx, options, inclureFilVert)
   const surReponse = ctx.cible.type === 'reponse'
   const cibleVisee = surReponse ? 'la réponse à approfondir' : 'ma réponse n°1'
   const L: string[] = [PREMIERE_LIGNE, '']
   L.push(`Question : « ${ligne(ctx.question)} »`)
+  if (inclureContexte && ctx.contexte) L.push(`Ma situation : « ${ligne(ctx.contexte)} »`)
   if (surReponse) L.push(`Réponse à approfondir : « ${ligne(ctx.reponse ?? '')} »${ctx.cibleEcartee ? ' (je l’ai écartée)' : ''}`)
   L.push('', 'Mes réponses, de la plus à la moins convaincante :')
   if (!ctx.lignes.some((l) => l.type === 'reponse')) L.push('(aucune réponse pour l’instant)')

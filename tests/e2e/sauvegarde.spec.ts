@@ -274,7 +274,7 @@ test.describe('Export (CA-6)', () => {
     const p = (n: number) => String(n).padStart(2, '0')
     expect(f.nom).toBe(`guide-de-vie-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`)
     expect(f.json.app).toBe('guide-de-vie')
-    expect(f.json.schemaVersion).toBe(2)
+    expect(f.json.schemaVersion).toBe(3)
     expect(Number.isNaN(Date.parse(f.json.exporteLe))).toBe(false)
     expect(Math.abs(Date.now() - Date.parse(f.json.exporteLe))).toBeLessThan(60_000)
     expect(Object.keys(f.json.donnees).sort()).toEqual([...TABLES].sort())
@@ -795,7 +795,7 @@ test.describe('Fichiers invalides : message clair, rien n\'est modifié (CA-9)',
     { nom: 'JSON : un nombre', fichier: () => contenu('42'), message: /n'est pas une sauvegarde du Guide de vie/ },
     { nom: 'JSON d\'une autre appli', fichier: () => contenu({ app: 'autre-appli', schemaVersion: 1, donnees: {} }), message: /n'est pas une sauvegarde du Guide de vie/ },
     { nom: 'JSON sans champ app (export d\'un autre outil)', fichier: () => contenu({ notes: [{ titre: 'x' }] }), message: /n'est pas une sauvegarde du Guide de vie/ },
-    { nom: 'version de schéma plus récente (3)', fichier: () => contenu({ ...valide(), schemaVersion: 3 }), message: /version plus récente.*Mets l'appli à jour/ },
+    { nom: 'version de schéma plus récente (4)', fichier: () => contenu({ ...valide(), schemaVersion: 4 }), message: /version plus récente.*Mets l'appli à jour/ },
     { nom: 'version de schéma très récente, de forme inconnue', fichier: () => contenu({ app: 'guide-de-vie', schemaVersion: 99, truc: 'autre format' }), message: /version plus récente/ },
     { nom: 'version 0', fichier: () => contenu({ ...valide(), schemaVersion: 0 }), message: /abîmé ou incomplet/ },
     { nom: 'version non numérique', fichier: () => contenu({ ...valide(), schemaVersion: 'un' }), message: /abîmé ou incomplet/ },

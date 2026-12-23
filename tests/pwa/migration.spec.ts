@@ -6,7 +6,8 @@ import { Serveur } from './serveur.ts'
 /**
  * Mise à jour RÉELLE de la base, schéma v1 → v2 (fonctionnalité 3, premier changement de schéma sur les données de B),
  * sur les builds de production : l'ancienne version en ligne (`COMMIT_SCHEMA_V1`, base v1, export format 1) puis le
- * code actuel (base v2, export format 2), servis à la même adresse comme un déploiement GitHub Pages.
+ * code actuel (base v2, export format 3 depuis F5 : champs « Ma situation » non indexés, base toujours v2), servis à la
+ * même adresse comme un déploiement GitHub Pages.
  *
  * Des questions, réponses et idées sont créées dans l'ancienne appli (à la main et par import d'un export format 1
  * qui remplit toutes les tables) ; après « Mettre à jour », tout doit être identique, octet pour octet, dans IndexedDB.
@@ -149,7 +150,7 @@ async function ajouterReponse(page: Page, texte: string, n1: boolean) {
   await expect(d).toHaveCount(0)
 }
 
-test('mise à jour de la base v1 → v2 avec des données : tout est intact, export format 2 réimportable, ancien export format 1 importable', async ({ browser, context, page }) => {
+test('mise à jour de la base v1 → v2 avec des données : tout est intact, export format 3 réimportable, ancien export format 1 importable', async ({ browser, context, page }) => {
   test.setTimeout(150_000)
   const serveur = new Serveur()
   const ancienServeur = new Serveur()
@@ -209,10 +210,10 @@ test('mise à jour de la base v1 → v2 avec des données : tout est intact, exp
     await expect(page.locator('ol.liste-rep')).toContainText('Une étape naturelle')
     await expect(page.locator('ol.liste-rep')).toContainText('Un grand mystère')
 
-    /* ---- 4. Export format 2, réimporté : rien ne change. ---- */
+    /* ---- 4. Export format 3 (F5), réimporté : rien ne change. ---- */
     const exportNouveau = await exporter(page)
     const json = JSON.parse(exportNouveau)
-    expect(json.schemaVersion).toBe(2)
+    expect(json.schemaVersion).toBe(3)
     expect(json.donnees.tags).toEqual([])
     expect(json.donnees.questionTags).toEqual([])
     for (const t of TABLES_V1) expect(trier(json.donnees[t]), t).toEqual(trier(apres.tables[t]))
@@ -240,13 +241,36 @@ test('mise à jour de la base v1 → v2 avec des données : tout est intact, exp
     expect(avecAncienOnglet.tables.idees.map((i) => i.texte)).toContain('Notée dans l’ancien onglet')
     expect(erreurs).toEqual([])
 
-    /* ---- 7. Un export format 2 dans une appli pas encore à jour : refusé proprement, rien n'est modifié (CA-74). ---- */
+    /*
+     * ---- 6 bis. F5 « Ma situation » sur le build de production : écrite dans la base v2 (aucune montée de version),
+     * présente dans l'export format 3, réimport sans effet. ----
+     */
+    await page.evaluate(() => (location.hash = '#/q/seed-mort'))
+    await expect(page.getByRole('heading', { level: 1, name: 'Que penser de la mort ?' })).toBeVisible()
+    await page.getByRole('button', { name: 'Ajouter ma situation' }).click()
+    const feuille = page.getByRole('dialog', { name: 'Ma situation' })
+    await feuille.getByRole('textbox').fill('Situation inventée pour le test')
+    await feuille.getByRole('button', { name: 'Enregistrer' }).click()
+    await expect(feuille).toHaveCount(0)
+    await expect(page.locator('.ma-situation')).toContainText('Situation inventée pour le test')
+    const avecSituation = await lireBrut(page)
+    expect(avecSituation.version).toBe(20)
+    expect(avecSituation.tables.questions.find((q) => q.id === 'seed-mort')).toMatchObject({ contexte: 'Situation inventée pour le test' })
+    const exportF3 = await exporter(page)
+    expect(JSON.parse(exportF3).schemaVersion).toBe(3)
+    expect(JSON.parse(exportF3).donnees.questions.find((q: { id: string }) => q.id === 'seed-mort')).toMatchObject({
+      contexte: 'Situation inventée pour le test',
+    })
+    await fusionnerFichier(page, exportF3)
+    await expect(page.locator('.sv-message')).toContainText('Rien de nouveau')
+
+    /* ---- 7. Un export format 3 dans une appli pas encore à jour : refusé proprement, rien n'est modifié (CA-74, CA-90). ---- */
     const ancienCtx = await browser.newContext()
     try {
       const ancienne = await ancienCtx.newPage()
       await ancienne.goto(ancienServeur.url)
       await expect(ancienne.getByRole('heading', { level: 1, name: TITRE, exact: true })).toBeVisible()
-      await fusionnerFichier(ancienne, exportNouveau)
+      await fusionnerFichier(ancienne, exportF3)
       await expect(ancienne.getByRole('alert')).toContainText("Mets l'appli à jour")
       const brut = await lireBrut(ancienne)
       expect(brut.version).toBe(10)

@@ -149,6 +149,73 @@ describe('étape 1 : copier (CA-40, CA-41)', () => {
   })
 })
 
+describe('étape 1 : « Inclure ma situation » (F5, CA-88)', () => {
+  const sp = (t: string | null | undefined) => (t ?? '').replace(/[\u00a0\u202f]/g, ' ')
+  const avecSituation = async (contexte: string) => {
+    await db.questions.put({ id: 'seed-vie', texte: VIE, creeLe: '2026-01-01T00:00:00.000Z', modifieLe: '2026-01-01T00:00:00.000Z', contexte, contexteLe: J(5) })
+  }
+
+  it('sans situation : pas de carte, note du bas sans « ta situation »', async () => {
+    await ouvrirDepuisLaQuestion()
+    expect(screen.queryByRole('switch', { name: 'Inclure ma situation' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Modifier ma situation' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Ce texte part chez le service que tu choisis/)).not.toHaveTextContent('ta situation')
+  })
+
+  it('avec situation : carte sous le sujet, activée par défaut, ligne dans le texte copié ; éteinte : absente, note qui change', async () => {
+    await avecSituation('Situation inventée\nsur deux lignes')
+    const u = await ouvrirDepuisLaQuestion()
+    const sw = screen.getByRole('switch', { name: 'Inclure ma situation' })
+    expect(sw).toBeChecked()
+    expect(sp(document.getElementById('titre-ecran')!.parentElement!.nextElementSibling!.textContent)).toContain('Inclure ma situation')
+    expect(sp(sw.getAttribute('aria-describedby')!.split(' ').map((i) => document.getElementById(i)!.textContent).join(' '))).toBe(
+      "« Situation inventée sur deux lignes » Elle partira chez le service d'IA choisi, comme le reste du texte.",
+    )
+    expect(screen.getByText(/Ce texte part chez le service que tu choisis/)).toHaveTextContent(
+      'la question et tes réponses, ta situation.',
+    )
+    await u.click(screen.getByRole('button', { name: 'Voir le texte qui sera copié' }))
+    expect(document.querySelector('pre.prompt')!.textContent).toContain(`Question : « ${VIE} »\nMa situation : « Situation inventée sur deux lignes »\n`)
+
+    await u.click(sw)
+    expect(sw).not.toBeChecked()
+    expect(document.querySelector('pre.prompt')!.textContent).not.toContain('Situation inventée')
+    expect(screen.getByText('Elle reste sur ton appareil.')).toBeInTheDocument()
+    expect(screen.getByText(/Ce texte part chez le service que tu choisis/)).not.toHaveTextContent('ta situation')
+    await waitFor(async () => expect((await session())?.inclureContexte).toBe(false))
+  })
+
+  it('« Modifier ma situation » : même feuille ; le texte copié se recalcule, « Copié ✓ » repasse à « Copier le texte » ; focus sur l’interrupteur', async () => {
+    await avecSituation('Avant')
+    const u = await ouvrirDepuisLaQuestion()
+    await u.click(screen.getByRole('button', { name: 'Copier le texte' }))
+    expect(await screen.findByRole('button', { name: 'Copié ✓ — copier à nouveau' })).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Modifier ma situation' }))
+    const f = screen.getByRole('dialog', { name: 'Ma situation' })
+    const champ = within(f).getByRole('textbox')
+    await u.clear(champ)
+    await u.type(champ, 'Après')
+    await u.click(within(f).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ma situation' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Inclure ma situation' })).toHaveFocus())
+    expect(screen.getByRole('button', { name: 'Copier le texte' })).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Voir le texte qui sera copié' }))
+    expect(document.querySelector('pre.prompt')!.textContent).toContain('Ma situation : « Après »')
+    expect((await db.questions.get('seed-vie'))?.contexte).toBe('Après')
+  })
+
+  it('depuis une réponse : la situation de sa question est proposée', async () => {
+    await avecSituation('Situation inventée')
+    const u = await demarrer('#/r/b')
+    await screen.findByRole('heading', { level: 1, name: 'Bêta' })
+    await u.click(screen.getByRole('button', { name: 'Approfondir' }))
+    await screen.findByRole('heading', { level: 1, name: '« Bêta »' })
+    expect(screen.getByRole('switch', { name: 'Inclure ma situation' })).toBeChecked()
+    await u.click(screen.getByRole('button', { name: 'Voir le texte qui sera copié' }))
+    expect(document.querySelector('pre.prompt')!.textContent).toContain('Ma situation : « Situation inventée »\nRéponse à approfondir : « Bêta »')
+  })
+})
+
 describe('étape 2 : coller et analyser (CA-43)', () => {
   async function aLEtape2() {
     const u = await ouvrirDepuisLaQuestion()

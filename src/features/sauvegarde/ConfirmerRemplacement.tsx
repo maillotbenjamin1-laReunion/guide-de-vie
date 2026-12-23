@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { remplacerTout } from '../../db/ecrire'
 import { fmtJourAnnee } from '../../domain/dates'
-import { nombreFiches, tablesDuFormat, type FichierExport } from '../../domain/sauvegarde'
+import { nombreFiches, SCHEMA_VERSION, tablesDuFormat, type FichierExport } from '../../domain/sauvegarde'
 import { tagsActifs } from '../../domain/tags'
 import { useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
 import { pluriel } from './messages'
 import { useExporter } from './useExporter'
-import { guillemets } from '../../ui/texte'
+import { guillemets, typo } from '../../ui/texte'
 
 interface Props {
   fichier: FichierExport
@@ -30,6 +30,9 @@ export function ConfirmerRemplacement({ fichier, nom, onFermer, onFait }: Props)
   // Fichier d'un ancien format, sans tags (format 1) : « Tout remplacer » garde ceux de l'appareil (CA-74).
   const etat = useDonnees()
   const tagsGardes = !tablesDuFormat(fichier.formatOrigine).includes('tags') && tagsActifs(etat).length > 0
+  // Fichier format 1 ou 2, sans « Ma situation » (F5) : prévenir seulement si l'appareil en a au moins une.
+  const situationsPerdues =
+    (fichier.formatOrigine ?? SCHEMA_VERSION) < 3 && [...etat.questions.values()].some((q) => !q.supprimeLe && q.contexte)
 
   async function exporterDabord() {
     const r = await exporter()
@@ -57,6 +60,7 @@ export function ConfirmerRemplacement({ fichier, nom, onFermer, onFait }: Props)
         {pluriel(n, 'élément')}).
       </p>
       {tagsGardes && <p>Tes tags sont conservés : ce fichier n'en contient pas.</p>}
+      {situationsPerdues && <p>{typo('Les textes « Ma situation » de tes questions seront perdus : ce fichier n\'en contient pas.')}</p>}
       {n === 0 && (
         <div className="alerte">
           <Icone nom="alerte" />

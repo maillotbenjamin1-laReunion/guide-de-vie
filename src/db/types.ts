@@ -29,6 +29,15 @@ export interface Modifiable {
 export interface Question extends Modifiable {
   id: string
   texte: string
+  /**
+   * F5 « Ma situation » : texte personnel facultatif (1 000 caractères au plus) ; `''` = retirée (le retrait se
+   * propage à la fusion). Champ non indexé : aucun changement de schéma IndexedDB, export format 3.
+   */
+  contexte?: string
+  /** F5 : date du dernier changement de `contexte` (fusion champ par champ, `domain/sauvegarde.ts`). */
+  contexteLe?: string
+  /** F5 : id de la question de départ d'une version plus précise (écrit à la création, jamais modifié). */
+  preciseDe?: string
 }
 
 /** Parent d'une question rangée dans les grandes questions. */
@@ -200,6 +209,8 @@ export interface SessionApprofondir {
     science: boolean
   }
   inclureFilVert: boolean
+  /** F5 : « Inclure ma situation » dans le texte copié (absent = activé, CA-88 ; local, pas de migration). */
+  inclureContexte?: boolean
   texteCopie?: string
   /**
    * Numéros des réponses (`numeros[k - 1]` = réponse n°k) et codes du fil vert (`filVert[k - 1]` = code `Fk`) du

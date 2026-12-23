@@ -109,7 +109,7 @@ describe('écran Sauvegarde', () => {
     await waitFor(() => expect(telechargements).toHaveLength(1))
     expect(telechargements[0].nom).toMatch(/^guide-de-vie-\d{4}-\d{2}-\d{2}\.json$/)
     const contenu = JSON.parse(await telechargements[0].contenu)
-    expect(contenu).toMatchObject({ app: 'guide-de-vie', schemaVersion: 2 })
+    expect(contenu).toMatchObject({ app: 'guide-de-vie', schemaVersion: 3 })
     expect(contenu.donnees.idees).toEqual([idee('i1', 'Une idée à garder')])
 
     expect(await screen.findByText(/\(aujourd'hui\)/)).toBeInTheDocument()
@@ -194,7 +194,7 @@ describe('écran Sauvegarde', () => {
     ['vide', '', 'Ce fichier est vide.'],
     ['corrompu', '{"app":"guide-de-vie","schemaVer', "n'est pas une sauvegarde du Guide de vie"],
     ['d’une autre appli', '{"app":"autre"}', "Ce fichier n'est pas une sauvegarde du Guide de vie."],
-    ['plus récent', exportDe([], { schemaVersion: 3 }), 'version plus récente'],
+    ['plus récent', exportDe([], { schemaVersion: 4 }), 'version plus récente'],
   ])('fichier %s : message clair, « Rien n’a été modifié », base intacte', async (_nom, contenu, message) => {
     await db.idees.put(idee('locale', 'Notée ici'))
     const u = await ouvrirSauvegarde()
@@ -268,6 +268,36 @@ describe('écran Sauvegarde', () => {
     await u.upload(champFichier(), fichierJson(exportDe([idee('nouvelle', 'Du fichier')])))
     dialogue = await screen.findByRole('alertdialog', { name: 'Tout remplacer ?' })
     expect(dialogue).not.toHaveTextContent('Tes tags sont conservés')
+  })
+
+  it('Tout remplacer avec un fichier format 1 ou 2 : prévient que « Ma situation » sera perdue, seulement s’il y en a (F5)', async () => {
+    const u = await ouvrirSauvegarde()
+    const phrase = "Les textes « Ma situation » de tes questions seront perdus : ce fichier n'en contient pas."
+    const format2 = JSON.parse(exportDe([idee('nouvelle', 'Du fichier')]))
+    const f2 = JSON.stringify({ ...format2, schemaVersion: 2, donnees: { ...format2.donnees, tags: [], questionTags: [] } })
+    // Aucune situation sur l'appareil : pas de phrase.
+    await u.click(screen.getByRole('button', { name: 'Tout remplacer' }))
+    await u.upload(champFichier(), fichierJson(f2))
+    let dialogue = await screen.findByRole('alertdialog', { name: 'Tout remplacer ?' })
+    expect(dialogue).not.toHaveTextContent('Ma situation')
+    await u.click(within(dialogue).getByRole('button', { name: 'Annuler' }))
+
+    const q = (await db.questions.get('seed-vie'))!
+    await ecrire([{ table: 'questions', fiche: { ...q, contexte: 'Situation inventée', contexteLe: J(5) } }])
+    for (const fichier of [f2, exportDe([idee('nouvelle', 'Du fichier')])]) {
+      await u.click(screen.getByRole('button', { name: 'Tout remplacer' }))
+      await u.upload(champFichier(), fichierJson(fichier))
+      dialogue = await screen.findByRole('alertdialog', { name: 'Tout remplacer ?' })
+      expect(dialogue.textContent?.replace(/[\u00a0\u202f]/g, ' ')).toContain(phrase)
+      expect(dialogue).not.toHaveTextContent('Situation inventée')
+      await u.click(within(dialogue).getByRole('button', { name: 'Annuler' }))
+    }
+    // Fichier format 3 : il contient les situations (éventuellement aucune), pas de phrase.
+    const f3 = JSON.stringify({ ...JSON.parse(f2), schemaVersion: 3 })
+    await u.click(screen.getByRole('button', { name: 'Tout remplacer' }))
+    await u.upload(champFichier(), fichierJson(f3))
+    dialogue = await screen.findByRole('alertdialog', { name: 'Tout remplacer ?' })
+    expect(dialogue).not.toHaveTextContent('Ma situation')
   })
 
   it('Tout remplacer : « Annuler » ne touche à rien', async () => {

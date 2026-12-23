@@ -139,6 +139,45 @@ describe('construirePrompt (SPEC §4)', () => {
   })
 })
 
+describe('« Ma situation » dans le texte copié (F5, CA-88)', () => {
+  const avecSituation = (contexte: string) => {
+    const e = etatApprofondir()
+    return appliquer([{ table: 'questions', fiche: { ...e.questions.get('machine')!, contexte, contexteLe: '2026-12-10T10:00:00.000Z' } }], e)
+  }
+
+  it('contexte : celui de la question de la cible (question ou réponse) ; absent si vide ou retiré', () => {
+    const e = avecSituation('Situation inventée')
+    expect(contexteApprofondir(e, { type: 'question', id: 'machine' })!.contexte).toBe('Situation inventée')
+    expect(contexteApprofondir(e, { type: 'reponse', id: 'm2' })!.contexte).toBe('Situation inventée')
+    expect(contexteApprofondir(avecSituation(''), { type: 'question', id: 'machine' })!).not.toHaveProperty('contexte')
+    expect(contexteApprofondir(etatApprofondir(), { type: 'question', id: 'machine' })!).not.toHaveProperty('contexte')
+  })
+
+  it('incluse par défaut : ligne « Ma situation : « … » » juste sous la question, sur une ligne', () => {
+    const ctx = contexteApprofondir(avecSituation('Ligne un\nLigne deux'), { type: 'question', id: 'machine' })!
+    const L = construirePrompt(ctx, tout, false).split('\n')
+    const i = L.indexOf('Question : « L’être humain n’est-il qu’une machine biologique ? »')
+    expect(L[i + 1]).toBe('Ma situation : « Ligne un Ligne deux »')
+    expect(construirePrompt(ctx, tout, false, true)).toBe(construirePrompt(ctx, tout, false))
+  })
+
+  it('sur une réponse : sous la question, avant « Réponse à approfondir »', () => {
+    const ctx = contexteApprofondir(avecSituation('Situation inventée'), { type: 'reponse', id: 'm2' })!
+    expect(construirePrompt(ctx, tout, false)).toContain(
+      'Question : « L’être humain n’est-il qu’une machine biologique ? »\nMa situation : « Situation inventée »\nRéponse à approfondir :',
+    )
+  })
+
+  it('désactivée : absente du texte copié ; sans situation : jamais de ligne', () => {
+    const ctx = contexteApprofondir(avecSituation('Situation inventée'), { type: 'question', id: 'machine' })!
+    const p = construirePrompt(ctx, tout, false, false)
+    expect(p).not.toContain('Ma situation')
+    expect(p).not.toContain('Situation inventée')
+    const sans = contexteApprofondir(etatApprofondir(), { type: 'question', id: 'machine' })!
+    expect(construirePrompt(sans, tout, false, true)).not.toContain('Ma situation')
+  })
+})
+
 describe('ouvrir un service', () => {
   it('claude.ai et ChatGPT s’ouvrent sans pré-remplissage : le texte ne passe jamais par l’URL (décision de B)', () => {
     expect(URL_CLAUDE).toBe('https://claude.ai/new')

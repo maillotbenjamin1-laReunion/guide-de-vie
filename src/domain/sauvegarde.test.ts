@@ -190,10 +190,10 @@ const ids = (d: Donnees) => TABLES.flatMap((t) => (d[t] as { id: string }[]).map
 /* ---------- Export ---------- */
 
 describe('export', () => {
-  it('format 2 : app, schemaVersion, exporteLe et les 12 tables de données (sans sessions ni meta)', () => {
+  it('format 3 : app, schemaVersion, exporteLe et les 12 tables de données (sans sessions ni meta)', () => {
     const f = construireExport(complet(), J(10))
     expect(f.app).toBe('guide-de-vie')
-    expect(f.schemaVersion).toBe(2)
+    expect(f.schemaVersion).toBe(3)
     expect(TABLES).toHaveLength(12)
     expect(TABLES).toEqual(expect.arrayContaining(['tags', 'questionTags']))
     expect(f.exporteLe).toBe(J(10))
@@ -477,15 +477,15 @@ describe('format 2 (tags) et anciens fichiers format 1 (CA-74)', () => {
   /** Fichier JSON brut (`any`), modifié par chaque test pour l'abîmer. */
   const valide = () => JSON.parse(serialiser(fichier(complet())))
 
-  it('SCHEMA_VERSION vaut 2', () => {
-    expect(SCHEMA_VERSION).toBe(2)
+  it('SCHEMA_VERSION vaut 3 (F5)', () => {
+    expect(SCHEMA_VERSION).toBe(3)
   })
 
   it('un export format 1 est accepté : mêmes données, tags et questionTags vides, format d’origine noté', () => {
     const l = lireFichier(json(formatUn()))
     expect(l.ok).toBe(true)
     if (!l.ok) return
-    expect(l.fichier.schemaVersion).toBe(2)
+    expect(l.fichier.schemaVersion).toBe(3)
     expect(l.fichier.formatOrigine).toBe(1)
     const { tags: _t, questionTags: _q, ...attendu } = complet()
     expect(l.fichier.donnees).toEqual({ ...attendu, tags: [], questionTags: [] })
@@ -512,19 +512,19 @@ describe('format 2 (tags) et anciens fichiers format 1 (CA-74)', () => {
     expect(lireFichier(json(v))).toMatchObject({ ok: false, motif: 'invalide' })
   })
 
-  it('format inconnu (3, 99) : refusé avec « Mets l’appli à jour », rien n’est lu', () => {
-    for (const schemaVersion of [3, 99]) {
+  it('format inconnu (4, 99) : refusé avec « Mets l’appli à jour », rien n’est lu', () => {
+    for (const schemaVersion of [4, 99]) {
       const l = lireFichier(json({ ...valide(), schemaVersion }))
       expect(l).toMatchObject({ ok: false, motif: 'version-recente' })
-      if (!l.ok) expect(l.message).toContain(`format ${schemaVersion}, cette appli lit jusqu'au format 2`)
+      if (!l.ok) expect(l.message).toContain(`format ${schemaVersion}, cette appli lit jusqu'au format 3`)
     }
   })
 
-  it('aller-retour format 2 : tags (fusionné, supprimé) et liens (avec evenements) relus à l’identique', () => {
+  it('aller-retour format 3 : tags (fusionné, supprimé) et liens (avec evenements) relus à l’identique', () => {
     const l = lireFichier(serialiser(fichier(complet())))
     expect(l.ok).toBe(true)
     if (!l.ok) return
-    expect(l.fichier.formatOrigine).toBe(2)
+    expect(l.fichier.formatOrigine).toBe(3)
     expect(l.fichier.donnees.tags).toEqual(complet().tags)
     expect(l.fichier.donnees.questionTags).toEqual(complet().questionTags)
   })

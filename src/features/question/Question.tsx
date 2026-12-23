@@ -40,6 +40,9 @@ import { LignesSousQuestions } from './SousQuestions'
 import { useVerrou } from '../../ui/verrou'
 import { PasRepondue } from '../../ui/EtatQuestion'
 import { TagsQuestion } from './TagsQuestion'
+import { MaSituation } from './MaSituation'
+import { chargeurHistorique } from './accesHistorique'
+import { usePrechargement } from '../../ui/chargeur'
 
 type Feuilles =
   | { type: 'menu' }
@@ -119,6 +122,8 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
   const ajoutSous = useRef<string | null>(null)
   const q = questionActive(etat, id)
   const { ordre, ecartees } = classementEffectif(etat, id)
+  // L'écran Historique est un chunk paresseux : préchargé ici pour s'ouvrir sans « Chargement… ».
+  usePrechargement(chargeurHistorique)
 
   // La ligne rétablie disparaît : le focus revient sur « Écartées (N) », ou sur le titre s'il n'y en a plus.
   useEffect(() => {
@@ -232,6 +237,7 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
       <h1 className="titre-page texte-libre" id="titre-ecran" tabIndex={-1}>
         {typo(q.texte)}
       </h1>
+      <MaSituation questionId={id} />
       <TagsQuestion questionId={id} />
       {ici === null && (
         <div className="note">

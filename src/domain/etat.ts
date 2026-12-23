@@ -116,13 +116,16 @@ export function appliquer(ecritures: Ecritures, etat: Etat): Etat {
 
 /**
  * Vrai si l'état contient déjà ces écritures (même fiche : présente en table d'ajout seul, même `modifieLe`
- * ailleurs). Sert à attendre que l'affichage ait rattrapé une écriture avant de fermer une feuille.
+ * ailleurs, et même `contexteLe` pour une question : « Ma situation » a sa propre date, F5). Sert à attendre que
+ * l'affichage ait rattrapé une écriture avant de fermer une feuille.
  */
 export function ecrituresVisibles(etat: Etat, ecritures: Ecritures): boolean {
   return ecritures.every(({ table, fiche }) => {
     const f = (etat[table] as ReadonlyMap<string, Fiche<NomTable>>).get(fiche.id)
     if (!f) return false
     if (TABLES_AJOUT_SEUL.has(table)) return true
-    return (f as { modifieLe?: string }).modifieLe === (fiche as { modifieLe?: string }).modifieLe
+    const a = f as { modifieLe?: string; contexteLe?: string }
+    const b = fiche as { modifieLe?: string; contexteLe?: string }
+    return a.modifieLe === b.modifieLe && a.contexteLe === b.contexteLe
   })
 }
