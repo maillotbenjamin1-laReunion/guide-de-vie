@@ -139,7 +139,7 @@ function marquerRangee(i: Idee, type: TypeRangement, id: string, now: string): E
  * Range `questionId` sous `parentId` (en bas de la liste). L'id est déterministe (`parent>question`) : un ancien
  * rangement retiré est repris (sans `supprimeLe`, daté de maintenant) au lieu d'en créer un second.
  */
-function rattacher(etat: Etat, parentId: string, questionId: string, ordre: number, now: string, via: Via = 'saisie'): Ecriture {
+export function rattacher(etat: Etat, parentId: string, questionId: string, ordre: number, now: string, via: Via = 'saisie'): Ecriture {
   const id = idRattachement(parentId, questionId)
   const ancien = etat.rattachements.get(id)
   const origine = via !== 'saisie' ? { via } : {}

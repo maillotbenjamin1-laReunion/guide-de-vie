@@ -361,7 +361,8 @@ test.describe('Étape 1/3 : options, texte copié, vie privée (CA-40)', () => {
     const s = (await sessionDe(page))!
     expect(s.id).toBe('courante')
     expect(s.cible).toEqual({ type: 'question', id: Q.libre })
-    expect(s.options).toEqual({ questions: true, reponses: true, objections: true, contradictions: true, science: true })
+    // F5 (CA-40 modifié, CA-91) : « versions plus précises » décochée par « Approfondir ».
+    expect(s.options).toEqual({ questions: true, reponses: true, objections: true, contradictions: true, science: true, precisions: false })
   })
 
   test('fil vert : l\'inclure active les contradictions (cochées), le retirer les désactive de nouveau, le choix est mémorisé', async ({ page }) => {

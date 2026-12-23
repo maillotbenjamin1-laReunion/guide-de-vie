@@ -469,7 +469,7 @@ test.describe('Index à jour juste après une écriture, sans recharger (CA-51)'
     await page.getByRole('button', { name: 'Nouvelle grande question' }).click()
     const d = page.getByRole('dialog', { name: 'Nouvelle grande question' })
     await d.getByRole('textbox', { name: 'Question' }).fill('Pourquoi un zeppelin vole-t-il ?')
-    await d.getByRole('button', { name: 'Créer' }).click()
+    await d.getByRole('button', { name: 'Créer', exact: true }).click()
     await expect(d).toHaveCount(0)
     await nav(page).getByRole('button', { name: 'Chercher' }).click()
     await expect(groupe(page, /^Questions \(1\)/)).toContainText('Pourquoi un zeppelin vole-t-il ?')

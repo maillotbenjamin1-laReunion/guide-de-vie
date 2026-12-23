@@ -176,7 +176,8 @@ export interface Idee extends Modifiable {
   rangeeEn?: { type: TypeRangement; id: string }
 }
 
-export type TypeProposition = 'question' | 'reponse' | 'objection' | 'contradiction' | 'science'
+/** `precision` (F5) : une version plus précise de la question approfondie (champs utilisés : `texte`, `existeDeja`, `decision`, `modifiee`). */
+export type TypeProposition = 'precision' | 'question' | 'reponse' | 'objection' | 'contradiction' | 'science'
 
 export interface Proposition {
   id: string
@@ -207,7 +208,13 @@ export interface SessionApprofondir {
     objections: boolean
     contradictions: boolean
     science: boolean
+    /** F5 : des versions plus précises de la question (absent = non demandé ; jamais sur une réponse). */
+    precisions?: boolean
   }
+  /** F5 : session ouverte par une entrée « … préciser avec l'IA » (en-tête « Préciser », note) ; absent = Approfondir. */
+  mode?: 'preciser'
+  /** F5 (CA-94) : case « Garder aussi la question de départ » (absent = cochée). */
+  garderDepart?: boolean
   inclureFilVert: boolean
   /** F5 : « Inclure ma situation » dans le texte copié (absent = activé, CA-88 ; local, pas de migration). */
   inclureContexte?: boolean

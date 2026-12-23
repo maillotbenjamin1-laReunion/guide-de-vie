@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { RACINE, type Proposition } from '../../db/types'
 import type { ContexteApprofondir } from '../../domain/approfondir/prompt'
+import { cle } from '../../domain/approfondir/analyse'
+import { destination, etatCaseDepart, texteCaseDepart } from '../../domain/approfondir/precisions'
 import { empechement, questionObjection } from '../../domain/approfondir/propositions'
+import { questionActive } from '../../domain/questions'
 import { classementEffectif, rang as rangDe } from '../../domain/classement'
 import { fmtJourAnnee } from '../../domain/dates'
 import type { Etat } from '../../domain/etat'
@@ -13,7 +16,7 @@ import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
 import { IndicateurScience } from '../../ui/IndicateurScience'
 import { SelecteurReponse } from '../../ui/Selecteur'
-import { couper, surUneLigne, guillemets } from '../../ui/texte'
+import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { FeuilleEvaluation } from '../science/FeuilleEvaluation'
 import { TYPES } from './textes'
 
@@ -125,6 +128,8 @@ function Gabarit({
   titre,
   focus,
   libelleAccepter = 'Accepter',
+  existe = 'existe déjà',
+  departId,
   onDecider,
   children,
 }: {
@@ -134,6 +139,10 @@ function Gabarit({
   titre: string
   focus: boolean
   libelleAccepter?: string
+  /** Libellé de « existe déjà » (F5 : « existe déjà : c'est la question de départ »). */
+  existe?: string
+  /** F5 : question de départ des versions plus précises (empêchement si elle a disparu). */
+  departId?: string
   onDecider: (d: Proposition['decision']) => void
   children: ReactNode
 }) {
@@ -144,7 +153,7 @@ function Gabarit({
   useEffect(() => {
     if (focus) accepter.current?.focus()
   }, [focus])
-  const empeche = empechement(p, etat)
+  const empeche = empechement(p, etat, departId)
   // Contradiction déjà marquée : l'accepter ne ferait rien, un seul bouton « Rejeter » (Design, phase 2).
   const seulRejeter = p.existeDeja && p.type === 'contradiction'
   useEffect(() => {
@@ -160,7 +169,7 @@ function Gabarit({
       </p>
       {p.existeDeja && (
         <p>
-          <span className="tag petit doux">existe déjà</span>
+          <span className="tag petit doux">{existe}</span>
         </p>
       )}
       {children}
@@ -213,7 +222,18 @@ export function CarteProposition(props: PropsCarte) {
   )
   let titre = TYPES[p.type]
   let corps: ReactNode
-  if (p.type === 'contradiction') {
+  let existe: string | undefined
+  if (p.type === 'precision') {
+    // Carte allégée (CA-93, I2) : destination et tags sont dits une fois dans l'en-tête du groupe.
+    const depart = questionActive(etat, ctx.questionId)
+    if (p.existeDeja && depart && cle(depart.texte) === cle(p.texte)) existe = 'existe déjà : c’est la question de départ'
+    corps = (
+      <>
+        <p className="prop-texte texte-libre">{guillemets(p.texte)}</p>
+        {modifierTexte}
+      </>
+    )
+  } else if (p.type === 'contradiction') {
     const qAutre = etat.reponses.get(p.autreReponse ?? '')?.questionId
     corps = (
       <>
@@ -267,7 +287,17 @@ export function CarteProposition(props: PropsCarte) {
 
   return (
     <>
-      <Gabarit p={p} k={k} n={n} titre={titre} focus={focus} libelleAccepter={p.type === 'contradiction' ? 'Marquer contredit' : 'Accepter'} onDecider={onDecider}>
+      <Gabarit
+        p={p}
+        k={k}
+        n={n}
+        titre={titre}
+        focus={focus}
+        libelleAccepter={p.type === 'contradiction' ? 'Marquer contredit' : 'Accepter'}
+        existe={existe}
+        departId={p.type === 'precision' ? ctx.questionId : undefined}
+        onDecider={onDecider}
+      >
         {corps}
       </Gabarit>
       {feuille === 'texte' && (
@@ -432,5 +462,64 @@ function CarteScienceProposition({ p, k, n, ctx, focus, onDecider, onModifier }:
         />
       )}
     </>
+  )
+}
+
+/**
+ * En-tête du groupe « Versions plus précises » (CA-93, CA-94 ; DP7) : où iront les versions acceptées et ce qui est
+ * repris, dit UNE fois ; case « Garder aussi la question de départ » (aide qui suit son état), ou la phrase « elle
+ * reste » qui la remplace. Le passage de la case à « recevra la réponse acceptée » (décision sur une carte) est annoncé
+ * (`role="status"`). Pas de « Tout accepter » (B choisit carte par carte).
+ */
+export function EnTetePrecisions({
+  departId,
+  n,
+  propositions,
+  garder,
+  onGarder,
+}: {
+  departId: string
+  n: number
+  propositions: readonly Proposition[]
+  garder: boolean
+  onGarder: (v: boolean) => void
+}) {
+  const etat = useDonnees()
+  const id = useId()
+  const depart = questionActive(etat, departId)
+  const dest = destination(etat, departId)
+  const cas = depart ? etatCaseDepart(etat, departId, propositions) : null
+  return (
+    <li className="carte prop-groupe">
+      <h2 className="section-titre">Versions plus précises ({n})</h2>
+      {!depart || !dest ? (
+        <p className="petit prop-empeche">La question de départ n’existe plus.</p>
+      ) : (
+        <>
+          <p className="petit texte-libre">{typo(dest.phrase)}</p>
+          {dest.endroits && (
+            <ul className="petit texte-libre liste-endroits">
+              {dest.endroits.map((e, i) => (
+                <li key={i}>{typo(e)}</li>
+              ))}
+            </ul>
+          )}
+          {dest.suite && <p className="petit texte-libre">{typo(dest.suite)}</p>}
+          {cas === 'case' && (
+            <div>
+              <label className="case">
+                <input type="checkbox" checked={garder} aria-describedby={`${id}-aide`} onChange={(e) => onGarder(e.target.checked)} />
+                <span>Garder aussi la question de départ</span>
+              </label>
+              <p className="petit doux aide-case texte-libre" id={`${id}-aide`}>
+                {typo(texteCaseDepart('case', garder, depart.texte))}
+              </p>
+            </div>
+          )}
+          {cas === 'aReponses' && <p className="petit texte-libre">{typo(texteCaseDepart('aReponses', garder, depart.texte))}</p>}
+          <div role="status">{cas === 'recevra' && <p className="petit texte-libre">{typo(texteCaseDepart('recevra', garder, depart.texte))}</p>}</div>
+        </>
+      )}
+    </li>
   )
 }

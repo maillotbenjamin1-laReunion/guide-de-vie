@@ -9,18 +9,44 @@ import type { Cible, Options } from './prompt'
 /**
  * Tout coché par défaut (CA-40) ; les contradictions ne comptent que si le fil vert est inclus. Ici et non dans
  * `prompt.ts` : ce module est dans le bundle d'entrée, `prompt.ts` doit rester dans le chunk d'Approfondir (F5 P1).
+ * F5 (CA-91) : « des versions plus précises » n'est PAS cochée par « Approfondir » ; seule cochée en mode Préciser.
  */
-export const OPTIONS_PAR_DEFAUT: Options = { questions: true, reponses: true, objections: true, contradictions: true, science: true }
+export const OPTIONS_PAR_DEFAUT: Options = {
+  questions: true,
+  reponses: true,
+  objections: true,
+  contradictions: true,
+  science: true,
+  precisions: false,
+}
+
+/** Mode Préciser (F5, CA-98) : seule l'option « versions plus précises » est cochée. */
+const OPTIONS_PRECISER: Options = {
+  questions: false,
+  reponses: false,
+  objections: false,
+  contradictions: false,
+  science: false,
+  precisions: true,
+}
+
+/** Mode d'une session : `'preciser'` si elle a été ouverte par une entrée « … préciser avec l'IA ». */
+export type ModeApprofondir = 'approfondir' | 'preciser'
+export const modeDe = (s: Pick<SessionApprofondir, 'mode'>): ModeApprofondir => s.mode ?? 'approfondir'
 
 export const ID_SESSION = 'courante'
 
-/** Nouvelle session à l'étape 1 : tout coché, fil vert NON inclus (CA-40). */
-export function nouvelleSession(cible: Cible, maintenant: string): SessionApprofondir {
+/**
+ * Nouvelle session à l'étape 1 : tout coché, fil vert NON inclus (CA-40). Mode Préciser (F5, I5) : seule l'option
+ * « versions plus précises » cochée, et le mode gardé dans la session (en-tête et note survivent au rechargement).
+ */
+export function nouvelleSession(cible: Cible, maintenant: string, mode: ModeApprofondir = 'approfondir'): SessionApprofondir {
   return {
     id: ID_SESSION,
     cible: { type: cible.type, id: cible.id },
     etape: 1,
-    options: { ...OPTIONS_PAR_DEFAUT },
+    ...(mode === 'preciser' ? { mode } : {}),
+    options: { ...(mode === 'preciser' ? OPTIONS_PRECISER : OPTIONS_PAR_DEFAUT) },
     inclureFilVert: false,
     texteColle: '',
     propositions: [],

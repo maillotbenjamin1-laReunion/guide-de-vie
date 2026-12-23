@@ -187,8 +187,19 @@ function entreesScience(etat: Etat, reponseId: string): (EntreeScience & { cle: 
   })
 }
 
+/** F5 : une question liée par `preciseDe` (texte lisible même supprimée, CA-97). */
+export interface QuestionLiee {
+  id: string
+  texte: string
+  supprimee: boolean
+}
+
 export type EntreeQuestion =
   | EntreeSousQuestion
+  /** F5 : la question est une version plus précise de `depart` (sa création). */
+  | { type: 'creeeEnPrecisant'; date: string; depart: QuestionLiee }
+  /** F5 : une version plus précise de cette question a été créée. */
+  | { type: 'precisee'; date: string; question: QuestionLiee }
   | EntreeContradiction
   | EntreeScience
   | { type: 'ajoutee'; date: string; reponseId: string; texte: string; enN1: boolean; via?: Via }
@@ -230,7 +241,11 @@ const POIDS: Record<EntreeQuestion['type'], number> = {
   sousQuestionRetiree: 5,
   sousQuestion: 6,
   ajoutee: 7,
+  precisee: 8,
+  creeeEnPrecisant: 9,
 }
+
+const liee = (q: { id: string; texte: string; supprimeLe?: string }): QuestionLiee => ({ id: q.id, texte: q.texte, supprimee: !!q.supprimeLe })
 
 /**
  * Historique d'une question, du plus récent au plus ancien. « Réponse ajoutée en n°1 » ne fait qu'une entrée
@@ -267,6 +282,11 @@ export function historiqueQuestion(etat: Etat, questionId: string): EntreeQuesti
       liens.add(cle)
       sortie.push(e)
     }
+  // F5 (CA-97) : créée en précisant une autre question ; versions plus précises créées depuis celle-ci.
+  const q = etat.questions.get(questionId)
+  const depart = q?.preciseDe ? etat.questions.get(q.preciseDe) : undefined
+  if (q && depart) sortie.push({ type: 'creeeEnPrecisant', date: q.creeLe, depart: liee(depart), cle: depart.id })
+  for (const v of indexDe(etat).precisionsDe.get(questionId) ?? []) sortie.push({ type: 'precisee', date: v.creeLe, question: liee(v), cle: v.id })
   for (const e of etapesClassement(etat, questionId)) {
     if (e.ajoutEnN1) continue
     const d = differences(e)

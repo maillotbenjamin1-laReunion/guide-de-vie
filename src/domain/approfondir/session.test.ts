@@ -9,7 +9,11 @@ describe('session Approfondir', () => {
   it('nouvelle : étape 1, tout coché, fil vert NON inclus (CA-40)', () => {
     const s = nouvelleSession({ type: 'question', id: 'q' }, '2026-12-18T10:00:00.000Z')
     expect(s).toMatchObject({ id: 'courante', etape: 1, inclureFilVert: false, texteColle: '', propositions: [] })
-    expect(Object.values(s.options).every(Boolean)).toBe(true)
+    // CA-40 modifié par F5 : les 5 options d'origine cochées, « versions plus précises » non (CA-91).
+    const { precisions, ...cinq } = s.options
+    expect(Object.values(cinq).every(Boolean)).toBe(true)
+    expect(precisions).toBe(false)
+    expect(s).not.toHaveProperty('mode')
     expect(aDuContenu(s)).toBe(false)
     expect(aDuContenu({ ...s, texteColle: '  ' })).toBe(false)
     expect(aDuContenu({ ...s, texteColle: 'x' })).toBe(true)

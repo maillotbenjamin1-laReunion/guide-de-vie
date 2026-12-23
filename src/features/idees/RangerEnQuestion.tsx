@@ -10,12 +10,23 @@ import { Feuille } from '../../ui/Feuille'
 import { SelecteurReponse } from '../../ui/Selecteur'
 import { couper, surUneLigne } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
+import { ActionPreciser } from '../question/ActionPreciser'
+import { questionCreee } from '../question/preciser'
 
 /**
  * « Ranger en question » depuis une idée (CA-3) : texte pré-rempli, et où la ranger : dans les grandes questions
  * (par défaut) ou en sous-question d'une réponse choisie par recherche. Le texte est gardé pendant le choix.
  */
-export function RangerEnQuestion({ idee, onFermer }: { idee: Idee; onFermer: () => void }) {
+export function RangerEnQuestion({
+  idee,
+  onFermer,
+  onPreciser,
+}: {
+  idee: Idee
+  onFermer: () => void
+  /** F5 (CA-98 a) : « Ranger et préciser avec l'IA » ; appelé avec l'id de la question créée. */
+  onPreciser?: (questionId: string) => void
+}) {
   const etat = useDonnees()
   const toast = useToast()
   const attendre = useAttendreEtat()
@@ -30,7 +41,7 @@ export function RangerEnQuestion({ idee, onFermer }: { idee: Idee; onFermer: () 
   // Réponse supprimée pendant que la feuille était ouverte (autre onglet, import) : retour aux grandes questions.
   const lieu = parent !== RACINE && reponseVivante(etat, parent) ? parent : RACINE
 
-  async function valider() {
+  async function valider(preciser = false) {
     if (enCours.current) return
     if (!nettoyerTexte(texte)) {
       setErreur('À remplir.')
@@ -44,6 +55,8 @@ export function RangerEnQuestion({ idee, onFermer }: { idee: Idee; onFermer: () 
       await attendre(e)
       onFermer()
       toast(lieu === RACINE ? 'Idée rangée en question' : 'Idée rangée en sous-question')
+      const q = questionCreee(e)
+      if (preciser && q) onPreciser?.(q)
     } catch (e) {
       // Verrou gardé après un succès : la feuille se ferme, un 2e tap avant le nouvel affichage ne doit rien refaire.
       enCours.current = false
@@ -129,6 +142,7 @@ export function RangerEnQuestion({ idee, onFermer }: { idee: Idee; onFermer: () 
             Ranger
           </button>
         </div>
+        {onPreciser && <ActionPreciser verbe="Ranger" id={id} onClick={() => void valider(true)} />}
       </form>
     </Feuille>
   )

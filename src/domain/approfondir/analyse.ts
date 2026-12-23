@@ -5,8 +5,8 @@
  *
  * 1. Clôtures de bloc de code retirées ; tout ce qui précède la première section reconnue est ignoré.
  * 2. Titre de section : ligne sans puce, sans « | » ni « ? », qui, réduite à ses lettres et chiffres et normalisée
- *    (minuscules, sans accents), fait moins de 30 caractères et commence par question, reponse, objection,
- *    contradiction ou science (« ### QUESTIONS », « **Réponses :** », « Autres réponses », « Ce qu'en dit la
+ *    (minuscules, sans accents), fait moins de 30 caractères et commence par precisions (ou « versions plus
+ *    précises », F5), question, reponse, objection, contradiction ou science (« ### QUESTIONS », « **Réponses :** », « Autres réponses », « Ce qu'en dit la
  *    science »…). Les `###` peuvent avoir disparu (texte affiché copié à la main).
  * 3. Dans une section, chaque ligne est un élément (puces `-`, `*`, `•`, `1.`, `1)` retirées), champs séparés par
  *    « | ». Si la section a des puces, une ligne sans puce n'est pas un élément (phrase de conclusion de l'IA) ;
@@ -15,7 +15,7 @@
  */
 import { normaliser } from '../recherche'
 
-export type Section = 'question' | 'reponse' | 'objection' | 'contradiction' | 'science'
+export type Section = 'precision' | 'question' | 'reponse' | 'objection' | 'contradiction' | 'science'
 
 /** Longueur maximale du texte collé (au-delà, la fin est ignorée). */
 export const COLLE_MAX = 100_000
@@ -72,7 +72,12 @@ const CLOTURE = /^(```|~~~)/
 const SEPARATEUR = /^([-*_=]\s*){3,}$/
 const PUCE = /^(?:[-•‣◦▪▫●○·+–—]\s*(?=\S)|\*\s+|(\d{1,3})[.)]\s+|\((\d{1,3})\)\s+)/
 
+/**
+ * F5 : « PRÉCISIONS » / « Versions plus précises » (avec ou sans accents, `###`, gras, deux-points). Un titre qui
+ * commence par « question » (« Questions précises ») reste QUESTIONS : le texte copié n'emploie jamais ce titre-là.
+ */
 const MOTS_SECTION: readonly [RegExp, Section][] = [
+  [/^(?:precisions?|versions? plus precises?)\b/, 'precision'],
   [/^(?:autres? )?questions?\b/, 'question'],
   [/^(?:autres? )?reponses?\b/, 'reponse'],
   [/^objections?\b/, 'objection'],

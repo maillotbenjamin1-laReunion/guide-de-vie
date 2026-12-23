@@ -159,9 +159,12 @@ export function raisonIndisponible(ctx: ContexteApprofondir, cle: CleOption, inc
   return undefined
 }
 
-/** Options réellement demandées (cochées et possibles). */
+/**
+ * Options réellement demandées (cochées et possibles). « Versions plus précises » (F5) : jamais sur une réponse
+ * (l'option n'y est pas proposée, I7 ; garde-fou silencieux, sans message d'indisponibilité).
+ */
 export function optionsEffectives(ctx: ContexteApprofondir, options: Options, inclureFilVert: boolean): Options {
-  const o = { ...options }
+  const o = { ...options, precisions: !!options.precisions && ctx.cible.type === 'question' }
   for (const cle of Object.keys(o) as CleOption[]) if (o[cle] && raisonIndisponible(ctx, cle, inclureFilVert)) o[cle] = false
   return o
 }
@@ -177,6 +180,7 @@ export const NIVEAUX_PROMPT = 'Établi, Bien soutenu, Débattu, Hypothèse, Cont
 
 /** Lignes d'exemple du format (une par section) : l'analyse les ignore si l'IA les recopie. */
 export const EXEMPLES = {
+  precision: 'une version plus précise de ma question',
   question: 'une question que je ne me suis pas posée',
   reponse: 'une autre réponse possible | Source : auteur, titre, année (ou « aucune »)',
   objection: 'une objection à',
@@ -206,6 +210,7 @@ export function construirePrompt(ctx: ContexteApprofondir, options: Options, inc
     if (ctx.filVertCoupe) L.push(`(et ${ctx.filVertCoupe} autres, non recopiées)`)
   }
   L.push('', 'Propose-moi :')
+  if (o.precisions) L.push('- 3 à 5 versions plus précises de ma question')
   if (o.questions) L.push('- des questions que je ne me suis pas posées')
   if (o.reponses) L.push('- d’autres réponses possibles, avec une source si tu en as une')
   if (o.objections) L.push(`- des objections à ${cibleVisee}`)
@@ -216,8 +221,15 @@ export function construirePrompt(ctx: ContexteApprofondir, options: Options, inc
       '',
       'Évalue l’état des connaissances scientifiques sur chaque réponse, pas mon opinion. Si une réponse mêle un fait et un choix de valeurs, évalue la part factuelle et dis-le. Si la question relève des valeurs ou du sens, réponds Hors du champ de la science.',
     )
+  if (o.precisions)
+    L.push(
+      '',
+      `Pour les versions plus précises : garde le sujet de ma question, avec des mots concrets (qui, quoi, dans quelle situation), une seule idée par question, et que chacune puisse recevoir une réponse claire.${inclureContexte && ctx.contexte ? ' Appuie-toi sur ma situation.' : ''} Chaque version est une question qui finit par « ? ».`,
+    )
   L.push('', 'Réponds UNIQUEMENT avec le texte ci-dessous, dans un seul bloc de code, sans rien ajouter.')
   L.push('Garde les titres ### tels quels, une ligne par élément commençant par « - ».')
+  // Titre « PRÉCISIONS » et jamais « QUESTIONS PRÉCISES » : un titre qui commence par « question » est lu comme QUESTIONS.
+  if (o.precisions) L.push('### PRÉCISIONS', `- ${EXEMPLES.precision}`)
   if (o.questions) L.push('### QUESTIONS', `- ${EXEMPLES.question}`)
   if (o.reponses) L.push('### RÉPONSES', `- ${EXEMPLES.reponse}`)
   if (o.objections) L.push('### OBJECTIONS', `- ${EXEMPLES.objection} ${cibleVisee}`)

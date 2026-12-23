@@ -1,23 +1,19 @@
 /** Textes de l'écran Approfondir (purs, testés). */
 import type { TypeProposition } from '../../db/types'
-import type { Cible } from '../../domain/approfondir/prompt'
 import type { Application } from '../../domain/approfondir/propositions'
-import type { Etat } from '../../domain/etat'
-import { questionActive } from '../../domain/questions'
-import { texteReponse } from '../../domain/reponses'
+import { couper, surUneLigne } from '../../ui/texte'
 
-/** Texte de la cible (question ou réponse), ou `null` si elle n'existe plus. */
-export function sujetDe(etat: Etat, cible: Cible): string | null {
-  if (cible.type === 'question') return questionActive(etat, cible.id)?.texte ?? null
-  const r = etat.reponses.get(cible.id)
-  if (!r || r.supprimeLe || !questionActive(etat, r.questionId)) return null
-  return texteReponse(etat, cible.id)
-}
+/**
+ * Texte de la cible : dans `sujet.ts` (bundle d'entrée, utilisé par `ouvrir.tsx`), pour que ce module-ci (textes de
+ * l'écran) reste dans le chunk d'Approfondir. Réexporté pour l'écran et les tests.
+ */
+export { sujetDe } from './sujet'
 
 const pluriel = (n: number, mot: string, pl = `${mot}s`): string => `${n} ${n > 1 ? pl : mot}`
 
 /** Entête des cartes (Design D4 « Cartes Accepter / Rejeter »). */
 export const TYPES: Record<TypeProposition, string> = {
+  precision: 'Version plus précise',
   question: 'Question ouverte',
   reponse: 'Autre réponse',
   objection: 'Objection',
@@ -63,12 +59,40 @@ export const texteTerminer = (acceptees: number): string => `Terminer (${pluriel
 export const texteNonTraitees = (n: number): string =>
   `${pluriel(n, 'proposition non traitée', 'propositions non traitées')} ${n > 1 ? 'seront abandonnées' : 'sera abandonnée'}.`
 
-/** Message après « Terminer » : ce qui a été ajouté, et ce qui n'a pas pu l'être. */
-export function messageFin(app: Pick<Application, 'appliquees' | 'ignorees'>): string {
-  const debut = app.appliquees ? `${pluriel(app.appliquees, 'ajout')} dans ton arbre` : 'Rien ajouté'
+/** « « départ » » coupé à 60 caractères, sur une ligne (DP7). */
+const depart = (t: string): string => `« ${couper(surUneLigne(t), 60)} »`
+
+/** Confirmation de « Terminer » quand la question de départ va être remplacée (CA-96, I3). */
+export const texteRemplacement = (departTexte: string, n: number): string =>
+  `${depart(departTexte)} sera remplacée par ${pluriel(n, 'question')}. Tu retrouveras son texte dans leur historique.`
+
+/** Versions plus précises acceptées (CA-96) : le message dit où elles sont (I6 : sans liste, c'est la seule trace). */
+function messagePrecisions(app: Pick<Application, 'precisions' | 'departRemplace' | 'departAReponses'>, departTexte: string, enBas: boolean): string {
+  const n = app.precisions
+  const d = depart(departTexte)
+  if (app.departRemplace) return `${pluriel(n, 'question créée', 'questions créées')} à la place de ${d}.`
+  if (app.departAReponses) return `${pluriel(n, 'question créée', 'questions créées')}. ${d} a des réponses : elle reste.`
+  const ajoutees = `${pluriel(n, 'version plus précise ajoutée', 'versions plus précises ajoutées')}`
+  return enBas ? `${ajoutees} en bas de tes grandes questions.` : `${ajoutees} juste après ${d}.`
+}
+
+/**
+ * Message après « Terminer » : ce qui a été ajouté, et ce qui n'a pas pu l'être. Avec des versions plus précises
+ * (F5) : la phrase de CA-96, puis « 1 autre ajout dans ton arbre. » s'il y en a d'autres.
+ */
+export function messageFin(
+  app: Pick<Application, 'appliquees' | 'ignorees'> & Partial<Pick<Application, 'precisions' | 'departRemplace' | 'departAReponses'>>,
+  precision?: { departTexte: string; enBas: boolean },
+): string {
+  let debut = app.appliquees ? `${pluriel(app.appliquees, 'ajout')} dans ton arbre` : 'Rien ajouté'
+  if (app.precisions && precision) {
+    const autres = app.appliquees - app.precisions
+    const p = messagePrecisions({ precisions: app.precisions, departRemplace: !!app.departRemplace, departAReponses: !!app.departAReponses }, precision.departTexte, precision.enBas)
+    debut = autres > 0 ? `${p} ${pluriel(autres, 'autre ajout', 'autres ajouts')} dans ton arbre.` : p
+  }
   if (!app.ignorees.length) return debut
   const n = app.ignorees.length
-  return `${debut}. ${pluriel(n, 'proposition non appliquée', 'propositions non appliquées')} : ${app.ignorees[0].raison.replace(/\.$/, '')}`
+  return `${debut}${debut.endsWith('.') ? '' : '.'} ${pluriel(n, 'proposition non appliquée', 'propositions non appliquées')} : ${app.ignorees[0].raison.replace(/\.$/, '')}`
 }
 
 /** « Terminer » a écrit, mais la session n'a pas pu être supprimée : rien n'est réécrit (relecture finale). */

@@ -26,6 +26,8 @@ interface ContexteNav {
   /** Remplace l'écran affiché (pas d'écran de plus dans la pile, ni dans l'historique du navigateur). */
   remplacer: (chemin: string) => void
   retour: () => void
+  /** Remonte de `n` écrans d'un coup (F5 : question de départ remplacée, son écran est sauté). */
+  retourDe: (n: number) => void
   allerOnglet: (o: Onglet) => void
   /** Positions de défilement mémorisées par onglet + écran. */
   positions: Map<string, number>
@@ -48,9 +50,14 @@ export function FournisseurNavigation({ children }: { children: ReactNode }) {
   }
 
   const aller = useCallback((c: string) => naviguer(c), [naviguer])
-  const retour = useCallback(() => {
-    naviguer(precedent(navCourante) ?? racineDe(navCourante.onglet), { replace: true })
-  }, [naviguer, navCourante])
+  const retourDe = useCallback(
+    (n: number) => {
+      const p = pileCourante(navCourante)
+      naviguer(p[p.length - 1 - n] ?? racineDe(navCourante.onglet), { replace: true })
+    },
+    [naviguer, navCourante],
+  )
+  const retour = useCallback(() => retourDe(1), [retourDe])
   const remplacer = useCallback(
     (c: string) => {
       setNav(remplacerSommet(navCourante, c))
@@ -78,10 +85,11 @@ export function FournisseurNavigation({ children }: { children: ReactNode }) {
       aller,
       remplacer,
       retour,
+      retourDe,
       allerOnglet,
       positions,
     }),
-    [chemin, navCourante, aller, remplacer, retour, allerOnglet, positions],
+    [chemin, navCourante, aller, remplacer, retour, retourDe, allerOnglet, positions],
   )
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>
 }

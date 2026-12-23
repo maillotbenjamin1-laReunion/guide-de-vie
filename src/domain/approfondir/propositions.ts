@@ -16,6 +16,7 @@ import {
   ErreurAction,
   evaluerScience,
   marquerContradiction,
+  suppressionQuestion,
   type Contexte,
 } from '../actions'
 import { reponsesActives } from '../classement'
@@ -41,7 +42,9 @@ import {
   urlDans,
   type Element,
 } from './analyse'
+import { ecrituresPrecisions, MESSAGE_DEPART_DISPARU, peutRemplacer } from './precisions'
 import { EXEMPLES, type ContexteApprofondir } from './prompt'
+import { questionActive } from '../questions'
 
 /** Au plus 50 propositions (SPEC §4). */
 export const PROPOSITIONS_MAX = 50
@@ -53,7 +56,7 @@ export const SOURCE_MAX = 300
 export const SOURCES_MAX = 10
 
 /** Ordre d'affichage des cartes (comme la maquette). */
-export const ORDRE_TYPES: readonly TypeProposition[] = ['question', 'reponse', 'objection', 'contradiction', 'science']
+export const ORDRE_TYPES: readonly TypeProposition[] = ['precision', 'question', 'reponse', 'objection', 'contradiction', 'science']
 
 export interface Analyse {
   propositions: Proposition[]
@@ -73,6 +76,7 @@ export function questionObjection(texte: string): string {
 
 /** Morceaux des lignes d'exemple du format (assez longs pour ne jamais apparaître dans une vraie proposition). */
 const FRAGMENTS_EXEMPLES = [
+  EXEMPLES.precision,
   EXEMPLES.question,
   'une autre réponse possible | Source : auteur',
   `${EXEMPLES.objection} ma réponse n°1`,
@@ -180,7 +184,8 @@ function lireContradiction(el: Element, ctx: ContexteApprofondir): { autre: stri
 function cleDoublon(p: Proposition): string {
   if (p.type === 'contradiction') return `contradiction:${p.reponseVisee}~${p.autreReponse}`
   if (p.type === 'science') return `science:${p.reponseVisee ?? '?'}`
-  return `${p.type}:${cle(p.texte)}`
+  // Une version plus précise et une question ouverte au même texte deviendraient deux questions identiques.
+  return `${p.type === 'precision' ? 'question' : p.type}:${cle(p.texte)}`
 }
 
 /**
@@ -197,7 +202,9 @@ export function marquerDoublons(propositions: readonly Proposition[], etat: Etat
     const k = cleDoublon(p)
     let existe = vues.has(k)
     vues.add(k)
-    if (p.type === 'question') existe ||= questions.has(cle(p.texte))
+    // Version plus précise : comme une question ; la question de départ est une question active (« existe déjà :
+    // c'est la question de départ », affiché par la carte).
+    if (p.type === 'question' || p.type === 'precision') existe ||= questions.has(cle(p.texte))
     if (p.type === 'objection') existe ||= questions.has(cle(questionObjection(p.texte))) || questions.has(cle(p.texte))
     if (p.type === 'reponse') existe ||= reponses.has(cle(p.texte))
     if (p.type === 'contradiction' && p.reponseVisee && p.autreReponse) {
@@ -225,7 +232,14 @@ export function analyser(texte: string, ctx: ContexteApprofondir, etat: Etat): A
       ignorees++
       continue
     }
-    if (s === 'question') {
+    if (s === 'precision') {
+      // Préciser depuis une réponse n'existe pas (hors périmètre F5) : lignes ignorées, comptées.
+      if (ctx.cible.type !== 'question') {
+        ignorees++
+        continue
+      }
+      brutes.push({ ...base, type: 'precision', texte: texteDe(el.champs) })
+    } else if (s === 'question') {
       const t = texteDe(el.champs)
       brutes.push({ ...base, type: 'question', texte: t, reponseVisee: ctx.visee ?? RACINE })
     } else if (s === 'reponse') {
@@ -280,7 +294,8 @@ const reponseVivante = (etat: Etat, id: string | undefined): boolean => {
  * Pourquoi une proposition ne peut pas (ou plus) être acceptée (`undefined` = elle le peut) : réponse visée
  * supprimée entre-temps, niveau ou réponse de la science non choisis…
  */
-export function empechement(p: Proposition, etat: Etat): string | undefined {
+export function empechement(p: Proposition, etat: Etat, departId?: string): string | undefined {
+  if (p.type === 'precision') return departId !== undefined && !questionActive(etat, departId) ? MESSAGE_DEPART_DISPARU : undefined
   if (p.type === 'question') return !p.reponseVisee || p.reponseVisee === RACINE || reponseVivante(etat, p.reponseVisee) ? undefined : 'La réponse où la ranger n’existe plus : choisis un autre endroit.'
   if (p.type === 'objection') return reponseVivante(etat, p.reponseVisee) ? undefined : 'La réponse visée n’existe plus.'
   if (p.type === 'contradiction')
@@ -300,6 +315,17 @@ export interface Application {
   appliquees: number
   /** Propositions acceptées qui n'ont pas pu l'être (cible disparue, lien déjà marqué…), avec la raison. */
   ignorees: { id: string; raison: string }[]
+  /** F5 : versions plus précises devenues des questions (comptées aussi dans `appliquees`). */
+  precisions: number
+  /** F5 : la question de départ est supprimée (logiquement), remplacée par les versions (CA-96). */
+  departRemplace: boolean
+  /** F5 : remplacement demandé (case décochée, au moins une version) mais la question de départ a des réponses. */
+  departAReponses: boolean
+}
+
+export interface OptionsTerminer {
+  /** F5 (CA-94) : case « Garder aussi la question de départ » ; absent = cochée. */
+  garderDepart?: boolean
 }
 
 /** Pourquoi proposé par l'IA, pour une autre réponse acceptée avec une source (elle n'est pas vérifiée). */
@@ -315,6 +341,7 @@ export function ecrituresPropositions(
   questionId: string,
   propositions: readonly Proposition[],
   horloge: Contexte = contexteParDefaut,
+  { garderDepart = true }: OptionsTerminer = {},
 ): Application {
   let t = Date.parse(horloge.maintenant())
   const ctx: Contexte = { maintenant: () => new Date(t++).toISOString(), nouvelId: horloge.nouvelId }
@@ -322,8 +349,24 @@ export function ecrituresPropositions(
   const ecritures: Ecritures = []
   const ignorees: Application['ignorees'] = []
   let appliquees = 0
+  // (1) F5 : toutes les versions plus précises acceptées d'un coup, dans l'ordre des cartes (placement juste après).
+  const versions = propositions.filter((p) => p.type === 'precision' && p.decision === 'acceptee')
+  let precisions = 0
+  if (versions.length) {
+    try {
+      const e = ecrituresPrecisions(courant, questionId, versions.map((p) => p.texte), ctx)
+      courant = appliquer(e, courant)
+      ecritures.push(...e)
+      precisions = e.filter((x) => x.table === 'questions').length
+      appliquees += precisions
+    } catch (err) {
+      if (!(err instanceof ErreurAction)) throw err
+      for (const p of versions) ignorees.push({ id: p.id, raison: err.message })
+    }
+  }
+  // (2) Les autres cartes, comme avant.
   for (const p of propositions) {
-    if (p.decision !== 'acceptee') continue
+    if (p.decision !== 'acceptee' || p.type === 'precision') continue
     try {
       const raison = empechement(p, courant)
       if (raison) throw new ErreurAction(raison)
@@ -336,11 +379,32 @@ export function ecrituresPropositions(
       ignorees.push({ id: p.id, raison: err.message })
     }
   }
-  return { ecritures, appliquees, ignorees }
+  // (3) En dernier, sur l'état simulé : remplacer la question de départ seulement si elle n'a toujours aucune réponse
+  // (une carte « autre réponse » acceptée plus haut la garde). Sans réponse, rien n'est rangé sous elle : pas d'orphelin.
+  let departRemplace = false
+  let departAReponses = false
+  if (!garderDepart && precisions > 0) {
+    if (peutRemplacer(courant, questionId)) {
+      ecritures.push(...suppressionQuestion(courant, questionId, ctx).ecritures)
+      departRemplace = true
+    } else departAReponses = true
+  }
+  return { ecritures, appliquees, ignorees, precisions, departRemplace, departAReponses }
+}
+
+/**
+ * Faut-il confirmer « Terminer » parce que la question de départ va être remplacée (CA-96, I3) ? Décidé sur l'état
+ * simulé de toutes les cartes acceptées, pas sur la seule case : une réponse acceptée dans la session la garde.
+ */
+export function remplacementPrevu(etat: Etat, questionId: string, propositions: readonly Proposition[], garderDepart: boolean): boolean {
+  if (garderDepart || !propositions.some((p) => p.type === 'precision' && p.decision === 'acceptee')) return false
+  return ecrituresPropositions(etat, questionId, propositions, contexteParDefaut, { garderDepart }).departRemplace
 }
 
 function ecrituresDe(etat: Etat, questionId: string, p: Proposition, ctx: Contexte): Ecritures {
   switch (p.type) {
+    case 'precision':
+      return ecrituresPrecisions(etat, questionId, [p.texte], ctx)
     case 'question':
       return !p.reponseVisee || p.reponseVisee === RACINE
         ? creerGrandeQuestion(etat, p.texte, ctx, 'approfondir')

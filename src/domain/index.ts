@@ -3,7 +3,7 @@
  * Un `Etat` n'est jamais modifié (`appliquer` en crée un nouveau) : le cache par objet est donc sûr.
  * Évite de parcourir toutes les réponses / versions / classements à chaque ligne affichée.
  */
-import type { ClassementVersion, Rattachement, Reponse, ReponseVersion } from '../db/types'
+import type { ClassementVersion, Question, Rattachement, Reponse, ReponseVersion } from '../db/types'
 import type { Etat } from './etat'
 
 export interface IndexEtat {
@@ -15,6 +15,11 @@ export interface IndexEtat {
   classementsParQuestion: ReadonlyMap<string, readonly ClassementVersion[]>
   /** Rattachements (y compris supprimés) par parent (`'racine'` ou id de réponse). */
   rattachementsParParent: ReadonlyMap<string, readonly Rattachement[]>
+  /**
+   * F5 : versions plus précises par question de départ (`preciseDe`), y compris supprimées (historique : « (supprimée) »),
+   * de la plus ancienne à la plus récente.
+   */
+  precisionsDe: ReadonlyMap<string, readonly Question[]>
 }
 
 /** Ordre chronologique stable : `creeLe` (instant), puis id (deux appareils peuvent créer au même instant). */
@@ -45,11 +50,17 @@ export function indexDe(etat: Etat): IndexEtat {
     for (const l of versions.values()) l.sort(parDate)
     const classements = grouper(etat.classementVersions.values(), (c) => c.questionId)
     for (const l of classements.values()) l.sort(parDate)
+    const precisions = grouper(
+      [...etat.questions.values()].filter((q) => q.preciseDe),
+      (q) => q.preciseDe!,
+    )
+    for (const l of precisions.values()) l.sort(parDate)
     i = {
       reponsesParQuestion: grouper(etat.reponses.values(), (r) => r.questionId),
       versionsParReponse: versions,
       classementsParQuestion: classements,
       rattachementsParParent: grouper(etat.rattachements.values(), (r) => r.parentId),
+      precisionsDe: precisions,
     }
     cache.set(etat, i)
   }

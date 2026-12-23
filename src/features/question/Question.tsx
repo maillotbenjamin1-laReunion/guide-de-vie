@@ -33,6 +33,8 @@ import { Reordonner } from '../classement/Reordonner'
 import { useEcritureControlee } from '../contradictions/ecritureControlee'
 import { Attention } from '../contradictions/Marques'
 import { FormulaireQuestion } from './FormulaireQuestion'
+import { AIDE_PRECISER } from './preciser'
+import { useOuvrirApprofondir } from '../approfondir/ouvrir'
 import { FormulaireReponse } from './FormulaireReponse'
 import { RangerAussiSous, RetirerDIci, SupprimerQuestion } from './Rangements'
 import { useRetirerAilleurs } from './useRangements'
@@ -41,6 +43,7 @@ import { useVerrou } from '../../ui/verrou'
 import { PasRepondue } from '../../ui/EtatQuestion'
 import { TagsQuestion } from './TagsQuestion'
 import { MaSituation } from './MaSituation'
+import { VersionsPrecises } from './VersionsPrecises'
 import { chargeurHistorique } from './accesHistorique'
 import { usePrechargement } from '../../ui/chargeur'
 
@@ -107,6 +110,7 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
   const retirerAilleurs = useRetirerAilleurs()
   // L'écran reste monté : verrou relâché après l'affichage qui suit le succès (double tap).
   const verrou = useVerrou()
+  const preciser = useOuvrirApprofondir()
   const [feuille, setFeuille] = useState<Feuilles>(null)
   const [echecMenu, setEchecMenu] = useState<string | undefined>()
   const [deplies, setDeplies] = useState<Record<string, boolean>>({})
@@ -248,6 +252,7 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
         </div>
       )}
       <AussiSous id={id} ici={ici} />
+      <VersionsPrecises questionId={id} />
       {ici !== null && !filVert && (
         // Design, phase 2 : dire pourquoi sa n°1 n'est pas verte.
         <p className="note petit note-hors-fil">
@@ -384,9 +389,23 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
         </ol>
         )}
         {aucune ? (
-          <button type="button" className="btn btn-principal btn-plein btn-premiere" onClick={() => setAjout(true)}>
-            <Icone nom="plus" petite /> Écrire ta première réponse
-          </button>
+          <>
+            <button type="button" className="btn btn-principal btn-plein btn-premiere" onClick={() => setAjout(true)}>
+              <Icone nom="plus" petite /> Écrire ta première réponse
+            </button>
+            {/* F5 (CA-98 b, DP3) : alternative bordée, sous l'action principale ; absente dès qu'il y a une réponse. */}
+            <button
+              type="button"
+              className="btn btn-plein btn-preciser"
+              aria-describedby="aide-preciser"
+              onClick={() => preciser.ouvrir({ type: 'question', id }, 'preciser')}
+            >
+              Préciser la question avec l’IA
+            </button>
+            <p className="petit doux" id="aide-preciser">
+              Question trop vague ? {AIDE_PRECISER}
+            </p>
+          </>
         ) : (
           <button type="button" className="btn-texte" onClick={() => setAjout(true)}>
             <Icone nom="plus" petite /> Ajouter une réponse
@@ -458,6 +477,16 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
           <button type="button" className="btn btn-plein" onClick={() => setFeuille({ type: 'rangerAussi' })}>
             Ranger aussi sous…
           </button>
+          <button
+            type="button"
+            className="btn btn-plein"
+            onClick={() => {
+              fermer()
+              preciser.ouvrir({ type: 'question', id }, 'preciser')
+            }}
+          >
+            Préciser avec l’IA…
+          </button>
           {retirable && (
             <>
               <button type="button" className="btn btn-plein" onClick={() => void retirer()}>
@@ -508,8 +537,10 @@ export function Question({ id, parent }: { id: string; parent?: string }) {
             ajoutSous.current = feuille.reponseId
             fermer()
           }}
+          onPreciser={(q) => preciser.ouvrir({ type: 'question', id: q }, 'preciser', { apresCreation: true })}
         />
       )}
+      {preciser.feuille}
       {reordonner && <Reordonner questionId={id} onFermer={() => setReordonner(false)} />}
     </Ecran>
   )

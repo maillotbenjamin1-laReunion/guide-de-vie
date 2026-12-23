@@ -1,9 +1,11 @@
 import { fmtJourAnnee } from '../../domain/dates'
 import type { Etat } from '../../domain/etat'
-import { historiqueQuestion, type EntreeQuestion, type LigneHisto } from '../../domain/historique'
+import { historiqueQuestion, type EntreeQuestion, type LigneHisto, type QuestionLiee } from '../../domain/historique'
 import { questionActive } from '../../domain/questions'
 import { texteReponse } from '../../domain/reponses'
 import { useDonnees } from '../../ui/Donnees'
+import { cheminQuestion } from '../../ui/libelleEcran'
+import { useNavigation } from '../../ui/Navigation'
 import { Ecran } from '../../ui/Ecran'
 import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { Introuvable } from '../bientot/Bientot'
@@ -40,8 +42,32 @@ function ListeClassement({ titre, lignes }: { titre: string; lignes: LigneHisto[
   )
 }
 
+/** F5 (DP8) : question liée qui s'ouvre d'un toucher si elle existe encore ; sinon texte lisible + « (supprimée) ». */
+function Liee({ q }: { q: QuestionLiee }) {
+  const { aller } = useNavigation()
+  const t = guillemets(couper(surUneLigne(q.texte), 60))
+  if (q.supprimee) return <span className="doux texte-libre">{t} (supprimée)</span>
+  return (
+    <button type="button" className="btn-texte texte-libre lien-histo" onClick={() => aller(cheminQuestion(q.id))}>
+      {t}
+    </button>
+  )
+}
+
 function Entree({ e, etat }: { e: EntreeQuestion; etat: Etat }) {
   const date = <strong>{fmtJourAnnee(e.date)}</strong>
+  if (e.type === 'creeeEnPrecisant' || e.type === 'precisee')
+    return (
+      <li>
+        <p className="petit">
+          {date} · {e.type === 'creeeEnPrecisant' ? 'Créée en précisant' : 'Précisée en'}
+        </p>
+        <p className="petit">
+          <Liee q={e.type === 'creeeEnPrecisant' ? e.depart : e.question} />
+          {e.type === 'creeeEnPrecisant' && <span className="doux"> · {VIA.approfondir}</span>}
+        </p>
+      </li>
+    )
   if (e.type === 'sousQuestion' || e.type === 'sousQuestionRetiree')
     return <EntreeSousQuestion e={e} sous={texteReponse(etat, e.reponseId)} />
   if (e.type === 'contradiction' || e.type === 'contradictionRetiree') return <EntreeContradiction e={e} avecReponse />

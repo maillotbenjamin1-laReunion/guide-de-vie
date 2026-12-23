@@ -13,6 +13,7 @@ import { FormulaireReponse } from '../question/FormulaireReponse'
 import { FormulaireIdee } from './FormulaireIdee'
 import { RangerEnQuestion } from './RangerEnQuestion'
 import { useVerrou } from '../../ui/verrou'
+import { useOuvrirApprofondir } from '../approfondir/ouvrir'
 
 /** Écran « Idées à trier » : ranger une idée en question, en réponse ou en astuce (CA-3) ; « ⋯ » → modifier, supprimer (CA-4). */
 export function Idees() {
@@ -23,6 +24,7 @@ export function Idees() {
   const [edition, setEdition] = useState<string | null>(null)
   const [rangement, setRangement] = useState<{ id: string; type: 'question' | 'reponse' | 'astuce' } | null>(null)
   const [echec, setEchec] = useState(false)
+  const preciser = useOuvrirApprofondir()
   const verrou = useVerrou() // l'écran reste : relâché après l'affichage qui suit le succès (double tap)
 
   const ideeMenu = menu ? etat.idees.get(menu) : undefined
@@ -129,8 +131,13 @@ export function Idees() {
       {ideeEdition && <FormulaireIdee idee={ideeEdition} onFermer={() => setEdition(null)} />}
 
       {ideeRangee && rangement?.type === 'question' && (
-        <RangerEnQuestion idee={ideeRangee} onFermer={() => setRangement(null)} />
+        <RangerEnQuestion
+          idee={ideeRangee}
+          onFermer={() => setRangement(null)}
+          onPreciser={(q) => preciser.ouvrir({ type: 'question', id: q }, 'preciser', { apresCreation: true })}
+        />
       )}
+      {preciser.feuille}
       {ideeRangee && rangement?.type === 'reponse' && (
         <FormulaireReponse idee={ideeRangee} onFermer={() => setRangement(null)} />
       )}

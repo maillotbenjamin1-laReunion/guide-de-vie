@@ -526,3 +526,14 @@ section > .section-titre + .puces-tags, section > .section-titre + .ft-sur, sect
 .situation-corps { padding: 0 16px 6px; margin-top: -6px; }
 .apercu-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .situation-corps > .petit + .petit { margin-top: 4px; }
+
+/* F5 P2 « Préciser avec l'IA » (Design F5, DP3, DP4, DP6, DP7, DP8) */
+.btn-premiere + .btn-preciser { margin-top: 8px; }
+.btn-preciser + .petit { margin-top: 4px; }
+.feuille form > .action-preciser { margin-top: -6px; }
+.action-preciser .petit { margin-top: 0; }
+.prop-groupe { padding: 14px; }
+.prop-groupe > * + * { margin-top: 8px; }
+.liste-endroits { margin: 4px 0 0; padding-left: 1.25rem; list-style: disc; }
+.liste-etapes { margin: 6px 0 0; padding-left: 1.25rem; }
+.lien-histo { padding: 0; font-size: inherit; overflow-wrap: anywhere; }

@@ -6,6 +6,8 @@ import { ChampTexte } from '../../ui/ChampTexte'
 import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { useToast } from '../../ui/Toast'
+import { ActionPreciser } from './ActionPreciser'
+import { questionCreee } from './preciser'
 
 interface Props {
   titre: string
@@ -16,10 +18,15 @@ interface Props {
   action: (etat: Etat, texte: string) => Ecritures
   messageOk: string
   onFermer: () => void
+  /**
+   * F5 (CA-98 a, DP6) : action texte « {verbe} et préciser avec l'IA » sous la rangée Annuler / principal ; même
+   * validation et même écriture, puis appelé avec l'id de la question créée (après la fermeture et le toast).
+   */
+  onPreciser?: (questionId: string) => void
 }
 
 /** Feuille à un champ « Question » : nouvelle grande question, renommer, ranger une idée en question. */
-export function FormulaireQuestion({ titre, bouton, initial = '', note, action, messageOk, onFermer }: Props) {
+export function FormulaireQuestion({ titre, bouton, initial = '', note, action, messageOk, onFermer, onPreciser }: Props) {
   const etat = useDonnees()
   const toast = useToast()
   const attendre = useAttendreEtat()
@@ -30,7 +37,7 @@ export function FormulaireQuestion({ titre, bouton, initial = '', note, action, 
   const enCours = useRef(false)
   const id = useId()
 
-  async function valider() {
+  async function valider(preciser = false) {
     if (enCours.current) return
     if (!nettoyerTexte(texte)) {
       setErreur('À remplir.')
@@ -44,6 +51,8 @@ export function FormulaireQuestion({ titre, bouton, initial = '', note, action, 
       await attendre(e)
       onFermer()
       toast(messageOk)
+      const q = questionCreee(e)
+      if (preciser && q) onPreciser?.(q)
     } catch (e) {
       // Verrou gardé après un succès : la feuille se ferme, un 2e tap avant le nouvel affichage ne doit rien refaire.
       enCours.current = false
@@ -89,6 +98,7 @@ export function FormulaireQuestion({ titre, bouton, initial = '', note, action, 
             {bouton}
           </button>
         </div>
+        {onPreciser && <ActionPreciser verbe={bouton} id={id} onClick={() => void valider(true)} />}
       </form>
     </Feuille>
   )

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { etatApprofondir } from '../../test/approfondir'
-import { annonceToutAccepte, messageFin, sujetDe, texteCompte, texteIgnorees, texteNonTraitees, texteTerminer, texteToutAccepter } from './textes'
+import {
+  annonceToutAccepte,
+  messageFin,
+  sujetDe,
+  texteCompte,
+  texteIgnorees,
+  texteNonTraitees,
+  texteRemplacement,
+  texteTerminer,
+  texteToutAccepter,
+} from './textes'
 
 describe('textes d’Approfondir', () => {
   it('sujetDe : question, réponse, ou null si elle n’existe plus', () => {
@@ -37,5 +47,29 @@ describe('textes d’Approfondir', () => {
     expect(messageFin({ appliquees: 3, ignorees: [{ id: 'p1', raison: 'La réponse visée n’existe plus.' }] })).toBe(
       '3 ajouts dans ton arbre. 1 proposition non appliquée : La réponse visée n’existe plus',
     )
+  })
+
+  it('F5 : messages de fin avec des versions plus précises (CA-96, DP7) et confirmation de remplacement', () => {
+    const D = 'Faut-il pardonner ?'
+    const base = { ignorees: [], departRemplace: false, departAReponses: false }
+    expect(messageFin({ ...base, appliquees: 2, precisions: 2 }, { departTexte: D, enBas: false })).toBe(
+      '2 versions plus précises ajoutées juste après « Faut-il pardonner ? ».',
+    )
+    expect(messageFin({ ...base, appliquees: 1, precisions: 1 }, { departTexte: D, enBas: true })).toBe(
+      '1 version plus précise ajoutée en bas de tes grandes questions.',
+    )
+    expect(messageFin({ ...base, appliquees: 3, precisions: 2, departRemplace: true }, { departTexte: D, enBas: false })).toBe(
+      '2 questions créées à la place de « Faut-il pardonner ? ». 1 autre ajout dans ton arbre.',
+    )
+    expect(messageFin({ ...base, appliquees: 2, precisions: 2, departAReponses: true }, { departTexte: D, enBas: false })).toBe(
+      '2 questions créées. « Faut-il pardonner ? » a des réponses : elle reste.',
+    )
+    expect(
+      messageFin({ ...base, appliquees: 1, precisions: 1, ignorees: [{ id: 'x', raison: 'La réponse visée n’existe plus.' }] }, { departTexte: D, enBas: false }),
+    ).toBe('1 version plus précise ajoutée juste après « Faut-il pardonner ? ». 1 proposition non appliquée : La réponse visée n’existe plus')
+    // Sans version : inchangé.
+    expect(messageFin({ ...base, appliquees: 2, precisions: 0 }, { departTexte: D, enBas: false })).toBe('2 ajouts dans ton arbre')
+    expect(texteRemplacement(D, 2)).toBe('« Faut-il pardonner ? » sera remplacée par 2 questions. Tu retrouveras son texte dans leur historique.')
+    expect(texteRemplacement(D, 1)).toBe('« Faut-il pardonner ? » sera remplacée par 1 question. Tu retrouveras son texte dans leur historique.')
   })
 })

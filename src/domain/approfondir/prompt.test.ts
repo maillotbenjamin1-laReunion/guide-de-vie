@@ -82,7 +82,7 @@ describe('options possibles', () => {
     const ctx = contexteApprofondir(construireEtat(d), { type: 'question', id: 'neuve' })!
     expect(ctx.visee).toBeNull()
     const o = optionsEffectives(ctx, tout, true)
-    expect(o).toEqual({ questions: true, reponses: true, objections: false, contradictions: false, science: false })
+    expect(o).toEqual({ questions: true, reponses: true, objections: false, contradictions: false, science: false, precisions: false })
     expect(aucuneOption(o)).toBe(false)
     expect(aucuneOption({ questions: false, reponses: false, objections: false, contradictions: false, science: false })).toBe(true)
   })

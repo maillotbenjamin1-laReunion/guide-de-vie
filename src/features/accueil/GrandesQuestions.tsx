@@ -12,6 +12,7 @@ import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne, typo } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { FormulaireQuestion } from '../question/FormulaireQuestion'
+import { useOuvrirApprofondir } from '../approfondir/ouvrir'
 import { RangerAussiSous, SupprimerQuestion } from '../question/Rangements'
 import { useRetirerAilleurs } from '../question/useRangements'
 import { useVerrou } from '../../ui/verrou'
@@ -223,6 +224,7 @@ export function GrandesQuestions() {
  */
 export function NouvelleGrandeQuestion() {
   const [ouverte, setOuverte] = useState(false)
+  const preciser = useOuvrirApprofondir()
   return (
     <div className="pied pied-accueil">
       <button type="button" className="btn btn-plein" onClick={() => setOuverte(true)}>
@@ -236,8 +238,10 @@ export function NouvelleGrandeQuestion() {
           action={(e, t) => creerGrandeQuestion(e, t)}
           messageOk="Grande question ajoutée"
           onFermer={() => setOuverte(false)}
+          onPreciser={(q) => preciser.ouvrir({ type: 'question', id: q }, 'preciser', { apresCreation: true })}
         />
       )}
+      {preciser.feuille}
     </div>
   )
 }

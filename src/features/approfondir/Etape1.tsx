@@ -15,6 +15,7 @@ import { useToast } from '../../ui/Toast'
 import { copier } from './pressePapiers'
 import { guillemets, surUneLigne } from '../../ui/texte'
 import { FeuilleSituation } from '../question/FeuilleSituation'
+import { modeDe } from '../../domain/approfondir/session'
 
 interface Props {
   session: SessionApprofondir
@@ -82,16 +83,17 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
 
   const allerEtape2 = () => maj((s) => ({ ...garderCopie(s), etape: 2 }))
 
-  const option = (cle: CleOption, libelle: string) => {
+  const option = (cle: CleOption, libelle: string, aide?: string) => {
     const raison = raisonIndisponible(ctx, cle, inclureFilVert)
+    const decrit = raison ?? aide
     return (
       <div key={cle}>
         <label className="case">
           <input
             type="checkbox"
-            checked={effectives[cle]}
+            checked={!!effectives[cle]}
             disabled={!!raison}
-            aria-describedby={raison ? `${id}-${cle}` : undefined}
+            aria-describedby={decrit ? `${id}-${cle}` : undefined}
             onChange={(e) => {
               const v = e.target.checked
               maj((s) => ({ ...s, options: { ...s.options, [cle]: v } }))
@@ -99,9 +101,9 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
           />
           <span>{libelle}</span>
         </label>
-        {raison && (
+        {decrit && (
           <p className="petit doux aide-case" id={`${id}-${cle}`}>
-            {raison}
+            {decrit}
           </p>
         )}
       </div>
@@ -111,6 +113,17 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
   const surReponse = ctx.cible.type === 'reponse'
   return (
     <>
+      {modeDe(session) === 'preciser' && (
+        // F5 (DP4, I5) : mode d'emploi, pour qui arrive d'une feuille de création à un champ.
+        <div className="note">
+          <p>Une IA va te proposer des versions plus précises de ta question.</p>
+          <ol className="liste-etapes">
+            <li>Copie le texte.</li>
+            <li>Colle-le dans claude.ai ou ChatGPT.</li>
+            <li>Rapporte sa réponse ici et garde ce qui te parle.</li>
+          </ol>
+        </div>
+      )}
       <div>
         <p className="doux">Sur :</p>
         <h1 className="titre-page texte-libre" id="titre-ecran" tabIndex={-1}>
@@ -148,6 +161,27 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
           </div>
         </div>
       )}
+      {!ctx.contexte && effectives.precisions && (
+        // F5 (CA-88) : sans situation, proposée seulement quand on demande des versions plus précises.
+        <div>
+          <button
+            type="button"
+            className="btn-texte petit"
+            aria-haspopup="dialog"
+            aria-describedby={`${id}-sit-aide`}
+            onClick={() => {
+              // Après l'enregistrement, la carte apparaît activée (DP4).
+              if (!inclureContexte) maj((x) => ({ ...x, inclureContexte: true }))
+              setFeuilleSituation(true)
+            }}
+          >
+            <Icone nom="plus" petite /> Ajouter ma situation
+          </button>
+          <p className="petit doux" id={`${id}-sit-aide`}>
+            Ta situation aide l’IA à proposer des versions qui te ressemblent.
+          </p>
+        </div>
+      )}
       {feuilleSituation && (
         <FeuilleSituation
           questionId={ctx.questionId}
@@ -159,6 +193,12 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
       )}
       <fieldset>
         <legend>Je veux :</legend>
+        {!surReponse &&
+          option(
+            'precisions',
+            'des versions plus précises de ma question',
+            'Pour une question vague : 3 à 5 reformulations concrètes, tu gardes celles que tu veux.',
+          )}
         {option('questions', 'des questions que je ne me suis pas posées')}
         {option('reponses', 'd’autres réponses possibles')}
         {option('objections', surReponse ? 'des objections à cette réponse' : 'des objections à ma réponse n°1')}

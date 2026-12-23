@@ -25,6 +25,7 @@ import { Icone } from '../../ui/Icone'
 import { useToast } from '../../ui/Toast'
 import { avecPlacees, phraseOrphelins } from '../accueil/textes'
 import { FormulaireQuestion } from '../question/FormulaireQuestion'
+import { useOuvrirApprofondir } from '../approfondir/ouvrir'
 import { LignesSousQuestions } from '../question/SousQuestions'
 import { Ecran } from '../../ui/Ecran'
 import { cheminAstuce, cheminQuestion, cheminReponse } from '../../ui/libelleEcran'
@@ -118,6 +119,7 @@ export function Reponse({ id }: { id: string }) {
   const ecrireControle = useEcritureControlee()
   // L'écran reste monté : verrou relâché après l'affichage qui suit le succès (double tap).
   const verrou = useVerrou()
+  const preciser = useOuvrirApprofondir()
   const [feuille, setFeuille] = useState<Feuilles>(null)
   const [echec, setEchec] = useState<string | undefined>()
   const [echecLien, setEchecLien] = useState<string | undefined>()
@@ -394,8 +396,10 @@ export function Reponse({ id }: { id: string }) {
           action={(e, t) => ajouterSousQuestion(e, id, t)}
           messageOk="Sous-question ajoutée"
           onFermer={fermer}
+          onPreciser={(q) => preciser.ouvrir({ type: 'question', id: q }, 'preciser', { apresCreation: true })}
         />
       )}
+      {preciser.feuille}
       {feuille === 'supprimer' && (
         <Feuille titre="Supprimer cette réponse ?" onFermer={fermer} centre>
           <p>

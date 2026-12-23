@@ -3,20 +3,22 @@ import { enregistrerSession, supprimerSession } from '../../db/ecrire'
 import { lireSession } from '../../db/etat'
 import type { Proposition, SessionApprofondir, TypeProposition } from '../../db/types'
 import { contexteApprofondir } from '../../domain/approfondir/prompt'
-import { analyser, ecrituresPropositions, marquerDoublons, ORDRE_TYPES } from '../../domain/approfondir/propositions'
+import { analyser, ecrituresPropositions, marquerDoublons, ORDRE_TYPES, remplacementPrevu } from '../../domain/approfondir/propositions'
+import { endroitsDe } from '../../domain/approfondir/precisions'
 import { acceptablesEnLot, accepterEnLot, MIN_EN_LOT } from '../../domain/approfondir/lot'
-import { aDuContenu, acceptees, decider, nonTraitees, remplacer } from '../../domain/approfondir/session'
+import { aDuContenu, acceptees, decider, modeDe, nonTraitees, remplacer } from '../../domain/approfondir/session'
+import { questionActive } from '../../domain/questions'
 import { nombreClassees } from '../../domain/classement'
 import { useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
 import { Icone } from '../../ui/Icone'
-import { libelleEcran } from '../../ui/libelleEcran'
+import { libelleEcran, lireChemin } from '../../ui/libelleEcran'
 import { useNavigation } from '../../ui/Navigation'
-import { couper, surUneLigne, guillemets } from '../../ui/texte'
+import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { useEcritureControlee } from '../contradictions/ecritureControlee'
 import { LienRetour } from '../retour/LienRetour'
-import { CarteProposition } from './Cartes'
+import { CarteProposition, EnTetePrecisions } from './Cartes'
 import { Etape1 } from './Etape1'
 import { Etape2, type ErreurAnalyse } from './Etape2'
 import { lireReprise, oublierReprise } from './reprise'
@@ -28,6 +30,7 @@ import {
   texteCompte,
   texteIgnorees,
   texteNonTraitees,
+  texteRemplacement,
   texteTerminer,
   texteToutAccepter,
 } from './textes'
@@ -159,6 +162,9 @@ export function Approfondir() {
   if (statut !== 'ok' || !s) return null
 
   const sujet = sujetDe(etat, s.cible)
+  // F5 (CA-91, I5) : session ouverte par « … préciser avec l'IA » → « Préciser » sur les 3 étapes.
+  const preciser = modeDe(s) === 'preciser'
+  const garderDepart = s.garderDepart !== false
   const entete = (
     <header className="entete">
       <button
@@ -176,7 +182,7 @@ export function Approfondir() {
         <span>Retour</span>
       </button>
       <div className="entete-titre">
-        <span className="entete-label">Approfondir</span>
+        <span className="entete-label">{preciser ? 'Préciser' : 'Approfondir'}</span>
       </div>
       <span className="etape" aria-label={`Étape ${etape} sur 3`}>
         {etape}/3
@@ -240,15 +246,21 @@ export function Approfondir() {
     })
   }
 
+  /** F5 (CA-96, I3) : la question de départ sera-t-elle remplacée (sur l'état simulé de toutes les cartes) ? */
+  const remplacera = (x: SessionApprofondir): boolean => remplacementPrevu(etat, ctx!.questionId, x.propositions, x.garderDepart !== false)
+
   async function terminer(force = false) {
     if (enCours.current) return
     const x = courant.current!
-    if (!force && nonTraitees(x) > 0) return setConfirmation('terminer')
+    if (!force && (nonTraitees(x) > 0 || remplacera(x))) return setConfirmation('terminer')
     setConfirmation(null)
     enCours.current = true
     try {
-      const app = ecrituresPropositions(etat, ctx!.questionId, x.propositions)
-      const message = messageFin(app)
+      const departId = ctx!.questionId
+      const departTexte = questionActive(etat, departId)?.texte ?? ''
+      const enBas = !endroitsDe(etat, departId).length
+      const app = ecrituresPropositions(etat, departId, x.propositions, undefined, { garderDepart: x.garderDepart !== false })
+      const message = messageFin(app, { departTexte, enBas })
       if (!app.ecritures.length) return void (await quitter(message))
       const lien = x.propositions.some((p) => p.decision === 'acceptee' && p.type === 'contradiction')
       const issue = await ecrireControle(app.ecritures, {
@@ -268,7 +280,13 @@ export function Approfondir() {
         close = false
       }
       // « Revoir » a déjà ouvert l'autre question ; revenir ici plus tard ramène à l'écran précédent.
-      if (issue !== 'revoir') nav.retour()
+      // Question de départ remplacée (CA-96) : si Approfondir a été ouvert depuis son écran, on revient à celui d'avant
+      // (jamais « Cet élément n'existe plus »).
+      const avant = nav.precedent && lireChemin(nav.precedent)
+      if (issue !== 'revoir') {
+        if (app.departRemplace && avant && avant.type === 'question' && avant.id === departId) nav.retourDe(2)
+        else nav.retour()
+      }
       if (!close) toast(MESSAGE_NON_CLOSE, { duree: 8000 })
       else if (issue === 'ecrit') toast(message)
       return
@@ -320,6 +338,9 @@ export function Approfondir() {
           ))}
         </div>
         <p className="petit doux">L’IA ne change jamais ton fil vert : c’est toi qui réordonnes.</p>
+        {preciser && !s.propositions.some((p) => p.type === 'precision') && (
+          <p className="note">L’IA n’a proposé aucune version plus précise. Tu peux recopier le texte (1/3) et réessayer.</p>
+        )}
         <ul className="liste-props">
           {/* Compteur global « k sur N » (Design, phase 2), dans l'ordre d'affichage (par type). En tête d'un groupe
               question / réponse / objection, « Tout accepter (N …) » s'il reste au moins MIN_EN_LOT cartes à accepter. */}
@@ -328,6 +349,16 @@ export function Approfondir() {
             const debut = s.propositions.filter((p) => ORDRE_TYPES.indexOf(p.type) < ORDRE_TYPES.indexOf(t)).length
             const lot = acceptablesEnLot(s, t, etat).length
             return [
+              t === 'precision' && groupe.length > 0 && (
+                <EnTetePrecisions
+                  key="groupe-precision"
+                  departId={ctx.questionId}
+                  n={groupe.length}
+                  propositions={s.propositions}
+                  garder={garderDepart}
+                  onGarder={(v) => maj((x) => ({ ...x, garderDepart: v }))}
+                />
+              ),
               lot >= MIN_EN_LOT && (
                 <li key={`lot-${t}`} className="prop-lot">
                   <button type="button" className="btn btn-plein" onClick={() => toutAccepter(t)}>
@@ -421,13 +452,23 @@ export function Approfondir() {
       )}
       {confirmation === 'terminer' && (
         <Feuille titre="Terminer ?" centre onFermer={() => setConfirmation(null)}>
-          <p>{texteNonTraitees(nonTraitees(s))}</p>
+          {remplacera(s) && (
+            <p className="texte-libre">
+              {typo(
+                texteRemplacement(
+                  questionActive(etat, ctx.questionId)?.texte ?? '',
+                  s.propositions.filter((p) => p.type === 'precision' && p.decision === 'acceptee').length,
+                ),
+              )}
+            </p>
+          )}
+          {nonTraitees(s) > 0 && <p>{texteNonTraitees(nonTraitees(s))}</p>}
           <div className="rangee-btn">
             <button type="button" className="btn" data-focus onClick={() => setConfirmation(null)}>
               Revenir
             </button>
             <button type="button" className="btn btn-principal" onClick={() => void terminer(true)}>
-              Terminer quand même
+              {nonTraitees(s) > 0 ? 'Terminer quand même' : 'Terminer'}
             </button>
           </div>
         </Feuille>
