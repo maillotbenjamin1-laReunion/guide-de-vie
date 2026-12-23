@@ -11,7 +11,7 @@ import { useNavigation } from '../../ui/Navigation'
 import { BandeauContradictions } from '../contradictions/Marques'
 import { BandeauMiseAJour } from '../maj/BandeauMiseAJour'
 import { BandeauSafari, BandeauSauvegarde } from './Bandeaux'
-import { GrandesQuestions } from './GrandesQuestions'
+import { GrandesQuestions, NouvelleGrandeQuestion } from './GrandesQuestions'
 import { SansPlace } from './SansPlace'
 import { SaisieExpress } from './SaisieExpress'
 import { chargeurEcransTags, ouvrirEcranTags } from '../tags/acces'
@@ -30,6 +30,7 @@ export function Accueil() {
   return (
     <Ecran
       titre="Guide de vie"
+      pied={<NouvelleGrandeQuestion />}
       droite={
         <button type="button" className="btn-icone" aria-label="Sauvegarde et réglages" onClick={() => aller('/sauvegarde')}>
           <Icone nom="sauvegarde" />

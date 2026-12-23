@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { enregistrerSession, supprimerSession } from '../../db/ecrire'
 import { lireSession } from '../../db/etat'
-import type { Proposition, SessionApprofondir } from '../../db/types'
+import type { Proposition, SessionApprofondir, TypeProposition } from '../../db/types'
 import { contexteApprofondir } from '../../domain/approfondir/prompt'
 import { analyser, ecrituresPropositions, marquerDoublons, ORDRE_TYPES } from '../../domain/approfondir/propositions'
+import { acceptablesEnLot, accepterEnLot, MIN_EN_LOT } from '../../domain/approfondir/lot'
 import { aDuContenu, acceptees, decider, nonTraitees, remplacer } from '../../domain/approfondir/session'
 import { nombreClassees } from '../../domain/classement'
 import { useDonnees } from '../../ui/Donnees'
@@ -19,7 +20,17 @@ import { CarteProposition } from './Cartes'
 import { Etape1 } from './Etape1'
 import { Etape2, type ErreurAnalyse } from './Etape2'
 import { lireReprise, oublierReprise } from './reprise'
-import { MESSAGE_NON_CLOSE, messageFin, sujetDe, texteCompte, texteIgnorees, texteNonTraitees, texteTerminer } from './textes'
+import {
+  annonceToutAccepte,
+  MESSAGE_NON_CLOSE,
+  messageFin,
+  sujetDe,
+  texteCompte,
+  texteIgnorees,
+  texteNonTraitees,
+  texteTerminer,
+  texteToutAccepter,
+} from './textes'
 
 /**
  * Écritures de la session en file : une seule à la fois, la plus récente l'emporte (une frappe = une demande).
@@ -209,6 +220,19 @@ export function Approfondir() {
     setFocusCarte(id)
   }
 
+  /**
+   * « Tout accepter » d'un type (retour #4) : même chemin que les décisions une par une (session persistée, CA-42 ;
+   * rien n'est écrit avant « Terminer », CA-37). Focus sur « Annuler » de la première carte acceptée, annonce par le
+   * toast (`role="status"`).
+   */
+  function toutAccepter(type: TypeProposition) {
+    const lot = acceptablesEnLot(courant.current!, type, etat)
+    if (!lot.length) return
+    maj((x) => accepterEnLot(x, type, etat))
+    setFocusCarte(lot[0].id)
+    toast(annonceToutAccepte(type, lot.length))
+  }
+
   function modifierCarte(p: Proposition) {
     maj((x) => {
       const y = remplacer(x, p)
@@ -297,20 +321,35 @@ export function Approfondir() {
         </div>
         <p className="petit doux">L’IA ne change jamais ton fil vert : c’est toi qui réordonnes.</p>
         <ul className="liste-props">
-          {/* Compteur global « k sur N » (Design, phase 2), dans l'ordre d'affichage (par type). */}
-          {ORDRE_TYPES.flatMap((t) => s.propositions.filter((p) => p.type === t)).map((p, i, toutes) => (
-              <CarteProposition
-                key={p.id}
-                p={p}
-                k={i + 1}
-                n={toutes.length}
-                ctx={ctx}
-                rangSiAcceptee={rangs.get(p.id)}
-                focus={focusCarte === p.id}
-                onDecider={(d) => deciderCarte(p.id, d)}
-                onModifier={modifierCarte}
-              />
-          ))}
+          {/* Compteur global « k sur N » (Design, phase 2), dans l'ordre d'affichage (par type). En tête d'un groupe
+              question / réponse / objection, « Tout accepter (N …) » s'il reste au moins MIN_EN_LOT cartes à accepter. */}
+          {ORDRE_TYPES.flatMap((t) => {
+            const groupe = s.propositions.filter((p) => p.type === t)
+            const debut = s.propositions.filter((p) => ORDRE_TYPES.indexOf(p.type) < ORDRE_TYPES.indexOf(t)).length
+            const lot = acceptablesEnLot(s, t, etat).length
+            return [
+              lot >= MIN_EN_LOT && (
+                <li key={`lot-${t}`} className="prop-lot">
+                  <button type="button" className="btn btn-plein" onClick={() => toutAccepter(t)}>
+                    {texteToutAccepter(t, lot)}
+                  </button>
+                </li>
+              ),
+              ...groupe.map((p, i) => (
+                <CarteProposition
+                  key={p.id}
+                  p={p}
+                  k={debut + i + 1}
+                  n={s.propositions.length}
+                  ctx={ctx}
+                  rangSiAcceptee={rangs.get(p.id)}
+                  focus={focusCarte === p.id}
+                  onDecider={(d) => deciderCarte(p.id, d)}
+                  onModifier={modifierCarte}
+                />
+              )),
+            ]
+          })}
         </ul>
       </>
     )

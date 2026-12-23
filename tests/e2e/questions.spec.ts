@@ -1461,7 +1461,8 @@ test.describe('Mobile et accessibilité (CA-54)', () => {
       for (const c of sur_reponse) if (c.ratio !== -1) expect(c.ratio, `${mode} réponse ${c.s}`).toBeGreaterThanOrEqual(4.5)
       await versAccueil(page)
       // Accueil : les autres grandes questions sont « Pas encore répondue » (CA-55).
-      const accueil = await contrastes(page, ['.lq', '.n1', '.pas-rep', '.section-titre', '.btn-texte'])
+      // « + Nouvelle grande question » : bouton du pied fixe (retour #2), plus un `.btn-texte`.
+      const accueil = await contrastes(page, ['.lq', '.n1', '.pas-rep', '.section-titre', '.pied-accueil .btn'])
       for (const c of accueil) expect(c.ratio, `${mode} Accueil ${c.s}`).toBeGreaterThanOrEqual(4.5)
       // Feuille de formulaire.
       await page.getByRole('button', { name: 'Nouvelle grande question' }).click()

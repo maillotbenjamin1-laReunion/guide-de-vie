@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { etatApprofondir } from '../../test/approfondir'
-import { messageFin, sujetDe, texteCompte, texteIgnorees, texteNonTraitees, texteTerminer } from './textes'
+import { annonceToutAccepte, messageFin, sujetDe, texteCompte, texteIgnorees, texteNonTraitees, texteTerminer, texteToutAccepter } from './textes'
 
 describe('textes d’Approfondir', () => {
   it('sujetDe : question, réponse, ou null si elle n’existe plus', () => {
@@ -9,6 +9,14 @@ describe('textes d’Approfondir', () => {
     expect(sujetDe(e, { type: 'reponse', id: 'l1' })).toBe('Non, tout est déterminé')
     expect(sujetDe(e, { type: 'reponse', id: 'x' })).toBeNull()
     expect(sujetDe(e, { type: 'question', id: 'x' })).toBeNull()
+  })
+
+  it('« Tout accepter » : libellé et annonce, accordés (retour #4)', () => {
+    expect(texteToutAccepter('question', 4)).toBe('Tout accepter (4 questions)')
+    expect(texteToutAccepter('reponse', 2)).toBe('Tout accepter (2 autres réponses)')
+    expect(texteToutAccepter('objection', 3)).toBe('Tout accepter (3 objections)')
+    expect(annonceToutAccepte('question', 4)).toBe('4 questions acceptées. Annulable carte par carte.')
+    expect(annonceToutAccepte('objection', 1)).toBe('1 objection acceptée. Annulable carte par carte.')
   })
 
   it('accords', () => {

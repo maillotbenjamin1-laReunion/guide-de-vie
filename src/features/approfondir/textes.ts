@@ -25,6 +25,25 @@ export const TYPES: Record<TypeProposition, string> = {
   science: 'Ce qu’en dit la science',
 }
 
+/** Noms des types qui ont un « Tout accepter » (retour #4), singulier et pluriel ; tous féminins. */
+const NOMS_EN_LOT: Partial<Record<TypeProposition, [string, string]>> = {
+  question: ['question', 'questions'],
+  reponse: ['autre réponse', 'autres réponses'],
+  objection: ['objection', 'objections'],
+}
+
+const nomEnLot = (type: TypeProposition, n: number): string => {
+  const [un, plusieurs] = NOMS_EN_LOT[type] ?? ['proposition', 'propositions']
+  return pluriel(n, un, plusieurs)
+}
+
+/** « Tout accepter (4 questions) ». */
+export const texteToutAccepter = (type: TypeProposition, n: number): string => `Tout accepter (${nomEnLot(type, n)})`
+
+/** Annonce après « Tout accepter » : « 4 questions acceptées. Annulable carte par carte. » */
+export const annonceToutAccepte = (type: TypeProposition, n: number): string =>
+  `${nomEnLot(type, n)} ${n > 1 ? 'acceptées' : 'acceptée'}. Annulable carte par carte.`
+
 /** « 7 propositions · 2 acceptées ». */
 export const texteCompte = (total: number, acceptees: number): string =>
   `${pluriel(total, 'proposition')} · ${pluriel(acceptees, 'acceptée')}`

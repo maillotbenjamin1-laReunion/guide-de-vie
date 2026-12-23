@@ -17,7 +17,6 @@ import { useRetirerAilleurs } from '../question/useRangements'
 import { useVerrou } from '../../ui/verrou'
 
 type Feuilles =
-  | { type: 'nouvelle' }
   | { type: 'menu'; id: string }
   | { type: 'renommer'; id: string }
   | { type: 'supprimer'; id: string }
@@ -27,7 +26,8 @@ type Feuilles =
 /**
  * « Mes grandes questions » sur l'Accueil (CA-14 à CA-16) : chacune avec sa n°1 ou « ? » ;
  * « ⋯ » → renommer, monter / descendre, ranger aussi sous une réponse, retirer des grandes questions (si elle est
- * rangée ailleurs), supprimer ; « + Nouvelle grande question » (sans limite).
+ * rangée ailleurs), supprimer. « + Nouvelle grande question » est dans le pied fixe de l'Accueil
+ * (`NouvelleGrandeQuestion`, retour #2).
  */
 export function GrandesQuestions() {
   const etat = useDonnees()
@@ -61,12 +61,12 @@ export function GrandesQuestions() {
   })
 
   const fermer = () => {
-    if (feuille && feuille.type !== 'nouvelle' && feuille.type !== 'menu') focusApres.current = feuille.id
+    if (feuille && feuille.type !== 'menu') focusApres.current = feuille.id
     setFeuille(null)
     setEchec(false)
     setAnnonce('')
   }
-  const cible = feuille && feuille.type !== 'nouvelle' ? etat.questions.get(feuille.id) : undefined
+  const cible = feuille ? etat.questions.get(feuille.id) : undefined
   const position = cible ? liste.findIndex((g) => g.question.id === cible.id) : -1
 
   async function deplacer(id: string, sens: -1 | 1) {
@@ -133,21 +133,7 @@ export function GrandesQuestions() {
           ))}
         </ul>
       ) : (
-        <div className="note">Aucune grande question. Ajoutes-en une ci-dessous.</div>
-      )}
-      <button type="button" className="btn-texte" onClick={() => setFeuille({ type: 'nouvelle' })}>
-        <Icone nom="plus" petite /> Nouvelle grande question
-      </button>
-
-      {feuille?.type === 'nouvelle' && (
-        <FormulaireQuestion
-          titre="Nouvelle grande question"
-          bouton="Créer"
-          note="Elle s'ajoute en bas de tes grandes questions."
-          action={(e, t) => creerGrandeQuestion(e, t)}
-          messageOk="Grande question ajoutée"
-          onFermer={fermer}
-        />
+        <div className="note">Aucune grande question. Ajoutes-en une avec « Nouvelle grande question », en bas de l'écran.</div>
       )}
 
       {feuille?.type === 'renommer' && cible && (
@@ -228,5 +214,30 @@ export function GrandesQuestions() {
       {feuille?.type === 'supprimer' && cible && <SupprimerQuestion questionId={cible.id} onFermer={fermer} />}
       {feuille?.type === 'rangerAussi' && cible && <RangerAussiSous questionId={cible.id} onFermer={fermer} />}
     </section>
+  )
+}
+
+/**
+ * « + Nouvelle grande question » (CA-16), dans le pied fixe de l'Accueil : toujours visible sans défiler, au pouce
+ * (retour #2, CA-84). À la fermeture de la feuille, `Feuille` rend le focus à ce bouton (il reste monté).
+ */
+export function NouvelleGrandeQuestion() {
+  const [ouverte, setOuverte] = useState(false)
+  return (
+    <div className="pied pied-accueil">
+      <button type="button" className="btn btn-plein" onClick={() => setOuverte(true)}>
+        <Icone nom="plus" petite /> Nouvelle grande question
+      </button>
+      {ouverte && (
+        <FormulaireQuestion
+          titre="Nouvelle grande question"
+          bouton="Créer"
+          note="Elle s'ajoute en bas de tes grandes questions."
+          action={(e, t) => creerGrandeQuestion(e, t)}
+          messageOk="Grande question ajoutée"
+          onFermer={() => setOuverte(false)}
+        />
+      )}
+    </div>
   )
 }

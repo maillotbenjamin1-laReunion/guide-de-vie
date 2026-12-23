@@ -342,6 +342,96 @@ describe('étape 3 : trier et terminer (CA-44, CA-45, CA-S5)', () => {
   })
 })
 
+describe('« Tout accepter » par type (retour #4, CA-85)', () => {
+  const REPONSE_LOT = `### QUESTIONS
+- Q un ?
+- Q deux ?
+- Q trois ?
+### RÉPONSES
+- Delta
+### OBJECTIONS
+- Obj un.
+- Obj deux.
+### SCIENCE
+- 1 | Débattu | x
+- 2 | Établi | y`
+
+  async function aLEtape3Lot(texte = REPONSE_LOT) {
+    const u = await ouvrirDepuisLaQuestion()
+    await u.click(screen.getByRole('button', { name: 'J’ai la réponse de l’IA → étape 2' }))
+    await u.click(await screen.findByLabelText('Réponse de l’IA'))
+    await u.paste(texte)
+    await u.click(screen.getByRole('button', { name: 'Analyser' }))
+    await screen.findByRole('heading', { level: 1, name: 'Trier les propositions' })
+    return u
+  }
+  const carte = (texte: string | RegExp) => screen.getByText(texte).closest('li') as HTMLElement
+
+  it('un bouton par type question / objection s’il reste ≥ 2 cartes ; ni pour 1 seule réponse, ni pour la science', async () => {
+    await aLEtape3Lot()
+    expect(screen.getByRole('button', { name: 'Tout accepter (3 questions)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tout accepter (2 objections)' })).toBeInTheDocument()
+    const lots = screen.getAllByRole('button', { name: /^Tout accepter/ })
+    expect(lots).toHaveLength(2) // pas pour l'unique autre réponse, jamais pour la science (2 cartes)
+    // En tête de son groupe, avant la première carte du type ; le compteur « k sur N » ne compte que les cartes.
+    const items = [...document.querySelectorAll('.liste-props > li')]
+    expect(items[0]).toContainElement(lots[0])
+    expect(within(carte('« Q un ? »')).getByText('1 sur 8')).toBeInTheDocument()
+    expect(within(carte('« Obj un. »')).getByText('5 sur 8')).toBeInTheDocument()
+  })
+
+  it('accepte les cartes non traitées du type (pas la rejetée), persiste, annonce, focus sur « Annuler » ; annulable carte par carte ; Terminer écrit via Approfondir', async () => {
+    const u = await aLEtape3Lot()
+    await u.click(within(carte('« Q deux ? »')).getByRole('button', { name: 'Rejeter' }))
+    await u.click(screen.getByRole('button', { name: 'Tout accepter (2 questions)' }))
+
+    expect(screen.queryByRole('button', { name: /Tout accepter \(.* questions?\)/ })).not.toBeInTheDocument()
+    expect(screen.getByText('8 propositions · 2 acceptées')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Annuler la décision : rejetée, Q deux/ })).toBeInTheDocument()
+    const premier = screen.getByRole('button', { name: /Annuler la décision : acceptée, Q un/ })
+    await waitFor(() => expect(premier).toHaveFocus())
+    expect(screen.getByRole('status')).toHaveTextContent('2 questions acceptées. Annulable carte par carte.')
+    // Les objections, la réponse et la science n'ont pas bougé.
+    expect(within(carte('« Obj un. »')).getByRole('button', { name: 'Accepter' })).toBeInTheDocument()
+    expect(within(carte('« Delta »')).getByRole('button', { name: 'Accepter' })).toBeInTheDocument()
+    // Persisté comme une décision individuelle (CA-42).
+    await waitFor(async () =>
+      expect(Object.fromEntries((await session())!.propositions.filter((p) => p.type === 'question').map((p) => [p.texte, p.decision]))).toEqual({
+        'Q un ?': 'acceptee',
+        'Q deux ?': 'rejetee',
+        'Q trois ?': 'acceptee',
+      }),
+    )
+    // Annuler une seule carte du lot : elle redevient non traitée, l'autre reste acceptée (1 restante : pas de bouton).
+    await u.click(premier)
+    expect(within(carte('« Q un ? »')).getByRole('button', { name: 'Accepter' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Annuler la décision : acceptée, Q trois/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Tout accepter \(1 question\)/ })).not.toBeInTheDocument()
+
+    await u.click(screen.getByRole('button', { name: 'Tout accepter (2 objections)' }))
+    await u.click(screen.getByRole('button', { name: 'Terminer (3 acceptées)' }))
+    await u.click(within(screen.getByRole('alertdialog', { name: 'Terminer ?' })).getByRole('button', { name: 'Terminer quand même' }))
+    expect(await screen.findByRole('heading', { level: 1, name: VIE })).toBeInTheDocument()
+    const textes = (await db.questions.toArray()).map((q) => q.texte)
+    expect(textes).toContain('Q trois ?')
+    expect(textes).not.toContain('Q un ?')
+    expect(textes).not.toContain('Q deux ?')
+    expect(textes.filter((t) => t.startsWith('Que répondre à'))).toHaveLength(2)
+    const q3 = (await db.questions.toArray()).find((q) => q.texte === 'Q trois ?')!
+    expect(await db.rattachements.get(`a>${q3.id}`)).toMatchObject({ via: 'approfondir' })
+    expect(await db.evaluationsScience.count()).toBe(0)
+  })
+
+  it('les cartes « existe déjà » ne sont ni comptées ni acceptées en lot', async () => {
+    await aLEtape3Lot('### RÉPONSES\n- Bêta\n- Epsilon\n- Zêta')
+    expect(within(carte('« Bêta »')).getByText('existe déjà')).toBeInTheDocument()
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: 'Tout accepter (2 autres réponses)' }))
+    expect(within(carte('« Bêta »')).getByRole('button', { name: 'Accepter' })).toBeInTheDocument()
+    expect(screen.getByText('3 propositions · 2 acceptées')).toBeInTheDocument()
+  })
+})
+
 describe('session persistée (CA-42)', () => {
   it('au démarrage, une session en cours ramène à son étape avec « Reprendre / Abandonner »', async () => {
     const s: SessionApprofondir = { ...nouvelleSession({ type: 'question', id: 'seed-vie' }, J(10)), etape: 2, texteColle: '### QUESTIONS\n- Gardée ?' }

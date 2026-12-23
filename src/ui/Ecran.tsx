@@ -21,6 +21,12 @@ interface Props {
    * Au retour d'un écran de la pile, le focus va sur le titre comme ailleurs.
    */
   focusOuverture?: RefObject<HTMLElement | null>
+  /**
+   * Barre fixe sous la zone qui défile, au-dessus des onglets (Accueil : « + Nouvelle grande question », retour #2).
+   * Hors de `main` : elle ne recouvre jamais le contenu (la zone défilante est raccourcie d'autant) et « Envoyer un
+   * retour » reste le dernier élément focusable de `main` (CA-76).
+   */
+  pied?: ReactNode
 }
 
 /**
@@ -28,7 +34,7 @@ interface Props {
  * Au changement d'écran, le focus va sur le titre ; au retour (ou en revenant sur un onglet),
  * la position de défilement est restaurée (Design D5 « Focus »).
  */
-export function Ecran({ titre, droite, children, titreEnPage = false, entete, focusOuverture }: Props) {
+export function Ecran({ titre, droite, children, titreEnPage = false, entete, focusOuverture, pied }: Props) {
   const nav = useNavigation()
   const etat = useDonnees()
   const defile = useRef<HTMLElement>(null)
@@ -59,6 +65,7 @@ export function Ecran({ titre, droite, children, titreEnPage = false, entete, fo
         {children}
         <LienRetour />
       </main>
+      {pied}
     </>
   )
 }

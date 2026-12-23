@@ -132,7 +132,8 @@ const toast = (page: Page, texte: string | RegExp) => page.getByRole('status').f
 const alerteContradiction = (page: Page) => page.getByRole('alertdialog', { name: 'Contradiction dans ton fil vert' })
 const GARDER = 'Garder les deux, je tranche plus tard'
 const ANNULER = 'Annuler mon changement'
-const cartes = (page: Page) => page.locator('ul.liste-props > li')
+// Cartes seulement : pas les lignes « Tout accepter (N …) » en tête de groupe (retour #4).
+const cartes = (page: Page) => page.locator('ul.liste-props > li:not(.prop-lot)')
 const carteDe = (page: Page, texte: string | RegExp) => cartes(page).filter({ hasText: texte })
 const feuilleReprise = (page: Page) => page.getByRole('alertdialog', { name: 'Reprendre ton approfondissement ?' })
 const BTN_COPIER = 'Copier le texte'
