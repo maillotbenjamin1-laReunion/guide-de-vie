@@ -160,9 +160,10 @@ for (const largeur of [390, 320] as const) {
       await expect(page.getByText(DEFINITION)).toBeVisible()
       await expect(page.getByText(/^Contradiction\s:\s«\sIl n'y a rien après la mort\s»/)).toBeVisible()
       await expect(page.getByText(/^Simple tension\s:\s«\sIl faut dire la vérité\s»/)).toBeVisible()
-      await expect(page.getByText(/^Pour en marquer une\s:\souvre une réponse/)).toBeVisible()
-      await expect(page.getByRole('button', { name: /Chercher avec l/ })).toHaveCount(0)
-      await expect(page.getByText(/Deux façons d/)).toHaveCount(0)
+      // F6 C2 : « Deux façons d'en trouver », bouton plein, puis « À la main ».
+      await expect(page.getByRole('heading', { level: 2, name: "Deux façons d'en trouver" })).toBeVisible()
+      await expect(page.getByRole('button', { name: "Chercher avec l'IA" })).toHaveClass(/btn-principal/)
+      await expect(page.getByText(/^À la main\s:\souvre une réponse/)).toBeVisible()
       expect(await debordement(page)).toBeLessThanOrEqual(0)
     })
 
@@ -212,12 +213,12 @@ for (const largeur of [390, 320] as const) {
       expect(await coupes(page, '.contra-pourquoi')).toEqual([])
       const hors = page.getByRole('button', { name: 'Hors fil vert (1)' })
       await expect(hors).toHaveAttribute('aria-expanded', 'false')
-      // Ordre : liste → « à la main » → section, en dernier.
+      // Ordre : liste → « En trouver d'autres » (« Ou à la main ») → section, en dernier.
       const ordre = await page.evaluate(() => {
         const main = document.querySelector('main')!
         const liste = main.querySelector('ul.liste-contra')!
         const section = main.querySelector('section.contra-hors')!
-        const aLaMain = [...main.querySelectorAll('p.petit')].find((p) => p.textContent?.startsWith('Pour en marquer une'))!
+        const aLaMain = [...main.querySelectorAll('p.petit')].find((p) => p.textContent?.startsWith('Ou à la main'))!
         const apres = (x: Node, y: Node) => !!(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING)
         return apres(liste, aLaMain) && apres(aLaMain, section) && !section.nextElementSibling?.matches('ul, section, .note, p:not(.lien-retour *)')
       })

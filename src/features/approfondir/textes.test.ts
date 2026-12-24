@@ -3,6 +3,9 @@ import { etatApprofondir } from '../../test/approfondir'
 import {
   annonceToutAccepte,
   messageFin,
+  messageFinContradictions,
+  texteDejaExaminees1,
+  texteDejaExaminees3,
   sujetDe,
   texteCompte,
   texteIgnorees,
@@ -71,5 +74,36 @@ describe('textes d’Approfondir', () => {
     expect(messageFin({ ...base, appliquees: 2, precisions: 0 }, { departTexte: D, enBas: false })).toBe('2 ajouts dans ton arbre')
     expect(texteRemplacement(D, 2)).toBe('« Faut-il pardonner ? » sera remplacée par 2 questions. Tu retrouveras son texte dans leur historique.')
     expect(texteRemplacement(D, 1)).toBe('« Faut-il pardonner ? » sera remplacée par 1 question. Tu retrouveras son texte dans leur historique.')
+  })
+})
+
+describe('textes de la recherche de contradictions (F6)', () => {
+  it('sujetDe : la recherche s’appelle « Contradictions de ton fil vert » (CA-106), elle existe toujours', () => {
+    expect(sujetDe(etatApprofondir(), { type: 'filvert' })).toBe('Contradictions de ton fil vert')
+  })
+
+  it('texteIgnorees : plafond de 50 propositions et plafond de 10 contradictions, chacun avec son message', () => {
+    expect(texteIgnorees(0, 10)).toEqual(['10 propositions de plus ignorées (50 au plus).'])
+    expect(texteIgnorees(0, 0, 3)).toEqual(['3 contradictions de plus ignorées (10 au plus).'])
+    expect(texteIgnorees(1, 1, 1)).toEqual([
+      '1 ligne non reconnue.',
+      '1 proposition de plus ignorée (50 au plus).',
+      '1 contradiction de plus ignorée (10 au plus).',
+    ])
+  })
+
+  it('déjà examinées : 1/3 et 3/3, singulier et pluriel', () => {
+    expect(texteDejaExaminees1(1)).toBe('1 paire déjà examinée ne te sera pas reproposée.')
+    expect(texteDejaExaminees1(4)).toBe('4 paires déjà examinées ne te seront pas reproposées.')
+    expect(texteDejaExaminees3(1)).toBe('1 paire déjà examinée, non reproposée.')
+    expect(texteDejaExaminees3(2)).toBe('2 paires déjà examinées, non reproposées.')
+  })
+
+  it('message de fin (CA-111)', () => {
+    expect(messageFinContradictions({ appliquees: 0, ignorees: [] })).toBe('Rien ajouté')
+    expect(messageFinContradictions({ appliquees: 1, ignorees: [] })).toBe('1 contradiction ajoutée')
+    expect(messageFinContradictions({ appliquees: 2, ignorees: [{ id: 'p3', raison: 'Une des deux réponses n’existe plus.' }] })).toBe(
+      '2 contradictions ajoutées. 1 proposition non appliquée : Une des deux réponses n’existe plus',
+    )
   })
 })

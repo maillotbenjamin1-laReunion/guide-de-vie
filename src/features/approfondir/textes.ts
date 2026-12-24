@@ -44,12 +44,38 @@ export const annonceToutAccepte = (type: TypeProposition, n: number): string =>
 export const texteCompte = (total: number, acceptees: number): string =>
   `${pluriel(total, 'proposition')} · ${pluriel(acceptees, 'acceptée')}`
 
-/** « 2 lignes non reconnues » (CA-43) ; « 10 propositions de plus ignorées (50 au plus) ». */
-export function texteIgnorees(ignorees: number, auDela: number): string[] {
+/**
+ * « 2 lignes non reconnues » (CA-43) ; « 10 propositions de plus ignorées (50 au plus) » ; F6 : « 3 contradictions de
+ * plus ignorées (10 au plus) » (plafond des cartes contradiction, compté à part pour que chaque message soit juste).
+ */
+export function texteIgnorees(ignorees: number, auDela: number, auDelaContradictions = 0): string[] {
   const l: string[] = []
   if (ignorees > 0) l.push(`${pluriel(ignorees, 'ligne non reconnue', 'lignes non reconnues')}.`)
   if (auDela > 0) l.push(`${pluriel(auDela, 'proposition de plus ignorée', 'propositions de plus ignorées')} (50 au plus).`)
+  if (auDelaContradictions > 0)
+    l.push(`${pluriel(auDelaContradictions, 'contradiction de plus ignorée', 'contradictions de plus ignorées')} (10 au plus).`)
   return l
+}
+
+/** F6 (CA-102, CA-107) : fil vert trop court pour y chercher des contradictions. */
+export const MOINS_DE_DEUX_REPONSES = 'Il faut au moins 2 réponses dans ton fil vert pour y chercher des contradictions.'
+
+/** F6, 1/3 (CA-107) : « 4 paires déjà examinées ne te seront pas reproposées. » */
+export const texteDejaExaminees1 = (n: number): string =>
+  n > 1 ? `${n} paires déjà examinées ne te seront pas reproposées.` : '1 paire déjà examinée ne te sera pas reproposée.'
+
+/** F6, 3/3 (CA-109, CA-113) : « 2 paires déjà examinées, non reproposées. » */
+export const texteDejaExaminees3 = (n: number): string =>
+  n > 1 ? `${n} paires déjà examinées, non reproposées.` : '1 paire déjà examinée, non reproposée.'
+
+/**
+ * F6, après « Terminer » de la recherche (CA-111) : « 2 contradictions ajoutées » / « 1 contradiction ajoutée » /
+ * « Rien ajouté », puis « N propositions non appliquées : … » s'il y a lieu (règle de `messageFin`).
+ */
+export function messageFinContradictions(app: Pick<Application, 'appliquees' | 'ignorees'>): string {
+  const n = app.appliquees
+  const debut = n ? `${pluriel(n, 'contradiction ajoutée', 'contradictions ajoutées')}` : 'Rien ajouté'
+  return avecNonAppliquees(debut, app.ignorees)
 }
 
 /** « Terminer (2 acceptées) ». */
@@ -90,9 +116,14 @@ export function messageFin(
     const p = messagePrecisions({ precisions: app.precisions, departRemplace: !!app.departRemplace, departAReponses: !!app.departAReponses }, precision.departTexte, precision.enBas)
     debut = autres > 0 ? `${p} ${pluriel(autres, 'autre ajout', 'autres ajouts')} dans ton arbre.` : p
   }
-  if (!app.ignorees.length) return debut
-  const n = app.ignorees.length
-  return `${debut}${debut.endsWith('.') ? '' : '.'} ${pluriel(n, 'proposition non appliquée', 'propositions non appliquées')} : ${app.ignorees[0].raison.replace(/\.$/, '')}`
+  return avecNonAppliquees(debut, app.ignorees)
+}
+
+/** « … . N propositions non appliquées : <raison de la première> » s'il y en a. */
+function avecNonAppliquees(debut: string, ignorees: Application['ignorees']): string {
+  if (!ignorees.length) return debut
+  const n = ignorees.length
+  return `${debut}${debut.endsWith('.') ? '' : '.'} ${pluriel(n, 'proposition non appliquée', 'propositions non appliquées')} : ${ignorees[0].raison.replace(/\.$/, '')}`
 }
 
 /** « Terminer » a écrit, mais la session n'a pas pu être supprimée : rien n'est réécrit (relecture finale). */

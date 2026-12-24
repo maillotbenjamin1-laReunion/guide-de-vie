@@ -200,3 +200,18 @@ describe('ouvrir un service', () => {
     expect(URL_CHATGPT).toBe('https://chatgpt.com/')
   })
 })
+
+describe('déjà examinées dans le texte d’Approfondir (F6, CA-113)', () => {
+  const ctx = () => contexteApprofondir(etatApprofondir(), { type: 'question', id: 'machine' })!
+
+  it('avec les contradictions : « Déjà examinées, ne les repropose pas : F1, F3 » (paires avec la n°1 visée)', () => {
+    const examinees = new Set(['l1~m1', 'm1~w1', 'l1~v1'])
+    const t = construirePrompt(ctx(), tout, true, true, examinees)
+    expect(t).toContain(`${CONSIGNE_CONTRADICTIONS}\nDéjà examinées, ne les repropose pas : F1, F3\n`)
+  })
+
+  it('rien d’examiné, ou contradictions non demandées : pas de ligne', () => {
+    expect(construirePrompt(ctx(), tout, true, true, new Set())).not.toContain('Déjà examinées')
+    expect(construirePrompt(ctx(), tout, false, true, new Set(['l1~m1']))).not.toContain('Déjà examinées')
+  })
+})

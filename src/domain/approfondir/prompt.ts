@@ -13,8 +13,13 @@ import type { Etat } from '../etat'
 import { arbreFilVert, type NoeudFilVert } from '../filVert'
 import { questionActive } from '../questions'
 import { texteReponse } from '../reponses'
+import { idContradiction } from '../ids'
+import { PREMIERE_LIGNE_APPROFONDIR } from './analyse'
 
-export type Cible = SessionApprofondir['cible']
+/** Cible d'un approfondissement : une question ou une réponse (F6 : la recherche sur le fil vert n'en a pas). */
+export type Cible = Extract<SessionApprofondir['cible'], { id: string }>
+/** Cible d'une session : une question, une réponse, ou tout le fil vert (F6, « Chercher avec l'IA »). */
+export type CibleSession = SessionApprofondir['cible']
 export type Options = SessionApprofondir['options']
 
 /**
@@ -71,7 +76,7 @@ export interface ContexteApprofondir {
 const ligne = (t: string): string => t.replace(/\s+/g, ' ').trim()
 
 /** Réponses du fil vert dans l'ordre de l'arbre (grandes questions dans l'ordre de l'Accueil, puis en largeur). */
-function ordreFilVert(etat: Etat): { reponseId: string; questionId: string }[] {
+export function ordreFilVert(etat: Etat): { reponseId: string; questionId: string }[] {
   const sortie: { reponseId: string; questionId: string }[] = []
   const file: NoeudFilVert[] = [...arbreFilVert(etat).racines]
   for (let i = 0; i < file.length; i++) {
@@ -86,6 +91,20 @@ function ordreFilVert(etat: Etat): { reponseId: string; questionId: string }[] {
 const reponseActive = (etat: Etat, id: string): boolean => {
   const r = etat.reponses.get(id)
   return !!r && !r.supprimeLe && !!questionActive(etat, r.questionId)
+}
+
+/**
+ * Lignes du fil vert à partir des références (`ids[k - 1]` = réponse de code `Fk`) : une réponse qui n'existe plus est
+ * sautée, les autres gardent leur code (l'analyse relit la réponse de l'IA avec les codes de la copie).
+ */
+export function lignesFilVert(etat: Etat, ids: readonly string[]): LigneFilVert[] {
+  const filVert: LigneFilVert[] = []
+  ids.forEach((id, i) => {
+    if (!reponseActive(etat, id)) return
+    const q = etat.reponses.get(id)!.questionId
+    filVert.push({ code: `F${i + 1}`, reponseId: id, question: questionActive(etat, q)!.texte, reponse: texteReponse(etat, id) })
+  })
+  return filVert
 }
 
 /**
@@ -117,12 +136,7 @@ export function contexteApprofondir(etat: Etat, cible: Cible, references?: Refer
   }
   const tous = ordreFilVert(etat).filter((l) => l.questionId !== questionId)
   const ref: References = references ?? { numeros, filVert: tous.slice(0, FIL_VERT_MAX).map((l) => l.reponseId) }
-  const filVert: LigneFilVert[] = []
-  ref.filVert.forEach((id, i) => {
-    if (!reponseActive(etat, id)) return
-    const q = etat.reponses.get(id)!.questionId
-    filVert.push({ code: `F${i + 1}`, reponseId: id, question: questionActive(etat, q)!.texte, reponse: texteReponse(etat, id) })
-  })
+  const filVert = lignesFilVert(etat, ref.filVert)
   // Sur une question, la visée est la n°1 du MOMENT DE LA COPIE (`ref.numeros`, gardé dans la session) : le texte
   // collé parle de celle-là, même si le classement a changé depuis. Si elle a disparu entre-temps : aucune visée
   // (les cartes qui en dépendent demandent de choisir ou sont bloquées), jamais une autre réponse en silence.
@@ -174,7 +188,7 @@ export const aucuneOption = (o: Options): boolean => !Object.values(o).some(Bool
 /* ---------- Texte copié ---------- */
 
 /** Première ligne du texte copié : sert aussi à reconnaître un texte recollé par erreur à la place de la réponse. */
-export const PREMIERE_LIGNE = 'Tu m’aides à approfondir ma réflexion personnelle.'
+export const PREMIERE_LIGNE = PREMIERE_LIGNE_APPROFONDIR
 
 export const NIVEAUX_PROMPT = 'Établi, Bien soutenu, Débattu, Hypothèse, Contredit par les preuves, Hors du champ de la science'
 
@@ -192,6 +206,8 @@ export const EXEMPLES = {
   reponse: 'une autre réponse possible | Source : auteur, titre, année (ou « aucune »)',
   objection: 'une objection à',
   contradiction: 'F3 | pourquoi cette réponse de mon fil vert contredit',
+  /** F6 : ligne d'exemple de « Chercher avec l'IA ». */
+  paire: 'F3 | F7 | pourquoi ces deux réponses ne peuvent pas être vraies en même temps',
   science: `<un niveau parmi : ${NIVEAUX_PROMPT}>`,
 } as const
 
@@ -199,8 +215,16 @@ export const EXEMPLES = {
  * Le texte à copier (SPEC §4, Fonctionnalité 2 §4). Seules les sections demandées figurent dans le format.
  * Les textes de B sont mis sur une ligne chacun (le format est « une ligne par élément »).
  * `inclureContexte` (F5, CA-88, activé par défaut) : ligne `Ma situation : « … »` juste sous la question.
+ * `examinees` (F6, CA-113) : paires déjà examinées (ids `a~b`) ; avec les contradictions, ligne « Déjà examinées, ne
+ * les repropose pas : F2, F7 » (codes dont la paire avec la réponse visée est examinée).
  */
-export function construirePrompt(ctx: ContexteApprofondir, options: Options, inclureFilVert: boolean, inclureContexte = true): string {
+export function construirePrompt(
+  ctx: ContexteApprofondir,
+  options: Options,
+  inclureFilVert: boolean,
+  inclureContexte = true,
+  examinees?: ReadonlySet<string>,
+): string {
   const o = optionsEffectives(ctx, options, inclureFilVert)
   const surReponse = ctx.cible.type === 'reponse'
   const cibleVisee = surReponse ? 'la réponse à approfondir' : 'ma réponse n°1'
@@ -223,7 +247,11 @@ export function construirePrompt(ctx: ContexteApprofondir, options: Options, inc
   if (o.objections) L.push(`- des objections à ${cibleVisee}`)
   if (o.contradictions) L.push(`- les réponses de mon fil vert qui contredisent ${cibleVisee}`)
   if (o.science) L.push(surReponse ? '- ce qu’en dit la science sur la réponse à approfondir' : '- ce qu’en dit la science sur chacune de mes réponses numérotées')
-  if (o.contradictions) L.push('', CONSIGNE_CONTRADICTIONS)
+  if (o.contradictions) {
+    L.push('', CONSIGNE_CONTRADICTIONS)
+    const deja = ctx.filVert.filter((f) => examinees?.has(idContradiction(ctx.visee!, f.reponseId))).map((f) => f.code)
+    if (deja.length) L.push(`Déjà examinées, ne les repropose pas : ${deja.join(', ')}`)
+  }
   if (o.science)
     L.push(
       '',

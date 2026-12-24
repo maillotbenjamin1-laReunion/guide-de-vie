@@ -12,7 +12,9 @@ import { CLE_SEED_FAIT } from '../../domain/seed'
 
 const J = (j: number) => `2026-12-${String(j).padStart(2, '0')}T10:00:00.000Z`
 const DEFINITION = /^Une contradiction, ce sont deux réponses de ton fil vert qui ne peuvent pas être vraies en même temps\./
-const A_LA_MAIN = /^Pour en marquer une\s:\souvre une réponse, puis touche «\sMarquer une contradiction\s»\.$/
+const A_LA_MAIN = /^À la main\s:\souvre une réponse, puis touche «\sMarquer une contradiction\s»\.$/
+const OU_A_LA_MAIN = /^Ou à la main\s:\souvre une réponse, puis touche «\sMarquer une contradiction\s»\.$/
+const AIDE_IA = /^Une IA relit tout ton fil vert et te propose des paires\s;\stu choisis\.$/
 const MOINS_DE_DEUX = /^Il faut au moins 2 réponses dans ton fil vert/
 
 beforeEach(async () => {
@@ -105,7 +107,7 @@ describe('ligne « Contradictions (N) » du Fil vert (CA-101, CA-31)', () => {
 })
 
 describe('écran Contradictions (CA-102, CA-103, CA-104)', () => {
-  it('état vide, fil vert ≥ 2 réponses : définition + deux exemples, ligne « à la main », aucun bouton « Chercher »', async () => {
+  it('état vide, fil vert ≥ 2 réponses : définition + deux exemples, « Deux façons d’en trouver » (bouton plein, aide, à la main)', async () => {
     await demarrer('#/contradictions')
     await screen.findByRole('heading', { level: 1, name: 'Contradictions (0)' })
     const note = screen.getByText(DEFINITION).closest('.note')!
@@ -114,9 +116,16 @@ describe('écran Contradictions (CA-102, CA-103, CA-104)', () => {
     expect(p[1]).toMatch(/^Contradiction : « Il n'y a rien après la mort » et « Je retrouverai mes proches après ma mort »\. Si l'une est vraie, l'autre est fausse\.$/)
     expect(p[2]).toMatch(/^Simple tension : « Il faut dire la vérité » et « Il faut protéger ceux qu'on aime »\. Elles tirent parfois en sens contraires, mais les deux peuvent être vraies\.$/)
     expect([...note.querySelectorAll('strong')].map(texte)).toEqual(['Contradiction :', 'Simple tension :'])
-    expect(screen.getByText(A_LA_MAIN)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Chercher avec l/ })).not.toBeInTheDocument()
-    expect(screen.queryByText(/Deux façons d/)).not.toBeInTheDocument()
+    // F6 C2 (CA-102, DF3) : titre, bouton plein décrit par l'aide, puis la façon « à la main », dans cet ordre.
+    const titre = screen.getByRole('heading', { level: 2, name: 'Deux façons d’en trouver'.replace('’', "'") })
+    const bouton = screen.getByRole('button', { name: 'Chercher avec l’IA'.replace('’', "'") })
+    expect(bouton).toHaveClass('btn-principal')
+    expect(bouton).toHaveAccessibleDescription(AIDE_IA)
+    const aLaMain = screen.getByText(A_LA_MAIN)
+    expect(note.compareDocumentPosition(titre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(titre.compareDocumentPosition(bouton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(bouton.compareDocumentPosition(aLaMain) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText(/En trouver d/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Hors fil vert/ })).not.toBeInTheDocument()
   })
 
@@ -127,9 +136,11 @@ describe('écran Contradictions (CA-102, CA-103, CA-104)', () => {
     expect(screen.getByText(MOINS_DE_DEUX)).toBeInTheDocument()
     expect(screen.queryByText(/Simple tension/)).not.toBeInTheDocument()
     expect(screen.queryByText(A_LA_MAIN)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Deux façons d/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Chercher avec l/ })).not.toBeInTheDocument()
   })
 
-  it('avec paires : nouvelle intro, « Pourquoi, selon l’IA » seulement si le lien en a un, ordre liste → « à la main » → hors fil vert', async () => {
+  it('avec paires : nouvelle intro, « Pourquoi, selon l’IA » seulement si le lien en a un, ordre liste → « En trouver d’autres » → hors fil vert', async () => {
     await demarrer('#/contradictions', [
       ['a', 'g', 'Si rien\nn’existe, personne.'],
       ['b', 'g'],
@@ -141,7 +152,15 @@ describe('écran Contradictions (CA-102, CA-103, CA-104)', () => {
     expect(texte(pourquoi[0])).toBe('Pourquoi, selon l\'IA : Si rien n’existe, personne.')
     expect(pourquoi[0].closest('button')).toBeNull()
     const liste = document.querySelector('.liste-contra')!
-    const aLaMain = screen.getByText(A_LA_MAIN)
+    // Chaque paire active porte son id (défilement après « Chercher avec l'IA », I7).
+    expect(liste.querySelector('li')).toHaveAttribute('data-contra', 'a~g')
+    const autres = screen.getByRole('heading', { level: 2, name: "En trouver d'autres" })
+    const bouton = screen.getByRole('button', { name: "Chercher avec l'IA" })
+    expect(bouton).not.toHaveClass('btn-principal')
+    expect(bouton).toHaveAccessibleDescription(AIDE_IA)
+    expect(liste.compareDocumentPosition(autres) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const aLaMain = screen.getByText(OU_A_LA_MAIN)
+    expect(screen.queryByText(/Deux façons d/)).not.toBeInTheDocument()
     const hors = screen.getByRole('button', { name: 'Hors fil vert (1)' })
     expect(liste.compareDocumentPosition(aLaMain) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(aLaMain.compareDocumentPosition(hors) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

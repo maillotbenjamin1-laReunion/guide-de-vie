@@ -4,7 +4,7 @@
  * reprendre à la même étape si iOS a fermé l'appli pendant le passage par Safari (CA-42). Pur.
  */
 import type { Proposition, SessionApprofondir } from '../../db/types'
-import type { Cible, Options } from './prompt'
+import type { CibleSession, Options } from './prompt'
 
 /**
  * Tout coché par défaut (CA-40) ; les contradictions ne comptent que si le fil vert est inclus. Ici et non dans
@@ -30,23 +30,32 @@ const OPTIONS_PRECISER: Options = {
   precisions: true,
 }
 
-/** Mode d'une session : `'preciser'` si elle a été ouverte par une entrée « … préciser avec l'IA ». */
-export type ModeApprofondir = 'approfondir' | 'preciser'
+/**
+ * Mode d'une session : `'preciser'` si elle a été ouverte par une entrée « … préciser avec l'IA » ; F6 :
+ * `'contradictions'` pour « Chercher avec l'IA » (toujours avec la cible `CIBLE_FIL_VERT`).
+ */
+export type ModeApprofondir = 'approfondir' | 'preciser' | 'contradictions'
 export const modeDe = (s: Pick<SessionApprofondir, 'mode'>): ModeApprofondir => s.mode ?? 'approfondir'
+
+/** F6 : cible de « Chercher avec l'IA » (tout le fil vert, sans id). */
+export const CIBLE_FIL_VERT: CibleSession = { type: 'filvert' }
 
 export const ID_SESSION = 'courante'
 
 /**
  * Nouvelle session à l'étape 1 : tout coché, fil vert NON inclus (CA-40). Mode Préciser (F5, I5) : seule l'option
  * « versions plus précises » cochée, et le mode gardé dans la session (en-tête et note survivent au rechargement).
+ * F6 : la cible « fil vert » va avec le mode `'contradictions'` et lui seul (l'un sans l'autre est refusé).
  */
-export function nouvelleSession(cible: Cible, maintenant: string, mode: ModeApprofondir = 'approfondir'): SessionApprofondir {
+export function nouvelleSession(cible: CibleSession, maintenant: string, mode: ModeApprofondir = 'approfondir'): SessionApprofondir {
+  // F6 (recherche) : aucune option, le texte copié de la recherche n'en a pas.
+  if ((cible.type === 'filvert') !== (mode === 'contradictions')) throw new Error('Cible « fil vert » ⇔ mode « contradictions ».')
   return {
     id: ID_SESSION,
-    cible: { type: cible.type, id: cible.id },
+    cible: cible.type === 'filvert' ? { type: 'filvert' } : { type: cible.type, id: cible.id },
     etape: 1,
-    ...(mode === 'preciser' ? { mode } : {}),
-    options: { ...(mode === 'preciser' ? OPTIONS_PRECISER : OPTIONS_PAR_DEFAUT) },
+    ...(mode !== 'approfondir' ? { mode } : {}),
+    options: { ...(mode === 'preciser' ? OPTIONS_PRECISER : mode === 'contradictions' ? { ...OPTIONS_PRECISER, precisions: false } : OPTIONS_PAR_DEFAUT) },
     inclureFilVert: false,
     texteColle: '',
     propositions: [],
@@ -55,8 +64,9 @@ export function nouvelleSession(cible: Cible, maintenant: string, mode: ModeAppr
   }
 }
 
-/** Même cible ? */
-export const memeCible = (a: Cible, b: Cible): boolean => a.type === b.type && a.id === b.id
+/** Même cible ? (Deux cibles « fil vert » sont la même.) */
+export const memeCible = (a: CibleSession, b: CibleSession): boolean =>
+  a.type === 'filvert' || b.type === 'filvert' ? a.type === b.type : a.type === b.type && a.id === b.id
 
 /** La session contient-elle quelque chose qu'on perdrait en l'abandonnant (texte collé, décisions) ? */
 export const aDuContenu = (s: SessionApprofondir): boolean => !!s.texteColle.trim() || s.propositions.length > 0

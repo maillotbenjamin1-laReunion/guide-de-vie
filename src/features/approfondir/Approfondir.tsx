@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { enregistrerSession, supprimerSession } from '../../db/ecrire'
 import { lireSession } from '../../db/etat'
+import { ajouterRefus, lireRefus } from '../../db/refus'
 import type { Proposition, SessionApprofondir, TypeProposition } from '../../db/types'
 import { contexteApprofondir } from '../../domain/approfondir/prompt'
+import {
+  analyserContradictions,
+  contexteContradictions,
+  ecrituresContradictions,
+  pairesExaminees,
+  refusDeLaSession,
+} from '../../domain/approfondir/contradictions'
+import { contradictionsActives } from '../../domain/contradictions'
+import { appliquer } from '../../domain/etat'
+import { idContradiction } from '../../domain/ids'
 import { analyser, ecrituresPropositions, marquerDoublons, ORDRE_TYPES, remplacementPrevu } from '../../domain/approfondir/propositions'
 import { endroitsDe } from '../../domain/approfondir/precisions'
 import { acceptablesEnLot, accepterEnLot, MIN_EN_LOT } from '../../domain/approfondir/lot'
@@ -19,16 +30,20 @@ import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { useEcritureControlee } from '../contradictions/ecritureControlee'
 import { LienRetour } from '../retour/LienRetour'
-import { CarteProposition, EnTetePrecisions } from './Cartes'
+import { CarteContradiction } from './CarteContradiction'
+import { CarteDecidee, CarteProposition, EnTetePrecisions } from './Cartes'
 import { Etape1 } from './Etape1'
+import { Etape1Contradictions } from './Etape1Contradictions'
 import { Etape2, type ErreurAnalyse } from './Etape2'
 import { lireReprise, oublierReprise } from './reprise'
 import {
   annonceToutAccepte,
   MESSAGE_NON_CLOSE,
   messageFin,
+  messageFinContradictions,
   sujetDe,
   texteCompte,
+  texteDejaExaminees3,
   texteIgnorees,
   texteNonTraitees,
   texteRemplacement,
@@ -84,11 +99,23 @@ function usePersistance(onEchec: () => void) {
 
 type Confirmation = 'abandonner' | 'terminer' | 'reanalyser' | null
 
+/** Refus mémorisés (CA-112) : un échec d'écriture est silencieux (au pire, une paire sera reproposée). */
+async function memoriserRefus(ids: string[]): Promise<void> {
+  try {
+    await ajouterRefus(ids)
+  } catch {
+    // rien : la paire pourra revenir à une prochaine recherche
+  }
+}
+
 /**
  * Écran Approfondir (CA-40 à CA-45, CA-S5 ; Design D1-4, D2 : plein écran, sans onglets) : copier (1/3) → coller
  * (2/3) → trier (3/3). La session est relue au démarrage (« Reprendre / Abandonner », CA-42) et écrite à chaque
  * changement. « Terminer » transforme les propositions acceptées en écritures, simulées d'abord (CA-37) : l'IA ne
  * change jamais le fil vert d'elle-même.
+ * F6 : « Chercher avec l'IA » (cible `filvert`, mode `contradictions`, CA-106 à CA-112) passe par le même écran : 1/3
+ * propre, 2/3 commune, 3/3 « Trier les paires » ; jamais « n'a plus d'objet ». Les refus de paires (les deux modes)
+ * sont lus avec la session et mémorisés à « Terminer » (`db/refus.ts`).
  */
 export function Approfondir() {
   const etat = useDonnees()
@@ -96,6 +123,7 @@ export function Approfondir() {
   const toast = useToast()
   const ecrireControle = useEcritureControlee()
   const [s, setS] = useState<SessionApprofondir | null>(null)
+  const [refus, setRefus] = useState<ReadonlySet<string>>(() => new Set())
   const [statut, setStatut] = useState<'chargement' | 'aucune' | 'ok'>('chargement')
   const [reprise, setReprise] = useState(() => lireReprise() || nav.mouvement === 'initial')
   const [confirmation, setConfirmation] = useState<Confirmation>(null)
@@ -106,14 +134,16 @@ export function Approfondir() {
   const courant = useRef<SessionApprofondir | null>(null)
   const enCours = useRef(false)
   const defile = useRef<HTMLElement>(null)
+  const boutonTerminer = useRef<HTMLButtonElement>(null)
   const persistance = usePersistance(() => setNonGardee(true))
 
   useEffect(() => {
     oublierReprise()
     let vivant = true
-    void lireSession().then((x) => {
+    void Promise.all([lireSession(), lireRefus()]).then(([x, r]) => {
       if (!vivant) return
       courant.current = x
+      setRefus(r)
       setS(x)
       setStatut(x ? 'ok' : 'aucune')
     })
@@ -148,11 +178,18 @@ export function Approfondir() {
     [persistance],
   )
 
-  const cible = s?.cible
+  const cibleSession = s?.cible
+  // F6 : la recherche n'a ni question ni réponse cible (union de types : le compilateur garde les deux chemins à part).
+  const recherche = cibleSession?.type === 'filvert'
+  const cible = cibleSession && cibleSession.type !== 'filvert' ? cibleSession : null
   // Étape 1 : l'état actuel ; étapes 2 et 3 : les numéros et codes du texte copié.
   const ctxCopie = useMemo(() => (cible ? contexteApprofondir(etat, cible) : null), [etat, cible])
   const references = s?.references
   const ctx = useMemo(() => (cible ? contexteApprofondir(etat, cible, references) : null), [etat, cible, references])
+  const ctxRechercheCopie = useMemo(() => (recherche ? contexteContradictions(etat) : null), [etat, recherche])
+  const ctxRecherche = useMemo(() => (recherche ? contexteContradictions(etat, references) : null), [etat, recherche, references])
+  // F6 (CA-112) : paires déjà examinées = refus de cet appareil + tous les liens « contredit » (même retirés).
+  const examinees = useMemo(() => pairesExaminees(etat, refus), [etat, refus])
 
   async function quitter(message?: string) {
     await persistance.fermer()
@@ -183,7 +220,7 @@ export function Approfondir() {
         <span>Retour</span>
       </button>
       <div className="entete-titre">
-        <span className="entete-label">{preciser ? 'Préciser' : 'Approfondir'}</span>
+        <span className="entete-label">{preciser ? 'Préciser' : recherche ? 'Contradictions' : 'Approfondir'}</span>
       </div>
       <span className="etape" aria-label={`Étape ${etape} sur 3`}>
         {etape}/3
@@ -191,8 +228,8 @@ export function Approfondir() {
     </header>
   )
 
-  // La cible n'existe plus (supprimée, « Tout remplacer », fusion) : rien à approfondir.
-  if (!sujet || !ctxCopie || !ctx)
+  // La cible n'existe plus (supprimée, « Tout remplacer », fusion) : rien à approfondir. Jamais pour la recherche F6.
+  if (!sujet || (!recherche && (!ctxCopie || !ctx)))
     return (
       <>
         {entete}
@@ -216,10 +253,15 @@ export function Approfondir() {
     const x = courant.current!
     if (!x.texteColle.trim()) return setErreur('vide')
     if (!force && x.propositions.some((p) => p.decision)) return setConfirmation('reanalyser')
-    const a = analyser(x.texteColle, ctx!, etat)
-    if (!a.propositions.length) return setErreur(a.promptRecolle ? 'prompt' : 'format')
+    const a = recherche ? analyserContradictions(x.texteColle, ctxRecherche!, etat, examinees) : analyser(x.texteColle, ctx!, etat, examinees)
+    if (!a.propositions.length) {
+      if (a.promptRecolle) return setErreur('prompt')
+      // F6 (CA-109) : section « ### CONTRADICTIONS » reconnue, ou paires toutes déjà examinées → 3/3 sans carte.
+      if (!a.dejaExaminees && !('sectionTrouvee' in a && a.sectionTrouvee)) return setErreur('format')
+    }
     setErreur(null)
-    maj((y) => ({ ...y, etape: 3, propositions: a.propositions, analyse: { ignorees: a.ignorees, auDela: a.auDela } }))
+    const { ignorees, auDela, auDelaContradictions, dejaExaminees } = a
+    maj((y) => ({ ...y, etape: 3, propositions: a.propositions, analyse: { ignorees, auDela, auDelaContradictions, dejaExaminees } }))
   }
 
   function deciderCarte(id: string, d: Proposition['decision']) {
@@ -250,19 +292,66 @@ export function Approfondir() {
   /** F5 (CA-96, I3) : la question de départ sera-t-elle remplacée (sur l'état simulé de toutes les cartes) ? */
   const remplacera = (x: SessionApprofondir): boolean => remplacementPrevu(etat, ctx!.questionId, x.propositions, x.garderDepart !== false)
 
+  /**
+   * F6 (CA-111) : « Terminer » de la recherche. Liens simulés puis écrits en une fois par l'alerte sans « Revoir » ;
+   * « Revenir aux paires » : rien d'écrit, aucun refus, on reste ici (focus sur « Terminer »). Après l'écriture : refus
+   * mémorisés, session close, retour à l'écran d'où la recherche a été ouverte, défilé jusqu'à la première paire
+   * ajoutée qui est active.
+   */
+  async function terminerRecherche(x: SessionApprofondir, refusSession: string[]) {
+    const app = ecrituresContradictions(etat, x.propositions)
+    const message = messageFinContradictions(app)
+    if (!app.ecritures.length) {
+      await memoriserRefus(refusSession)
+      return quitter(message)
+    }
+    const actives = new Set(contradictionsActives(appliquer(app.ecritures, etat)).map((c) => c.id))
+    const premiere = app.ajoutees.find((id) => actives.has(id))
+    const coteA = x.propositions.find(
+      (p) => p.decision === 'acceptee' && p.reponseVisee && p.autreReponse && idContradiction(p.reponseVisee, p.autreReponse) === premiere,
+    )?.reponseVisee
+    const issue = await ecrireControle(app.ecritures, {
+      origine: coteA ? { type: 'lien', reponseId: coteA } : { type: 'changement' },
+      message,
+      sansRevoir: true,
+    })
+    if (issue === 'annule') {
+      enCours.current = false
+      setTimeout(() => boutonTerminer.current?.focus(), 0)
+      return
+    }
+    await memoriserRefus(refusSession)
+    let close = true
+    try {
+      await persistance.fermer()
+    } catch {
+      close = false
+    }
+    if (premiere) defilerALArrivee(premiere, 'contra')
+    nav.retour()
+    if (!close) toast(MESSAGE_NON_CLOSE, { duree: 8000 })
+    else if (issue === 'ecrit') toast(message)
+  }
+
   async function terminer(force = false) {
     if (enCours.current) return
     const x = courant.current!
-    if (!force && (nonTraitees(x) > 0 || remplacera(x))) return setConfirmation('terminer')
+    if (!force && (nonTraitees(x) > 0 || (!recherche && remplacera(x)))) return setConfirmation('terminer')
     setConfirmation(null)
     enCours.current = true
+    // CA-112 : rejets mémorisés après l'écriture réussie (ou s'il n'y a rien à écrire), jamais après « Annuler ».
+    const refusSession = refusDeLaSession(x.propositions)
     try {
+      if (recherche) return void (await terminerRecherche(x, refusSession))
       const departId = ctx!.questionId
       const departTexte = questionActive(etat, departId)?.texte ?? ''
       const enBas = !endroitsDe(etat, departId).length
       const app = ecrituresPropositions(etat, departId, x.propositions, undefined, { garderDepart: x.garderDepart !== false })
       const message = messageFin(app, { departTexte, enBas })
-      if (!app.ecritures.length) return void (await quitter(message))
+      if (!app.ecritures.length) {
+        await memoriserRefus(refusSession)
+        return void (await quitter(message))
+      }
       const lien = x.propositions.some((p) => p.decision === 'acceptee' && p.type === 'contradiction')
       const issue = await ecrireControle(app.ecritures, {
         origine: lien && ctx!.visee ? { type: 'lien', reponseId: ctx!.visee } : { type: 'changement' },
@@ -274,6 +363,7 @@ export function Approfondir() {
       }
       // L'écriture est faite : à partir d'ici, plus jamais de réécriture (le verrou reste pris), même si la
       // clôture de la session échoue (relecture finale, point 3).
+      await memoriserRefus(refusSession)
       let close = true
       try {
         await persistance.fermer()
@@ -305,8 +395,23 @@ export function Approfondir() {
   }
 
   const nAcc = acceptees(s)
+  const nCartes = s.propositions.length
+  // 3/3 : paires écartées (F6), lignes non reconnues, au-delà des plafonds (50 propositions, 10 contradictions).
+  const lignesAnalyse = [
+    ...(s.analyse?.dejaExaminees ? [texteDejaExaminees3(s.analyse.dejaExaminees)] : []),
+    ...texteIgnorees(s.analyse?.ignorees ?? 0, s.analyse?.auDela ?? 0, s.analyse?.auDelaContradictions ?? 0),
+  ].map((t) => (
+    <p key={t} className="petit doux">
+      {t}
+    </p>
+  ))
   let corps
-  if (etape === 1) corps = <Etape1 session={s} ctx={ctxCopie} sujet={sujet} maj={maj} />
+  if (etape === 1)
+    corps = recherche ? (
+      <Etape1Contradictions ctx={ctxRechercheCopie!} examinees={examinees} maj={maj} />
+    ) : (
+      <Etape1 session={s} ctx={ctxCopie!} sujet={sujet} examinees={examinees} maj={maj} />
+    )
   else if (etape === 2)
     corps = (
       <Etape2
@@ -319,11 +424,51 @@ export function Approfondir() {
           setErreur(null)
           maj((x) => ({ ...x, etape: e }))
         }}
+        recherche={recherche}
       />
     )
+  else if (recherche)
+    // F6 (CA-109, CA-110, DF6) : une carte à deux côtés par paire, triée seule ; aucune paire nouvelle → note.
+    corps = (
+      <>
+        <div>
+          <h1 className="titre-page" id="titre-ecran" tabIndex={-1}>
+            Trier les paires
+          </h1>
+          {nCartes > 0 && <p className="doux">{texteCompte(nCartes, nAcc)}</p>}
+          {lignesAnalyse}
+        </div>
+        {nCartes > 0 ? (
+          <>
+            <p className="petit doux">{typo('Marquer une paire ne change pas ton fil vert : tu trancheras ensuite.')}</p>
+            <ul className="liste-props">
+              {s.propositions.map((p, i) =>
+                p.decision ? (
+                  <CarteDecidee key={p.id} p={p} focus={focusCarte === p.id} onAnnuler={() => deciderCarte(p.id, null)} />
+                ) : (
+                  <CarteContradiction
+                    key={p.id}
+                    p={p}
+                    k={i + 1}
+                    n={nCartes}
+                    focus={focusCarte === p.id}
+                    entete="Contradiction possible"
+                    onDecider={(d) => deciderCarte(p.id, d)}
+                  />
+                ),
+              )}
+            </ul>
+          </>
+        ) : (
+          <p className="note">L’IA n’a trouvé aucune nouvelle contradiction.</p>
+        )}
+      </>
+    )
   else {
+    // Approfondir sur une question ou une réponse : contexte présent (sinon « n'a plus d'objet » plus haut).
+    const c = ctx!
     // « Se rangera en dernier (n°X) » : après les réponses classées et les autres réponses déjà acceptées avant elle.
-    const classees = nombreClassees(etat, ctx.questionId)
+    const classees = nombreClassees(etat, c.questionId)
     const rangs = new Map<string, number>()
     let suivant = classees + 1
     for (const p of s.propositions)
@@ -338,11 +483,7 @@ export function Approfondir() {
             Trier les propositions
           </h1>
           <p className="doux">{texteCompte(s.propositions.length, nAcc)}</p>
-          {texteIgnorees(s.analyse?.ignorees ?? 0, s.analyse?.auDela ?? 0).map((t) => (
-            <p key={t} className="petit doux">
-              {t}
-            </p>
-          ))}
+          {lignesAnalyse}
         </div>
         <p className="petit doux">L’IA ne change jamais ton fil vert : c’est toi qui réordonnes.</p>
         {preciser && !s.propositions.some((p) => p.type === 'precision') && (
@@ -359,7 +500,7 @@ export function Approfondir() {
               t === 'precision' && groupe.length > 0 && (
                 <EnTetePrecisions
                   key="groupe-precision"
-                  departId={ctx.questionId}
+                  departId={c.questionId}
                   n={groupe.length}
                   propositions={s.propositions}
                   garder={garderDepart}
@@ -379,7 +520,7 @@ export function Approfondir() {
                   p={p}
                   k={debut + i + 1}
                   n={s.propositions.length}
-                  ctx={ctx}
+                  ctx={c}
                   rangSiAcceptee={rangs.get(p.id)}
                   focus={focusCarte === p.id}
                   onDecider={(d) => deciderCarte(p.id, d)}
@@ -412,8 +553,8 @@ export function Approfondir() {
               {echec}
             </p>
           )}
-          <button type="button" className="btn btn-principal btn-plein" onClick={() => void terminer()}>
-            {texteTerminer(nAcc)}
+          <button ref={boutonTerminer} type="button" className="btn btn-principal btn-plein" onClick={() => void terminer()}>
+            {recherche && !nCartes ? 'Terminer' : texteTerminer(nAcc)}
           </button>
         </div>
       )}
@@ -459,11 +600,11 @@ export function Approfondir() {
       )}
       {confirmation === 'terminer' && (
         <Feuille titre="Terminer ?" centre onFermer={() => setConfirmation(null)}>
-          {remplacera(s) && (
+          {!recherche && remplacera(s) && (
             <p className="texte-libre">
               {typo(
                 texteRemplacement(
-                  questionActive(etat, ctx.questionId)?.texte ?? '',
+                  questionActive(etat, ctx!.questionId)?.texte ?? '',
                   s.propositions.filter((p) => p.type === 'precision' && p.decision === 'acceptee').length,
                 ),
               )}

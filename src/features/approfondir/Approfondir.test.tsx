@@ -546,7 +546,7 @@ describe('session persistée (CA-42)', () => {
     const d = within(await screen.findByRole('alertdialog', { name: 'Un approfondissement est en cours' }))
     expect(d.getByText(/Sur « L.être humain n.est-il qu.une machine biologique \? », étape 2 sur 3/)).toBeInTheDocument()
     await u.click(d.getByRole('button', { name: 'Annuler' }))
-    expect((await session())?.cible.id).toBe('seed-machine')
+    expect((await session())?.cible).toEqual({ type: 'question', id: 'seed-machine' })
     await u.click(screen.getByRole('button', { name: 'Approfondir' }))
     await u.click(within(await screen.findByRole('alertdialog', { name: 'Un approfondissement est en cours' })).getByRole('button', { name: 'Le remplacer' }))
     await screen.findByRole('heading', { level: 1, name: `« ${VIE} »` })

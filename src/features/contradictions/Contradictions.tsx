@@ -15,6 +15,8 @@ import { PourquoiIA } from '../../ui/PourquoiIA'
 import { texteDeSession } from '../../ui/session'
 import { couper, guillemets, surUneLigne, typo } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
+import { CIBLE_FIL_VERT } from '../../domain/approfondir/session'
+import { useOuvrirApprofondir } from '../approfondir/ouvrir'
 import { CorpsLien } from './Marques'
 import { useVerrou } from '../../ui/verrou'
 
@@ -25,7 +27,9 @@ const ID_BOUTON_HORS = 'btn-contra-hors'
 /** Textes de l'écran (Design F6 DF9). */
 const DEFINITION =
   "Une contradiction, ce sont deux réponses de ton fil vert qui ne peuvent pas être vraies en même temps. Une simple nuance ou une tension n'en est pas une."
-const A_LA_MAIN = 'Pour en marquer une : ouvre une réponse, puis touche « Marquer une contradiction ».'
+const A_LA_MAIN = 'À la main : ouvre une réponse, puis touche « Marquer une contradiction ».'
+const OU_A_LA_MAIN = 'Ou à la main : ouvre une réponse, puis touche « Marquer une contradiction ».'
+const AIDE_IA = 'Une IA relit tout ton fil vert et te propose des paires ; tu choisis.'
 const MOINS_DE_DEUX = 'Il faut au moins 2 réponses dans ton fil vert pour y chercher des contradictions.'
 
 /** « Revoir « question » » (Design, phase 2) : ouvre la question de cette réponse, même libellé que dans l'alerte. */
@@ -42,8 +46,30 @@ function Revoir({ etat, reponseId, aller }: { etat: Etat; reponseId: string; all
   )
 }
 
+/**
+ * « Chercher avec l'IA » (F6, CA-102, DF3) : bloc « Deux façons d'en trouver » (état vide, bouton plein) ou « En
+ * trouver d'autres » (sous la liste, bouton bordé), avec l'aide et la façon « à la main ».
+ */
+function Trouver({ titre, plein, chercher }: { titre: string; plein: boolean; chercher: () => void }) {
+  const id = useId()
+  return (
+    <section className="contra-trouver" aria-labelledby={`${id}-t`}>
+      <h2 id={`${id}-t`} className="section-titre">
+        {titre}
+      </h2>
+      <button type="button" className={plein ? 'btn btn-principal btn-plein' : 'btn btn-plein'} aria-describedby={`${id}-a`} onClick={chercher}>
+        Chercher avec l'IA
+      </button>
+      <p className="petit doux" id={`${id}-a`}>
+        {typo(AIDE_IA)}
+      </p>
+      <p className="petit">{typo(plein ? A_LA_MAIN : OU_A_LA_MAIN)}</p>
+    </section>
+  )
+}
+
 /** État vide (CA-102, DF3) : définition, puis les deux exemples si le fil vert a au moins 2 réponses. */
-function EtatVide({ assez }: { assez: boolean }) {
+function EtatVide({ assez, chercher }: { assez: boolean; chercher: () => void }) {
   if (!assez)
     return (
       <>
@@ -67,7 +93,7 @@ function EtatVide({ assez }: { assez: boolean }) {
           être vraies.
         </p>
       </div>
-      <p className="petit">{typo(A_LA_MAIN)}</p>
+      <Trouver titre="Deux façons d'en trouver" plein chercher={chercher} />
     </>
   )
 }
@@ -86,6 +112,8 @@ export function Contradictions() {
   const [echec, setEchec] = useState<string | undefined>()
   const [ouvert, setOuvert] = useState(() => sessionHors.lire() === 'ouvert')
   const verrou = useVerrou() // l'écran reste : relâché après l'affichage qui suit le succès (double tap)
+  const approfondir = useOuvrirApprofondir()
+  const chercher = () => approfondir.ouvrir(CIBLE_FIL_VERT, 'contradictions')
   const paires = contradictionsActives(etat)
   const hors = contradictionsHorsFilVert(etat)
   const fv = reponsesFilVert(etat)
@@ -133,7 +161,7 @@ export function Contradictions() {
   return (
     <Ecran titre={`Contradictions (${paires.length})`}>
       {paires.length === 0 ? (
-        <EtatVide assez={assez} />
+        <EtatVide assez={assez} chercher={chercher} />
       ) : (
         <p className="doux">
           {typo(
@@ -150,7 +178,7 @@ export function Contradictions() {
         <>
           <ul className="liste-contra">
             {paires.map((c) => (
-              <li key={c.id} className="carte">
+              <li key={c.id} className="carte" data-contra={c.id}>
                 <button type="button" className="ligne-lien" onClick={() => aller(cheminReponse(c.a))}>
                   <CorpsLien etat={etat} reponseId={c.a} />
                   <Icone nom="droite" />
@@ -169,8 +197,7 @@ export function Contradictions() {
               </li>
             ))}
           </ul>
-          {/* « En trouver d'autres » : en C1, seulement la façon « à la main » (le bouton arrive en C2). */}
-          <p className="petit">{typo(A_LA_MAIN)}</p>
+          <Trouver titre="En trouver d'autres" plein={false} chercher={chercher} />
         </>
       )}
       {hors.length > 0 && (
@@ -213,6 +240,7 @@ export function Contradictions() {
           )}
         </section>
       )}
+      {approfondir.feuille}
     </Ecran>
   )
 }

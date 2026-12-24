@@ -30,6 +30,14 @@ export const CHAMP_MAX = 1_000
  */
 export const LIGNE_MAX = 4 * CHAMP_MAX
 
+/**
+ * Premières lignes des textes copiés (Approfondir, F6 « Chercher avec l'IA ») : un texte qui en contient une a sans
+ * doute été recollé à la place de la réponse de l'IA. Ici (et réexportées par `prompt.ts` / `contradictions.ts`) :
+ * ce module n'importe ni l'un ni l'autre.
+ */
+export const PREMIERE_LIGNE_APPROFONDIR = 'Tu m’aides à approfondir ma réflexion personnelle.'
+export const PREMIERE_LIGNE_CONTRADICTIONS = 'Tu m’aides à repérer les contradictions de ma réflexion personnelle.'
+
 export interface Element {
   section: Section
   /** Champs séparés par « | », nettoyés (Markdown léger retiré), non vides. */
@@ -129,7 +137,8 @@ const CONCLUSION =
 export function lire(texteBrut: string): Lecture {
   const texte = texteBrut.slice(0, COLLE_MAX)
   const lignes = texte.replace(/\r\n?/g, '\n').split('\n').slice(0, LIGNES_MAX).map(nettoyerLigne)
-  const ressembleAuPrompt = cle(texte.slice(0, 2_000)).includes(cle('Tu m’aides à approfondir ma réflexion personnelle'))
+  const debut = cle(texte.slice(0, 2_000))
+  const ressembleAuPrompt = [PREMIERE_LIGNE_APPROFONDIR, PREMIERE_LIGNE_CONTRADICTIONS].some((l) => debut.includes(cle(l)))
 
   interface Brut {
     texte: string
@@ -196,6 +205,13 @@ export const sansPrefixeSource = (s: string): string => s.trim().replace(RE_SOUR
 
 /** « aucune », « aucun », « none », « n/a », « - »… : pas de source. */
 export const estAucune = (s: string): boolean => /^(aucune?s?|none|n ?a|neant|pas de source|-+|\.+)$/.test(cle(s) || s.trim())
+
+/**
+ * F6 : « - aucune » de la consigne des contradictions, et ses variantes (« Aucune contradiction », « Aucune nouvelle
+ * contradiction trouvée », « Pas de contradiction », « None ») : ni carte, ni ligne non reconnue.
+ */
+export const estAucunePaire = (s: string): boolean =>
+  estAucune(s) || /^(aucune?|pas de|pas d autres?|none|no)( nouvelles?| autres?| vraies?)? contradictions?( nouvelles?)?( trouvees?)?$/.test(cle(s))
 
 /**
  * Numéro de réponse : `1`, `n°1`, `#1`, `réponse 1`, `R1`, `(1)`, `1.` → 1 ; sinon `null`.

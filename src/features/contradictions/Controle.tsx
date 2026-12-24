@@ -33,6 +33,7 @@ interface AlerteEnCours {
   nouvelles: Contradiction[]
   origine: Origine
   message?: string
+  sansRevoir?: boolean
   resoudre: (i: Issue) => void
 }
 
@@ -57,6 +58,10 @@ export function FournisseurControle({ children }: { children: ReactNode }) {
       const avant = etatCourant.current
       const apres = appliquer(ecritures, avant)
       const n = nouvelles(avant, apres)
+      // Lien marqué (Approfondir, recherche F6) : la paire présentée est une de celles de la réponse marquée.
+      const o = options.origine
+      const i = o?.type === 'lien' ? n.findIndex((c) => c.a === o.reponseId || c.b === o.reponseId) : -1
+      if (i > 0) n.unshift(...n.splice(i, 1))
       if (!n.length) {
         await ecrire(ecritures)
         await attendre(ecritures)
@@ -69,7 +74,7 @@ export function FournisseurControle({ children }: { children: ReactNode }) {
         // Le fournisseur reste monté : le verrou gardé après la décision précédente est relâché pour cette alerte.
         enCours.current = false
         setEchec(undefined)
-        setAlerte({ ecritures, avant, apres, nouvelles: n, origine: options.origine ?? { type: 'changement' }, message: options.message, resoudre })
+        setAlerte({ ecritures, avant, apres, nouvelles: n, origine: o ?? { type: 'changement' }, message: options.message, sansRevoir: options.sansRevoir, resoudre })
       })
     },
     [attendre, toast],
@@ -87,7 +92,7 @@ export function FournisseurControle({ children }: { children: ReactNode }) {
       a.resoudre(issue)
       if (issue === 'annule') toast(MESSAGE_ANNULE)
       else {
-        const message = a.message ? `${a.message}. ${MESSAGE_GARDEE}` : MESSAGE_GARDEE
+        const message = a.message ? (a.sansRevoir ? a.message : `${a.message}. ${MESSAGE_GARDEE}`) : MESSAGE_GARDEE
         const averti = avecAvertissement(a.avant, a.apres, message)
         if (averti) toast(averti.texte, { duree: averti.duree })
         else toast(message)
@@ -140,6 +145,8 @@ function Citation({ etat, intro, reponseId }: { etat: Etat; intro: string; repon
 /**
  * Fenêtre centrée `alertdialog`, bloquante (Design D4) : titre avec triangle, les deux réponses, trois boutons
  * pleine largeur (44 px) ; focus initial sur « Garder les deux, je tranche plus tard ».
+ * F6 (`sansRevoir`, « Chercher avec l'IA », DF7) : titre « N contradictions dans ton fil vert » (N ≥ 2), « Les garder,
+ * je tranche plus tard » / « Garder les deux… », « Revenir aux paires » (neutre), pas de « Revoir ».
  */
 function AlerteContradiction({
   alerte,
@@ -158,9 +165,11 @@ function AlerteContradiction({
   const { apres } = alerte
   const p = presenter(alerte.avant, apres, alerte.nouvelles[0], alerte.origine)
   const questionB = apres.reponses.get(p.b)?.questionId ?? ''
-  const autres = alerte.nouvelles.length - 1
+  const n = alerte.nouvelles.length
+  const autres = n - 1
+  const sans = alerte.sansRevoir
   return (
-    <Feuille titre="Contradiction dans ton fil vert" alerte centre bloquante onFermer={onAnnuler} decritPar={`${id}-corps`}>
+    <Feuille titre={sans && n > 1 ? `${n} contradictions dans ton fil vert` : 'Contradiction dans ton fil vert'} alerte centre bloquante onFermer={onAnnuler} decritPar={`${id}-corps`}>
       <div id={`${id}-corps`} className="alerte-corps">
         <Citation etat={apres} intro={p.intro} reponseId={p.a} />
         <Citation etat={apres} intro="Elle contredit ta n°1 :" reponseId={p.b} />
@@ -179,13 +188,15 @@ function AlerteContradiction({
         </p>
       )}
       <button type="button" className="btn btn-principal btn-plein" data-focus onClick={onGarder}>
-        Garder les deux, je tranche plus tard
+        {sans && n > 1 ? 'Les garder' : 'Garder les deux'}, je tranche plus tard
       </button>
-      <button type="button" className="btn btn-plein texte-libre" onClick={() => onRevoir(questionB)}>
-        Revoir {guillemets(couper(surUneLigne(texteQuestion(apres, p.b)), 40))}
-      </button>
-      <button type="button" className="btn btn-plein btn-danger" onClick={onAnnuler}>
-        Annuler mon changement
+      {!sans && (
+        <button type="button" className="btn btn-plein texte-libre" onClick={() => onRevoir(questionB)}>
+          Revoir {guillemets(couper(surUneLigne(texteQuestion(apres, p.b)), 40))}
+        </button>
+      )}
+      <button type="button" className={sans ? 'btn btn-plein' : 'btn btn-plein btn-danger'} onClick={onAnnuler}>
+        {sans ? 'Revenir aux paires' : 'Annuler mon changement'}
       </button>
     </Feuille>
   )

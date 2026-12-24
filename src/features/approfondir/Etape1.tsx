@@ -5,14 +5,11 @@ import {
   construirePrompt,
   optionsEffectives,
   raisonIndisponible,
-  URL_CHATGPT,
-  URL_CLAUDE,
   type CleOption,
   type ContexteApprofondir,
 } from '../../domain/approfondir/prompt'
 import { Icone } from '../../ui/Icone'
-import { useToast } from '../../ui/Toast'
-import { copier } from './pressePapiers'
+import { BoutonCopier, JaiLaReponse, Services } from './Copier'
 import { guillemets, surUneLigne } from '../../ui/texte'
 import { FeuilleSituation } from '../question/FeuilleSituation'
 import { modeDe } from '../../domain/approfondir/session'
@@ -21,6 +18,8 @@ interface Props {
   session: SessionApprofondir
   ctx: ContexteApprofondir
   sujet: string
+  /** F6 (CA-113) : paires déjà examinées (refus, liens), listées dans le texte copié avec les contradictions. */
+  examinees?: ReadonlySet<string>
   maj: (f: (s: SessionApprofondir) => SessionApprofondir) => void
 }
 
@@ -30,18 +29,10 @@ interface Props {
  * et la note sur la vie privée. Ouvrir un service (ou « J'ai la réponse ») passe la session à l'étape 2 : en revenant
  * de Safari, même si iOS a fermé l'appli, on retombe à l'étape 2.
  */
-export function Etape1({ session, ctx, sujet, maj }: Props) {
+export function Etape1({ session, ctx, sujet, examinees, maj }: Props) {
   const id = useId()
-  const toast = useToast()
   const [voir, setVoir] = useState(false)
-  const [copie, setCopie] = useState<'non' | 'ok' | 'manuel'>('non')
-  /**
-   * Situation incluse dans le dernier texte copié : si elle change ensuite (modifiée, retirée, interrupteur), « Copié ✓ »
-   * repasse à « Copier le texte » (DP4). Les options cochées après la copie gardent « Copié ✓ — copier à nouveau » (CA-41).
-   */
-  const [copiee, setCopiee] = useState('')
   const [feuilleSituation, setFeuilleSituation] = useState(false)
-  const manuel = useRef<HTMLTextAreaElement>(null)
   const interrupteur = useRef<HTMLInputElement>(null)
   const aRendreLeFocus = useRef(false)
   const { options, inclureFilVert } = session
@@ -51,7 +42,7 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
   const situationIncluse = situation ? ctx.contexte! : ''
   const effectives = optionsEffectives(ctx, options, inclureFilVert)
   const rien = aucuneOption(effectives)
-  const prompt = construirePrompt(ctx, options, inclureFilVert, inclureContexte)
+  const prompt = construirePrompt(ctx, options, inclureFilVert, inclureContexte, examinees)
 
   // Retour de la feuille « Ma situation » : focus sur l'interrupteur (DP11), après le retour de focus de la feuille.
   useEffect(() => {
@@ -60,26 +51,8 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
     interrupteur.current?.focus({ preventScroll: true })
   })
 
-  // Copie refusée : le texte est affiché et sélectionné pour une copie à la main.
-  useEffect(() => {
-    if (copie !== 'manuel' || !manuel.current) return
-    manuel.current.focus()
-    manuel.current.select()
-  }, [copie])
-
   /** Le texte copié et ses références (numéros, codes F1…) sont gardés : l'analyse s'en servira. */
   const garderCopie = (s: SessionApprofondir): SessionApprofondir => ({ ...s, texteCopie: prompt, references: ctx.references })
-
-  function copierTexte() {
-    // Appelé directement dans le geste (exigé par iOS) ; la session est mise à jour ensuite.
-    const fait = copier(prompt)
-    maj(garderCopie)
-    void fait.then((ok) => {
-      setCopie(ok ? 'ok' : 'manuel')
-      setCopiee(situationIncluse)
-      if (ok) toast('Copié ✓')
-    })
-  }
 
   const allerEtape2 = () => maj((s) => ({ ...garderCopie(s), etape: 2 }))
 
@@ -235,58 +208,23 @@ export function Etape1({ session, ctx, sujet, maj }: Props) {
         )}
       </div>
       <div>
-        <button
-          type="button"
-          className="btn btn-principal btn-plein"
-          disabled={rien}
-          aria-describedby={rien ? `${id}-rien` : undefined}
-          onClick={copierTexte}
-        >
-          {copie === 'ok' && copiee === situationIncluse ? 'Copié ✓ — copier à nouveau' : 'Copier le texte'}
-        </button>
+        {/* Situation incluse dans le dernier texte copié (`cle`) : si elle change ensuite (modifiée, retirée,
+            interrupteur), « Copié ✓ » repasse à « Copier le texte » (DP4) ; les options cochées après la copie gardent
+            « Copié ✓ — copier à nouveau » (CA-41). */}
+        <BoutonCopier texte={prompt} cle={situationIncluse} desactive={rien ? `${id}-rien` : undefined} onCopie={() => maj(garderCopie)} />
         {rien && (
           <p className="petit doux" id={`${id}-rien`}>
             Coche au moins une chose à demander.
           </p>
         )}
-        {copie === 'manuel' && (
-          <div className="copie-manuelle">
-            <p className="petit" role="alert">
-              Copie automatique impossible ici. Le texte est sélectionné ci-dessous : touche « Copier » dans la bulle (ou appui
-              long, « Tout sélectionner », puis « Copier »).
-            </p>
-            <label className="sr" htmlFor={`${id}-manuel`}>
-              Texte à copier
-            </label>
-            <textarea id={`${id}-manuel`} ref={manuel} className="champ" rows={6} readOnly value={prompt} />
-          </div>
-        )}
       </div>
-      <div>
-        <p>Puis colle-le dans :</p>
-        <div className="rangee-btn rangee-services">
-          <a className="btn" href={URL_CLAUDE} target="_blank" rel="noopener noreferrer" onClick={allerEtape2}>
-            Ouvrir claude.ai
-          </a>
-          <a className="btn" href={URL_CHATGPT} target="_blank" rel="noopener noreferrer" onClick={allerEtape2}>
-            Ouvrir ChatGPT
-          </a>
-        </div>
-        {typeof navigator !== 'undefined' && navigator.onLine === false && (
-          <p className="petit doux">Pas de connexion : tu pourras ouvrir le site plus tard, ton texte reste copié.</p>
-        )}
-      </div>
+      <Services onOuvrir={allerEtape2} />
       <p className="note">
         Ce texte part chez le service que tu choisis : la question et tes réponses{situation ? ', ta situation' : ''}
         {inclureFilVert ? ', et les titres de ton fil vert' : ''}.
         Les services gratuits peuvent utiliser les conversations pour s’entraîner : vérifie dans leurs réglages.
       </p>
-      <div>
-        <button type="button" className="btn btn-plein" onClick={allerEtape2}>
-          J’ai la réponse de l’IA → étape 2
-        </button>
-        <p className="petit doux">En revenant de Safari, tu retombes directement à l’étape 2.</p>
-      </div>
+      <JaiLaReponse onClick={allerEtape2} />
     </>
   )
 }

@@ -97,7 +97,7 @@ function FeuilleTexte({ p, onValider, onFermer }: { p: Proposition; onValider: (
 }
 
 /** Carte repliée après décision : « Acceptée ✓ / Rejetée — … » + « Annuler » (le focus y va). */
-function CarteDecidee({ p, focus, onAnnuler }: { p: Proposition; focus: boolean; onAnnuler: () => void }) {
+export function CarteDecidee({ p, focus, onAnnuler }: { p: Proposition; focus: boolean; onAnnuler: () => void }) {
   const etat = useDonnees()
   const bouton = useRef<HTMLButtonElement>(null)
   useEffect(() => {

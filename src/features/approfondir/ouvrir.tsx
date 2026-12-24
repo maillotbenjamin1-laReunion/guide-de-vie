@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { enregistrerSession } from '../../db/ecrire'
 import { lireSession } from '../../db/etat'
 import type { SessionApprofondir } from '../../db/types'
-import type { Cible } from '../../domain/approfondir/prompt'
+import type { CibleSession } from '../../domain/approfondir/prompt'
 import { aDuContenu, memeCible, modeDe, nouvelleSession, type ModeApprofondir } from '../../domain/approfondir/session'
 import { useDonnees } from '../../ui/Donnees'
 import { Feuille } from '../../ui/Feuille'
@@ -13,14 +13,15 @@ import { CHEMIN_APPROFONDIR } from './reprise'
 import { sujetDe } from './sujet'
 
 interface Demande {
-  cible: Cible
+  cible: CibleSession
   mode: ModeApprofondir
   apresCreation: boolean
   autre: SessionApprofondir
 }
 
 /**
- * Ouvrir Approfondir (CA-40) ou le mode Préciser (F5, CA-98) : prépare la session puis ouvre l'écran. Dans le bundle
+ * Ouvrir Approfondir (CA-40), le mode Préciser (F5, CA-98) ou « Chercher avec l'IA » (F6, CA-106 : cible
+ * `CIBLE_FIL_VERT`, mode `'contradictions'`) : prépare la session puis ouvre l'écran. Dans le bundle
  * d'entrée ; n'importe rien du chunk d'Approfondir. Une session sur la même cible et dans le même mode est reprise telle
  * quelle ; sans contenu, toute autre session est remplacée (mode Préciser : option des versions précises cochée) ; avec
  * du contenu, une session sur une autre cible OU sur la même cible dans l'autre mode n'est jamais remplacée sans le
@@ -29,7 +30,7 @@ interface Demande {
  * Rendre `feuille` dans le composant qui utilise le hook.
  */
 export function useOuvrirApprofondir(): {
-  ouvrir: (cible: Cible, mode?: ModeApprofondir, options?: { apresCreation?: boolean }) => void
+  ouvrir: (cible: CibleSession, mode?: ModeApprofondir, options?: { apresCreation?: boolean }) => void
   feuille: ReactNode
 } {
   const etat = useDonnees()
@@ -37,7 +38,7 @@ export function useOuvrirApprofondir(): {
   const toast = useToast()
   const [demande, setDemande] = useState<Demande | null>(null)
 
-  async function commencer(cible: Cible, mode: ModeApprofondir, apresCreation: boolean, remplacer: boolean) {
+  async function commencer(cible: CibleSession, mode: ModeApprofondir, apresCreation: boolean, remplacer: boolean) {
     try {
       const s = await lireSession()
       const reprise = !!s && memeCible(s.cible, cible) && modeDe(s) === mode
@@ -50,7 +51,7 @@ export function useOuvrirApprofondir(): {
     }
   }
 
-  const ouvrir = (cible: Cible, mode: ModeApprofondir = 'approfondir', options: { apresCreation?: boolean } = {}) =>
+  const ouvrir = (cible: CibleSession, mode: ModeApprofondir = 'approfondir', options: { apresCreation?: boolean } = {}) =>
     void commencer(cible, mode, !!options.apresCreation, false)
 
   const feuille = demande && (

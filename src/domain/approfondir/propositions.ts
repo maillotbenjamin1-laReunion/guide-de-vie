@@ -29,6 +29,7 @@ import {
   cle,
   codeDansTexte,
   estAucune,
+  estAucunePaire,
   estChampSource,
   lire,
   lireCode,
@@ -66,6 +67,10 @@ export interface Analyse {
   ignorees: number
   /** Propositions au-delà de 50, non gardées. */
   auDela: number
+  /** F6 : contradictions au-delà de 10, non gardées (comptées à part : le message dit « 10 au plus »). */
+  auDelaContradictions: number
+  /** F6 (CA-109, CA-113) : paires écartées parce que déjà examinées (refusées ou lien retiré). */
+  dejaExaminees: number
   /** Rien de reconnu et le texte ressemble au texte copié : il a sans doute été recollé à la place de la réponse. */
   promptRecolle: boolean
 }
@@ -84,12 +89,13 @@ const FRAGMENTS_EXEMPLES = [
   `${EXEMPLES.objection} ma réponse n°1`,
   `${EXEMPLES.objection} la réponse à approfondir`,
   EXEMPLES.contradiction.split('|')[1],
+  EXEMPLES.paire.split('|')[2],
   'un niveau parmi',
   'justification en une ou deux phrases',
 ].map(cle)
 
 /** L'élément recopie une ligne d'exemple du format (« - une question que je ne me suis pas posée ») ? */
-const estExemple = (texte: string): boolean => {
+export const estExemple = (texte: string): boolean => {
   const c = cle(texte)
   return FRAGMENTS_EXEMPLES.some((f) => c.includes(f))
 }
@@ -222,13 +228,16 @@ export function marquerDoublons(propositions: readonly Proposition[], etat: Etat
  * Analyse la réponse collée (CA-43) : propositions dans l'ordre des types (questions, autres réponses, objections,
  * contradictions, science), au plus 50, doublons marqués. Les sections non demandées sont acceptées aussi (B trie).
  * Une objection ou une contradiction sans réponse visée, un code de fil vert inconnu : ligne ignorée (comptée).
+ * F6 (CA-113) : une paire de `examinees` (refusée, lien retiré) est écartée et comptée à part ; un lien vivant reste
+ * une carte « existe déjà » (Rejeter seul, inchangé).
  */
-export function analyser(texte: string, ctx: ContexteApprofondir, etat: Etat): Analyse {
+export function analyser(texte: string, ctx: ContexteApprofondir, etat: Etat, examinees?: ReadonlySet<string>): Analyse {
   const lecture = lire(texte)
   let ignorees = lecture.ignorees
   const brutes: Omit<Proposition, 'id'>[] = []
   let contradictions = 0
   let auDelaContradictions = 0
+  let dejaExaminees = 0
   const base = { decision: null, modifiee: false } as const
   for (const el of lecture.elements) {
     const s = el.section
@@ -256,10 +265,16 @@ export function analyser(texte: string, ctx: ContexteApprofondir, etat: Etat): A
       brutes.push({ ...base, type: 'objection', texte: texteDe(el.champs), reponseVisee: ctx.visee })
     } else if (s === 'contradiction') {
       // F6 : la consigne stricte demande « - aucune » s'il n'y en a pas : ni carte, ni ligne ignorée.
-      if (estAucune(el.champs.join(' '))) continue
+      if (estAucunePaire(el.champs.join(' '))) continue
       const c = ctx.visee ? lireContradiction(el, ctx) : null
       if (!c || c.autre === ctx.visee) {
         ignorees++
+        continue
+      }
+      const id = idContradiction(ctx.visee!, c.autre)
+      const lien = etat.contradictions.get(id)
+      if (examinees?.has(id) && !(lien && !lien.supprimeLe)) {
+        dejaExaminees++
         continue
       }
       // F6 (CA-113) : au plus 10 cartes contradiction, dans l'ordre de l'IA ; les suivantes comptées « au-delà ».
@@ -287,7 +302,9 @@ export function analyser(texte: string, ctx: ContexteApprofondir, etat: Etat): A
   return {
     propositions: marquerDoublons(gardees, etat, ctx),
     ignorees,
-    auDela: Math.max(0, valides.length - PROPOSITIONS_MAX) + auDelaContradictions,
+    auDela: Math.max(0, valides.length - PROPOSITIONS_MAX),
+    auDelaContradictions,
+    dejaExaminees,
     promptRecolle: valides.length === 0 && lecture.ressembleAuPrompt,
   }
 }
@@ -413,6 +430,10 @@ export function remplacementPrevu(etat: Etat, questionId: string, propositions: 
   return ecrituresPropositions(etat, questionId, propositions, contexteParDefaut, { garderDepart }).departRemplace
 }
 
+/** Lien « contredit » d'une proposition acceptée, avec l'explication de l'IA comme « Pourquoi » (F6, CA-104). */
+export const ecrituresContradiction = (etat: Etat, p: Proposition, ctx: Contexte): Ecritures =>
+  marquerContradiction(etat, p.reponseVisee!, p.autreReponse!, ctx, 'approfondir', p.explication)
+
 function ecrituresDe(etat: Etat, questionId: string, p: Proposition, ctx: Contexte): Ecritures {
   switch (p.type) {
     case 'precision':
@@ -427,7 +448,7 @@ function ecrituresDe(etat: Etat, questionId: string, p: Proposition, ctx: Contex
     case 'objection':
       return ajouterSousQuestion(etat, p.reponseVisee!, questionObjection(p.texte), ctx, 'approfondir')
     case 'contradiction':
-      return marquerContradiction(etat, p.reponseVisee!, p.autreReponse!, ctx, 'approfondir', p.explication)
+      return ecrituresContradiction(etat, p, ctx)
     case 'science':
       return evaluerScience(
         etat,

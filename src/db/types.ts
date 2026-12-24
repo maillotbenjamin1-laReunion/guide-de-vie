@@ -200,7 +200,8 @@ export interface Proposition {
 /** Session Approfondir en cours : LOCALE, non exportée, id toujours `'courante'`. */
 export interface SessionApprofondir {
   id: 'courante'
-  cible: { type: 'question' | 'reponse'; id: string }
+  /** F6 : `{ type: 'filvert' }` (sans id) ⇔ `mode: 'contradictions'` (« Chercher avec l'IA » sur tout le fil vert). */
+  cible: { type: 'question' | 'reponse'; id: string } | { type: 'filvert' }
   etape: 1 | 2 | 3
   options: {
     questions: boolean
@@ -212,7 +213,7 @@ export interface SessionApprofondir {
     precisions?: boolean
   }
   /** F5 : session ouverte par une entrée « … préciser avec l'IA » (en-tête « Préciser », note) ; absent = Approfondir. */
-  mode?: 'preciser'
+  mode?: 'preciser' | 'contradictions'
   /** F5 (CA-94) : case « Garder aussi la question de départ » (absent = cochée). */
   garderDepart?: boolean
   inclureFilVert: boolean
@@ -224,8 +225,11 @@ export interface SessionApprofondir {
    * texte copié : l'analyse relit la réponse de l'IA avec les mêmes, même si l'arbre a changé entre-temps.
    */
   references?: { numeros: string[]; filVert: string[] }
-  /** Résultat de la dernière analyse : lignes non reconnues, propositions au-delà de 50. */
-  analyse?: { ignorees: number; auDela: number }
+  /**
+   * Résultat de la dernière analyse : lignes non reconnues, propositions au-delà de 50 ; F6 : contradictions au-delà
+   * de 10 et paires écartées car déjà examinées (CA-109, CA-113).
+   */
+  analyse?: { ignorees: number; auDela: number; auDelaContradictions?: number; dejaExaminees?: number }
   texteColle: string
   propositions: Proposition[]
   creeLe: string

@@ -333,7 +333,7 @@ select.champ { min-height: 48px; }
 .alerte-corps .contra-pourquoi, .prop .contra-pourquoi { margin: 0; }
 .liste-contredit .contra-pourquoi { margin: 4px 12px 4px 16px; }
 .contra-entre-hors { padding: 0 16px; }
-.contra-trouver > * + *, .contra-hors > * + * { margin-top: 8px; }
+.contra-trouver > * + *, .contra-hors > * + *, .carte-part > * + * { margin-top: 8px; }
 .contra-hors > h2 { text-transform: none; letter-spacing: 0; }
 .contra-vide > p + p { margin-top: 8px; }
 .contra-vide strong { color: var(--texte); font-weight: 600; }

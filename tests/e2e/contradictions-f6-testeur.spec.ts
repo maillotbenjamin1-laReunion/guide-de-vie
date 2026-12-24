@@ -149,7 +149,7 @@ for (const largeur of [390, 320] as const) {
         await expect(page.getByText(/Il faut au moins 2 réponses dans ton fil vert pour y chercher des contradictions\./)).toBeVisible()
         await expect(page.getByText(/Simple tension/)).toHaveCount(0)
         await expect(page.getByText(/Deux façons d/)).toHaveCount(0)
-        await expect(page.getByText(/Pour en marquer une/)).toHaveCount(0)
+        await expect(page.getByText(/à la main\s:/)).toHaveCount(0)
         await expect(page.getByRole('button', { name: /Chercher avec l/ })).toHaveCount(0)
         expect(await debordement(page)).toBeLessThanOrEqual(0)
       })
@@ -200,28 +200,33 @@ for (const largeur of [390, 320] as const) {
       expect(l.via).toBe('saisie')
     })
 
-    test('« Pourquoi » : un lien retiré puis remarqué par l’IA prend la nouvelle explication, bornée à 500 caractères', async ({ page }) => {
+    // F6 C2 (CA-112) : un lien retiré est « déjà examiné » : l'IA ne peut plus le faire remarquer (écarté à l'analyse) ;
+    // la règle « remarqué depuis l'IA, il prend la nouvelle explication » reste couverte au niveau du domaine
+    // (`contradictions-pourquoi.test.ts`). L'explication d'une nouvelle paire reste bornée à 500 caractères.
+    test('« Pourquoi » : lien retiré proposé par l’IA → écarté (déjà examiné) ; nouvelle paire : explication bornée à 500 caractères', async ({ page }) => {
       const longue = 'Explication ' + 'x'.repeat(600) + ' FIN'
       await injecter(page, base([lien(ID.l1, ID.h1, { via: 'approfondir', note: 'ANCIENNE', supprimeLe: '2026-12-11T10:00:00.000Z', modifieLe: '2026-12-11T10:00:00.000Z' })]))
       await approfondirQuestion(page, 'seed-libre-arbitre')
       await page.getByRole('switch', { name: /Inclure mon fil vert/ }).check()
-      const code = codeDe(await lirePrompt(page), TXT.h1)
-      await collerEtAnalyser(page, `### CONTRADICTIONS\n- ${code} | ${longue}`)
+      const prompt = await lirePrompt(page)
+      const code = codeDe(prompt, TXT.h1)
+      expect(prompt).toContain(`Déjà examinées, ne les repropose pas : ${code}\n`)
+      await collerEtAnalyser(page, `### CONTRADICTIONS\n- ${code} | ANCIENNE remarquée\n- ${codeDe(prompt, TXT.v1)} | ${longue}`)
+      await expect(page.getByText('1 paire déjà examinée, non reproposée.')).toBeVisible()
       const carte = page.locator('ul.liste-props > li').filter({ hasText: 'Contradiction avec ton fil vert' })
       await expect(carte).toHaveCount(1)
       await expect(carte).not.toContainText('existe déjà')
-      const affiche = sp(await carte.locator('.contra-pourquoi').textContent())
-      expect(affiche).not.toContain('ANCIENNE')
+      expect(sp(await carte.locator('.contra-pourquoi').textContent())).not.toContain('ANCIENNE')
       await carte.getByRole('button', { name: 'Marquer contredit', exact: true }).click()
       await page.getByRole('button', { name: 'Terminer (1 acceptée)', exact: true }).click()
       await page.getByRole('alertdialog', { name: 'Contradiction dans ton fil vert' }).getByRole('button', { name: 'Garder les deux, je tranche plus tard' }).click()
-      const l = (await dump(page)).contradictions.find((c) => c.id === [ID.l1, ID.h1].sort().join('~'))!
-      expect(l.supprimeLe).toBeFalsy()
-      expect(l.note).toContain('Explication')
-      expect(l.note).not.toContain('ANCIENNE')
-      expect(l.note.length).toBeLessThanOrEqual(500)
-      // Approfondir revient seul sur la question après « Terminer » : on attend ce retour avant de naviguer.
+      // Approfondir revient seul sur la question après « Terminer » : on attend ce retour avant de lire la base.
       await expect(titre(page, 'Avons-nous un libre arbitre ?')).toBeVisible()
+      const d = await dump(page)
+      expect(d.contradictions.find((c) => c.id === [ID.l1, ID.h1].sort().join('~'))!.supprimeLe).toBeTruthy()
+      const l = d.contradictions.find((c) => c.id === [ID.l1, ID.v1].sort().join('~'))!
+      expect(l.note).toContain('Explication')
+      expect(l.note.length).toBeLessThanOrEqual(500)
       await aller(page, '/contradictions')
       await expect(titre(page, 'Contradictions (1)')).toBeVisible()
       const p = page.locator('ul.liste-contra .contra-pourquoi')
@@ -279,8 +284,9 @@ for (const largeur of [390, 320] as const) {
       const cartes = page.locator('ul.liste-props > li').filter({ hasText: 'Contradiction avec ton fil vert' })
       await expect(cartes).toHaveCount(10)
       const dit = sp(await page.locator('main').textContent())
-      console.log('[10 cartes] texte de dépassement :', dit.match(/\d+ propositions? de plus ignorées?[^.]*\./)?.[0])
-      expect(dit).toMatch(/3 propositions de plus ignorées/)
+      // F6 C2 : plafond des contradictions annoncé avec son propre chiffre (défaut signalé en C1).
+      expect(dit).toMatch(/3 contradictions de plus ignorées \(10 au plus\)\./)
+      expect(dit).not.toMatch(/propositions de plus ignorées/)
       // L'ordre de l'IA est gardé : la première carte porte « raison 0 ».
       await expect(cartes.first().locator('.contra-pourquoi')).toContainText('raison 0')
       expect(await debordement(page)).toBeLessThanOrEqual(0)

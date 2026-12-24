@@ -79,7 +79,8 @@ export function Feuille({
     for (const el of dessous) el.setAttribute('inert', '')
     const cible =
       ref.current?.querySelector<HTMLElement>('[data-focus]') ?? ref.current?.querySelector<HTMLElement>('h2')
-    cible?.focus()
+    // Alerte (F6, DF7) : focus sans défilement, la fenêtre reste en haut (à 320 px, la paire reste visible).
+    cible?.focus(alerte ? { preventScroll: true } : undefined)
     return () => {
       for (const el of dessous) el.removeAttribute('inert')
       // L'écran ne redevient actif que si aucune autre feuille n'est encore ouverte.
@@ -89,6 +90,8 @@ export function Feuille({
       else if (!autres && (!document.activeElement || document.activeElement === document.body))
         document.getElementById('titre-ecran')?.focus({ preventScroll: true })
     }
+    // Une seule fois, à l'ouverture (`alerte` ne change pas pendant la vie d'une feuille).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {

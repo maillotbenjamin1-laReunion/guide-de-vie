@@ -20,6 +20,8 @@ interface Props {
   onAnalyser: () => void
   onEtape: (e: 1 | 3) => void
   effacerErreur: () => void
+  /** F6 (CA-109) : « Chercher avec l'IA » : le message d'échec cite « ### CONTRADICTIONS ». */
+  recherche?: boolean
 }
 
 /**
@@ -27,7 +29,7 @@ interface Props {
  * le champ, « Analyser » sur l'appareil. Texte non reconnu : message clair, le texte reste, « Recopier le texte (1/3) ».
  * Le texte collé est gardé dans la session à chaque frappe (CA-42).
  */
-export function Etape2({ session, maj, erreur, onAnalyser, onEtape, effacerErreur }: Props) {
+export function Etape2({ session, maj, erreur, onAnalyser, onEtape, effacerErreur, recherche = false }: Props) {
   const id = useId()
   const toast = useToast()
   const champ = useRef<HTMLTextAreaElement>(null)
@@ -72,7 +74,7 @@ export function Etape2({ session, maj, erreur, onAnalyser, onEtape, effacerErreu
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          placeholder={'### QUESTIONS\n- …'}
+          placeholder={recherche ? '### CONTRADICTIONS\n- …' : '### QUESTIONS\n- …'}
           value={session.texteColle}
           aria-invalid={!!erreur}
           aria-describedby={erreur ? `${id}-erreur` : `${id}-aide`}
@@ -85,7 +87,7 @@ export function Etape2({ session, maj, erreur, onAnalyser, onEtape, effacerErreu
       {erreur && (
         <div className="alerte alerte-colle" role="alert" id={`${id}-erreur`}>
           <Icone nom="alerte" />
-          <p>{MESSAGES[erreur]}</p>
+          <p>{recherche && erreur === 'format' ? MESSAGES.format.replace('### QUESTIONS » (ou le premier titre)', '### CONTRADICTIONS »') : MESSAGES[erreur]}</p>
           {erreur !== 'vide' && (
             <button type="button" className="btn" onClick={() => onEtape(1)}>
               Recopier le texte (1/3)

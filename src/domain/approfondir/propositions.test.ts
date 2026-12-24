@@ -262,9 +262,46 @@ describe('contradictions : consigne stricte (F6, CA-113)', () => {
     expect(contra).toHaveLength(CONTRADICTIONS_MAX)
     expect(contra.map((p) => p.explication)).toEqual(Array.from({ length: 10 }, (_, i) => `raison ${i + 1}`))
     expect(a.propositions.filter((p) => p.type === 'question')).toHaveLength(1)
-    expect(a.auDela).toBe(3)
+    // Compté à part du plafond de 50 propositions (le message dit « 10 au plus », textes.ts).
+    expect(a.auDela).toBe(0)
+    expect(a.auDelaContradictions).toBe(3)
     expect(a.ignorees).toBe(0)
   })
+
+  it.each(['- Aucune contradiction', '- aucune nouvelle contradiction trouvée.', '- Pas de contradiction', '- None'])(
+    'variante de « aucune » (%s) : ni carte, ni ligne ignorée',
+    (ligne) => {
+      const a = analyse(`### CONTRADICTIONS\n${ligne}`)
+      expect(a.propositions).toEqual([])
+      expect(a.ignorees).toBe(0)
+    },
+  )
+})
+
+describe('contradictions : déjà examinées (F6, CA-112, CA-113)', () => {
+  const T = '2026-12-05T10:00:00.000Z'
+  const lien = (x: string, y: string, retire = false) => ({
+    table: 'contradictions' as const,
+    fiche: { id: idContradiction(x, y), a: x < y ? x : y, b: x < y ? y : x, creeLe: T, modifieLe: T, ...(retire ? { supprimeLe: T } : {}) },
+  })
+
+  it('paire refusée ou lien retiré : écartée et comptée ; lien vivant : carte « existe déjà » (inchangé)', () => {
+    const etat = appliquer([lien('m1', 'v1', true), lien('m1', 'w1')], etatApprofondir())
+    const ctx = contexteApprofondir(etat, SUR_MACHINE)!
+    const examinees = new Set([idContradiction('m1', 'l1'), idContradiction('m1', 'v1'), idContradiction('m1', 'w1')])
+    const a = analyser('### CONTRADICTIONS\n- F1 | refusée\n- F2 | retirée\n- F3 | vivante', ctx, etat, examinees)
+    expect(a.dejaExaminees).toBe(2)
+    expect(a.propositions).toHaveLength(1)
+    expect(a.propositions[0]).toMatchObject({ autreReponse: 'w1', existeDeja: true })
+    expect(a.ignorees).toBe(0)
+  })
+
+  it('sans `examinees` : rien n’est écarté (comportement d’avant)', () => {
+    const a = analyse('### CONTRADICTIONS\n- F1 | x')
+    expect(a.dejaExaminees).toBe(0)
+    expect(a.propositions).toHaveLength(1)
+  })
+
 
   it('« - aucune » : ni carte, ni ligne ignorée', () => {
     const a = analyse('### QUESTIONS\n- Une question ?\n### CONTRADICTIONS\n- aucune')
