@@ -47,6 +47,10 @@ export function contexteContradictions(etat: Etat, references?: References): Con
 /**
  * Paires déjà examinées (CA-112) : tous les liens « contredit » (actifs, hors fil vert, retirés — « Ce n'est plus une
  * contradiction » se déduit du lien retiré), du plus ancien au plus récent, puis les refus mémorisés sur cet appareil.
+ * « Plus récentes » est approximatif, et assumé : les refus ne sont pas datés (`meta.contradictionsRefusees` ne garde que
+ * les ids, dans l'ordre d'ajout), ils passent donc tous après les liens, même un refus ancien après un lien récent. Le
+ * texte copié n'en liste que les 100 derniers (`EXAMINEES_MAX_TEXTE`) : au-delà, une paire ancienne peut être
+ * reproposée par l’IA, mais elle reste écartée à l’analyse (le filtre prend l’ensemble : tous les liens et les refus gardés, ≤ 1 000).
  */
 export function pairesExaminees(etat: Etat, refus: Iterable<string>): Set<string> {
   const liens = [...etat.contradictions.values()].sort((x, y) => x.modifieLe.localeCompare(y.modifieLe))
@@ -118,11 +122,6 @@ export function lirePaire(texte: string): { a: number; b: number; explication: s
   return { a: Number(m[1]), b: Number(m[2]), explication: m[3].replace(/\s*[|｜]\s*/g, ' — ').trim() }
 }
 
-export interface AnalyseContradictions extends Analyse {
-  /** La section `### CONTRADICTIONS` a été reconnue (même vide, ou « - aucune ») : on passe à 3/3 sans carte. */
-  sectionTrouvee: boolean
-}
-
 /**
  * Analyse de la réponse collée (CA-109) : une carte par paire nouvelle, dans l'ordre de l'IA, au plus 10 (les
  * suivantes comptées « au-delà ») ; même paire dans les deux ordres ou en double → une carte ; code inconnu, même code
@@ -134,7 +133,7 @@ export function analyserContradictions(
   ctx: Pick<ContexteContradictions, 'filVert'>,
   etat: Etat,
   examinees: ReadonlySet<string>,
-): AnalyseContradictions {
+): Analyse {
   const lecture = lire(texte)
   const codes = new Map(ctx.filVert.map((f) => [f.code.toUpperCase(), f.reponseId]))
   const vues = new Set<string>()

@@ -11,6 +11,10 @@ export { sujetDe } from './sujet'
 
 const pluriel = (n: number, mot: string, pl = `${mot}s`): string => `${n} ${n > 1 ? pl : mot}`
 
+/** Étape 2 de « Chercher avec l'IA » (F6, CA-109) : format non reconnu, le message cite le seul titre attendu. */
+export const MESSAGE_FORMAT_CONTRADICTIONS =
+  'Je n’ai pas reconnu le format. Vérifie que tu as copié toute la réponse, depuis « ### CONTRADICTIONS ».'
+
 /** Entête des cartes (Design D4 « Cartes Accepter / Rejeter »). */
 export const TYPES: Record<TypeProposition, string> = {
   precision: 'Version plus précise',

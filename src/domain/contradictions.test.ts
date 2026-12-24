@@ -20,6 +20,7 @@ import {
   INTRO_LIEN,
   INTRO_N1,
   liensDe,
+  mettreEnTete,
   nouvelles,
   nouvellesApres,
   presenter,
@@ -224,5 +225,24 @@ describe('affichage', () => {
       lien('x', 'y', { creeLe: J(2) }),
     )
     expect(contradictionsActives(g).map((c) => c.id)).toEqual(['x~y', 'y~z', 'x~z'])
+  })
+})
+
+describe('mettreEnTete : paire présentée en premier par l’alerte', () => {
+  const c = (a: string, b: string): Contradiction => ({ id: idContradiction(a, b), a, b, creeLe: J(1), modifieLe: J(1) })
+  const n = [c('a', 'c'), c('a', 'd'), c('b', 'd')]
+  const ids = (l: Contradiction[]) => l.map((x) => x.id)
+
+  it('lien désigné par son id : en tête, même si une autre paire partage la même réponse', () => {
+    expect(ids(mettreEnTete(n, { type: 'lien', reponseId: 'a', contradictionId: 'a~d' }))).toEqual(['a~d', 'a~c', 'b~d'])
+  })
+  it('sans id : la première paire de la réponse marquée ; changement : ordre reçu', () => {
+    expect(ids(mettreEnTete(n, { type: 'lien', reponseId: 'd' }))).toEqual(['a~d', 'a~c', 'b~d'])
+    expect(ids(mettreEnTete(n, { type: 'changement' }))).toEqual(['a~c', 'a~d', 'b~d'])
+    expect(ids(mettreEnTete(n, undefined))).toEqual(['a~c', 'a~d', 'b~d'])
+  })
+  it('ne modifie pas la liste reçue', () => {
+    mettreEnTete(n, { type: 'lien', reponseId: 'b' })
+    expect(ids(n)).toEqual(['a~c', 'a~d', 'b~d'])
   })
 })

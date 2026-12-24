@@ -151,6 +151,17 @@ describe('analyser : réponses réelles imaginées', () => {
     const a = analyse('Je ne peux pas t’aider avec ça.')
     expect(a.propositions).toEqual([])
     expect(a.promptRecolle).toBe(false)
+    expect(a.sectionTrouvee).toBe(false)
+  })
+
+  it('« - aucune » dans CONTRADICTIONS : `sectionTrouvee`, sans carte ni ligne ignorée ; titres seuls : rien reconnu (CA-43)', () => {
+    for (const t of ['### CONTRADICTIONS\n- aucune', '### CONTRADICTIONS\n- Aucune contradiction\n### QUESTIONS']) {
+      const a = analyse(t)
+      expect(a.propositions).toEqual([])
+      expect(a.ignorees).toBe(0)
+      expect(a.sectionTrouvee).toBe(true)
+    }
+    for (const t of ['### QUESTIONS\n### RÉPONSES\n### OBJECTIONS', '### CONTRADICTIONS\n']) expect(analyse(t).sectionTrouvee).toBe(false)
   })
 
   it('le texte copié recollé à la place de la réponse est reconnu', () => {

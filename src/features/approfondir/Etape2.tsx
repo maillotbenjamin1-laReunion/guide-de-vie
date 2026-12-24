@@ -4,6 +4,7 @@ import { COLLE_MAX } from '../../domain/approfondir/analyse'
 import { Icone } from '../../ui/Icone'
 import { useToast } from '../../ui/Toast'
 import { coller } from './pressePapiers'
+import { MESSAGE_FORMAT_CONTRADICTIONS } from './textes'
 
 export type ErreurAnalyse = 'vide' | 'format' | 'prompt'
 
@@ -87,7 +88,7 @@ export function Etape2({ session, maj, erreur, onAnalyser, onEtape, effacerErreu
       {erreur && (
         <div className="alerte alerte-colle" role="alert" id={`${id}-erreur`}>
           <Icone nom="alerte" />
-          <p>{recherche && erreur === 'format' ? MESSAGES.format.replace('### QUESTIONS » (ou le premier titre)', '### CONTRADICTIONS »') : MESSAGES[erreur]}</p>
+          <p>{recherche && erreur === 'format' ? MESSAGE_FORMAT_CONTRADICTIONS : MESSAGES[erreur]}</p>
           {erreur !== 'vide' && (
             <button type="button" className="btn" onClick={() => onEtape(1)}>
               Recopier le texte (1/3)

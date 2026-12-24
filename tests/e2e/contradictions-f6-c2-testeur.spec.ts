@@ -414,10 +414,9 @@ for (const largeur of [390, 320] as const) {
       await expect(alerte).toBeVisible()
       await alerte.getByRole('button', { name: 'Garder les deux, je tranche plus tard' }).click()
       await expect.poll(() => liensEnBase(page)).toEqual([paire(3, 4), paire(4, 5)].sort())
-      // Après un rechargement la pile est perdue : retour à l'Accueil (comportement de la reprise d'Approfondir).
-      await expect(page.getByRole('region', { name: 'Mes grandes questions' })).toBeVisible()
-      await page.goto('/#/contradictions')
+      // Après un rechargement la pile est perdue : retour à l'écran Contradictions (la cible est le fil vert), pas à l'Accueil.
       await expect(titre(page, 'Contradictions (1)')).toBeVisible()
+      await expect(page).toHaveURL(/#\/contradictions$/)
       await expect(page.getByRole('button', { name: /^Hors fil vert \(1\)/ })).toBeVisible()
     })
 

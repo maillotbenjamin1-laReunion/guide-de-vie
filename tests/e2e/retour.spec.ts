@@ -327,15 +327,20 @@ test.describe('Envoyer un retour : emplacement (CA-76, DR1, DR5)', () => {
 })
 
 async function verifierPied(page: Page, ou: string) {
-  const lien = lienRetour(page)
-  await expect(lien, ou).toHaveCount(1)
-  await expect(lien, ou).toHaveAccessibleName(/Envoyer un retour.*GitHub.*autre fenêtre/)
-  expect(await dernierFocusable(page), ou).toBe('a.lien-retour')
-  await lien.scrollIntoViewIfNeeded()
-  await expect(lien, ou).toBeInViewport()
-  const b = await lien.boundingBox()
-  expect(b!.width, ou).toBeGreaterThanOrEqual(44)
-  expect(b!.height, ou).toBeGreaterThanOrEqual(44)
+  // Les écrans paresseux (tags, pas répondues, historique, contradictions) montrent d'abord un écran d'attente qui a
+  // déjà son propre lien ; le chunk chargé le remplace (nouveau `main`, nouveau lien) : un lien capturé avant est « détaché ».
+  // Toutes les vérifications sont donc rejouées d'un bloc jusqu'à ce que l'écran soit stable (mêmes assertions).
+  await expect(async () => {
+    const lien = lienRetour(page)
+    await expect(lien, ou).toHaveCount(1)
+    await expect(lien, ou).toHaveAccessibleName(/Envoyer un retour.*GitHub.*autre fenêtre/)
+    expect(await dernierFocusable(page), ou).toBe('a.lien-retour')
+    await lien.scrollIntoViewIfNeeded({ timeout: 2000 })
+    await expect(lien, ou).toBeInViewport()
+    const b = await lien.boundingBox()
+    expect(b!.width, ou).toBeGreaterThanOrEqual(44)
+    expect(b!.height, ou).toBeGreaterThanOrEqual(44)
+  }, ou).toPass({ timeout: 10000 })
 }
 
 /* ------------------------------------------------- compléments du testeur (CA-76, CA-77, CA-78) */

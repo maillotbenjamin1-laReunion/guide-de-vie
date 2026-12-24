@@ -11,6 +11,10 @@ import { JSNP, type Proposition, type SessionApprofondir } from '../../db/types'
 import { nouvelleSession } from '../../domain/approfondir/session'
 import { oublierReplis } from '../filvert/replis'
 import { oublierReprise } from './reprise'
+import { oublierLectures, repriseVerifiee } from '../../test/reprise'
+
+// Sessions posées après le démarrage : attendre la lecture de la reprise au démarrage (src/test/reprise.ts).
+vi.mock('../../db/etat', async (original) => (await import('../../test/reprise')).espionnerLireSession(await original<typeof import('../../db/etat')>()))
 
 const J = (j: number) => `2026-12-${String(j).padStart(2, '0')}T10:00:00.000Z`
 const DEPART = 'Faut-il pardonner ?'
@@ -20,6 +24,7 @@ beforeEach(async () => {
   window.location.hash = ''
   oublierReplis()
   oublierReprise()
+  oublierLectures()
   await db.open()
   await Promise.all(db.tables.map((t) => t.clear()))
 })
@@ -129,6 +134,7 @@ describe('entrées « … préciser avec l’IA » (CA-98)', () => {
     const u = await demarrer('#/')
     // Session posée après le démarrage (sinon la reprise au démarrage ouvrirait Approfondir).
     await screen.findByRole('button', { name: /Nouvelle grande question/ })
+    await repriseVerifiee()
     await db.sessions.put({ ...nouvelleSession({ type: 'question', id: 'seed-vie' }, J(9)), texteColle: 'du contenu' })
     await u.click(await screen.findByRole('button', { name: /Nouvelle grande question/ }))
     const f = within(await screen.findByRole('dialog', { name: 'Nouvelle grande question' }))
@@ -144,6 +150,7 @@ describe('entrées « … préciser avec l’IA » (CA-98)', () => {
   it('même question, Approfondir en cours avec du contenu → « Préciser avec l’IA… » demande ; « Le remplacer » → mode Préciser, option cochée', async () => {
     const u = await demarrer('#/q/seed-vie')
     await screen.findByRole('heading', { level: 1, name: VIE })
+    await repriseVerifiee()
     await db.sessions.put({ ...nouvelleSession({ type: 'question', id: 'seed-vie' }, J(9)), etape: 2, texteColle: 'du contenu' })
     await u.click(screen.getByRole('button', { name: 'Actions pour cette question' }))
     await u.click(within(await screen.findByRole('dialog', { name: 'Cette question' })).getByRole('button', { name: 'Préciser avec l’IA…' }))
@@ -161,6 +168,7 @@ describe('entrées « … préciser avec l’IA » (CA-98)', () => {
   it('même question, « Reprendre celui-là » : l’approfondissement en cours est repris tel quel (mode Approfondir)', async () => {
     const u = await demarrer('#/q/seed-vie')
     await screen.findByRole('heading', { level: 1, name: VIE })
+    await repriseVerifiee()
     await db.sessions.put({ ...nouvelleSession({ type: 'question', id: 'seed-vie' }, J(9)), texteColle: 'du contenu' })
     await u.click(screen.getByRole('button', { name: 'Actions pour cette question' }))
     await u.click(within(await screen.findByRole('dialog', { name: 'Cette question' })).getByRole('button', { name: 'Préciser avec l’IA…' }))
@@ -175,6 +183,7 @@ describe('entrées « … préciser avec l’IA » (CA-98)', () => {
   it('même question, session sans contenu dans l’autre mode : bascule directement en mode Préciser (option cochée)', async () => {
     const u = await demarrer('#/q/seed-vie')
     await screen.findByRole('heading', { level: 1, name: VIE })
+    await repriseVerifiee()
     await db.sessions.put(nouvelleSession({ type: 'question', id: 'seed-vie' }, J(9)))
     await u.click(screen.getByRole('button', { name: 'Actions pour cette question' }))
     await u.click(within(await screen.findByRole('dialog', { name: 'Cette question' })).getByRole('button', { name: 'Préciser avec l’IA…' }))
@@ -187,6 +196,7 @@ describe('entrées « … préciser avec l’IA » (CA-98)', () => {
   it('même question, Préciser en cours avec du contenu → « Approfondir » demande aussi', async () => {
     const u = await demarrer('#/q/seed-vie')
     await screen.findByRole('heading', { level: 1, name: VIE })
+    await repriseVerifiee()
     await db.sessions.put({ ...nouvelleSession({ type: 'question', id: 'seed-vie' }, J(9), 'preciser'), texteColle: 'du contenu' })
     await u.click(screen.getByRole('button', { name: 'Approfondir' }))
     const d = within(await screen.findByRole('alertdialog', { name: 'Un approfondissement est en cours' }, { timeout: 3000 }))
@@ -244,10 +254,9 @@ describe('3/3 en mode Préciser (CA-93, CA-94, CA-96)', () => {
   })
 
   it('après un remplacement : l’écran d’arrivée défile jusqu’à la première question créée (DP7), focus sur son h1', async () => {
-    const defiler = vi.fn(function (this: Element) {
-      return this
-    })
-    Element.prototype.scrollIntoView = defiler as unknown as Element['scrollIntoView']
+    // Le défilement mesure la ligne visée (`getBoundingClientRect`) : on relève sur quelle ligne `[data-question]`.
+    const mesure = vi.spyOn(Element.prototype, 'getBoundingClientRect')
+    const lignesMesurees = () => mesure.mock.contexts.map((e) => (e as Element).getAttribute('data-question')).filter(Boolean)
     try {
       const u = await demarrer('#/q/pardon', { ...sessionTri(), garderDepart: false })
       await reprendre(u)
@@ -259,12 +268,10 @@ describe('3/3 en mode Préciser (CA-93, CA-94, CA-96)', () => {
       await u.click(within(screen.getByRole('alertdialog', { name: 'Terminer ?' })).getByRole('button', { name: 'Terminer' }))
       await waitFor(() => expect(window.location.hash).toBe('#/'))
       const v1 = (await db.questions.toArray()).find((q) => q.texte === 'V1 ?')!
-      await waitFor(() => expect(defiler).toHaveBeenCalledWith({ block: 'nearest' }))
-      expect(defiler).toHaveBeenCalledTimes(1)
-      expect((defiler.mock.contexts[0] as Element).getAttribute('data-question')).toBe(v1.id)
+      await waitFor(() => expect(lignesMesurees()).toEqual([v1.id]))
       expect(document.activeElement?.id).toBe('titre-ecran')
     } finally {
-      delete (Element.prototype as Partial<Element>).scrollIntoView
+      mesure.mockRestore()
     }
   })
 

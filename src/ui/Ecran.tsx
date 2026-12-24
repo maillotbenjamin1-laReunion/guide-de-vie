@@ -28,6 +28,8 @@ interface Props {
    * retour » reste le dernier élément focusable de `main` (CA-76).
    */
   pied?: ReactNode
+  /** Écran d'attente (chargement d'un chunk) : ne pas prendre la demande de défilement, l'écran chargé la prendra. */
+  garderDefilement?: boolean
 }
 
 /**
@@ -35,11 +37,12 @@ interface Props {
  * Au changement d'écran, le focus va sur le titre ; au retour (ou en revenant sur un onglet),
  * la position de défilement est restaurée (Design D5 « Focus »).
  */
-export function Ecran({ titre, droite, children, titreEnPage = false, entete, focusOuverture, pied }: Props) {
+export function Ecran({ titre, droite, children, titreEnPage = false, entete, focusOuverture, pied, garderDefilement = false }: Props) {
   const nav = useNavigation()
   const etat = useDonnees()
   const defile = useRef<HTMLElement>(null)
   const cle = `${nav.onglet}:${nav.chemin}`
+  const demande = useRef<{ cle: string; selecteur: string | null } | null>(null)
 
   useLayoutEffect(() => {
     const el = defile.current
@@ -48,7 +51,10 @@ export function Ecran({ titre, droite, children, titreEnPage = false, entete, fo
       el.scrollTop = (nav.mouvement === 'retour' || nav.mouvement === 'onglet') && pos ? pos : 0
     }
     // F5 (DP7) / F6 (I7) : jusqu'à la première question créée ou paire ajoutée ; le focus reste sur le titre.
-    const aDefiler = prendreDefilement()
+    // La demande prise est gardée pour cet écran : en dev, StrictMode rejoue cet effet (position restaurée à nouveau),
+    // il faut alors défiler encore, avec la même demande (elle a été oubliée par `prendreDefilement`).
+    if (demande.current?.cle !== cle) demande.current = { cle, selecteur: garderDefilement ? null : prendreDefilement() }
+    const aDefiler = demande.current.selecteur
     if (el && aDefiler) defilerVers(el, aDefiler)
     if (focusOuverture?.current && nav.mouvement !== 'retour') focusOuverture.current.focus({ preventScroll: true })
     else if (nav.mouvement !== 'initial') document.getElementById('titre-ecran')?.focus({ preventScroll: true })

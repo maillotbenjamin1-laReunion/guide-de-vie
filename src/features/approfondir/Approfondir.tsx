@@ -29,6 +29,7 @@ import { useNavigation } from '../../ui/Navigation'
 import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { useEcritureControlee } from '../contradictions/ecritureControlee'
+import { CHEMIN_CONTRADICTIONS } from '../contradictions/Marques'
 import { LienRetour } from '../retour/LienRetour'
 import { CarteContradiction } from './CarteContradiction'
 import { CarteDecidee, CarteProposition, EnTetePrecisions } from './Cartes'
@@ -256,8 +257,9 @@ export function Approfondir() {
     const a = recherche ? analyserContradictions(x.texteColle, ctxRecherche!, etat, examinees) : analyser(x.texteColle, ctx!, etat, examinees)
     if (!a.propositions.length) {
       if (a.promptRecolle) return setErreur('prompt')
-      // F6 (CA-109) : section « ### CONTRADICTIONS » reconnue, ou paires toutes déjà examinées → 3/3 sans carte.
-      if (!a.dejaExaminees && !('sectionTrouvee' in a && a.sectionTrouvee)) return setErreur('format')
+      // « Rien de nouveau » (section CONTRADICTIONS en recherche, « - aucune » sinon), ou paires toutes déjà examinées
+      // → 3/3 sans carte.
+      if (!a.dejaExaminees && !a.sectionTrouvee) return setErreur('format')
     }
     setErreur(null)
     const { ignorees, auDela, auDelaContradictions, dejaExaminees } = a
@@ -303,7 +305,10 @@ export function Approfondir() {
     const message = messageFinContradictions(app)
     if (!app.ecritures.length) {
       await memoriserRefus(refusSession)
-      return quitter(message)
+      await persistance.fermer()
+      retourRecherche()
+      toast(message)
+      return
     }
     const actives = new Set(contradictionsActives(appliquer(app.ecritures, etat)).map((c) => c.id))
     const premiere = app.ajoutees.find((id) => actives.has(id))
@@ -311,7 +316,7 @@ export function Approfondir() {
       (p) => p.decision === 'acceptee' && p.reponseVisee && p.autreReponse && idContradiction(p.reponseVisee, p.autreReponse) === premiere,
     )?.reponseVisee
     const issue = await ecrireControle(app.ecritures, {
-      origine: coteA ? { type: 'lien', reponseId: coteA } : { type: 'changement' },
+      origine: coteA && premiere ? { type: 'lien', reponseId: coteA, contradictionId: premiere } : { type: 'changement' },
       message,
       sansRevoir: true,
     })
@@ -328,9 +333,18 @@ export function Approfondir() {
       close = false
     }
     if (premiere) defilerALArrivee(premiere, 'contra')
-    nav.retour()
+    retourRecherche()
     if (!close) toast(MESSAGE_NON_CLOSE, { duree: 8000 })
     else if (issue === 'ecrit') toast(message)
+  }
+
+  /**
+   * Retour de la recherche F6 : à l'écran Contradictions d'où elle a été ouverte ; pile perdue (reprise après
+   * rechargement : l'écran d'avant n'est pas Contradictions) → on le met à la place d'Approfondir (la cible est le fil vert).
+   */
+  function retourRecherche() {
+    if (nav.precedent === CHEMIN_CONTRADICTIONS) nav.retour()
+    else nav.remplacer(CHEMIN_CONTRADICTIONS)
   }
 
   async function terminer(force = false) {
@@ -482,12 +496,14 @@ export function Approfondir() {
           <h1 className="titre-page" id="titre-ecran" tabIndex={-1}>
             Trier les propositions
           </h1>
-          <p className="doux">{texteCompte(s.propositions.length, nAcc)}</p>
+          {nCartes > 0 && <p className="doux">{texteCompte(nCartes, nAcc)}</p>}
           {lignesAnalyse}
         </div>
-        <p className="petit doux">L’IA ne change jamais ton fil vert : c’est toi qui réordonnes.</p>
-        {preciser && !s.propositions.some((p) => p.type === 'precision') && (
+        {nCartes > 0 && <p className="petit doux">L’IA ne change jamais ton fil vert : c’est toi qui réordonnes.</p>}
+        {preciser && !s.propositions.some((p) => p.type === 'precision') ? (
           <p className="note">L’IA n’a proposé aucune version plus précise. Tu peux recopier le texte (1/3) et réessayer.</p>
+        ) : (
+          !nCartes && <p className="note">L’IA n’a rien trouvé de nouveau.</p>
         )}
         <ul className="liste-props">
           {/* Compteur global « k sur N » (Design, phase 2), dans l'ordre d'affichage (par type). En tête d'un groupe
@@ -554,7 +570,7 @@ export function Approfondir() {
             </p>
           )}
           <button ref={boutonTerminer} type="button" className="btn btn-principal btn-plein" onClick={() => void terminer()}>
-            {recherche && !nCartes ? 'Terminer' : texteTerminer(nAcc)}
+            {!nCartes ? 'Terminer' : texteTerminer(nAcc)}
           </button>
         </div>
       )}

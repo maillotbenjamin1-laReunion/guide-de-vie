@@ -26,6 +26,8 @@ async function ouvrirQuestion(page: Page, id = 'seed-vie') {
 }
 
 async function ecrireSituation(page: Page, texte: string) {
+  // L'un des deux boutons doit être rendu avant de choisir (sinon `count()` lu trop tôt vaut 0 : course sous CPU bridé).
+  await expect(ajouter(page).or(modifier(page)).first()).toBeVisible()
   await ((await ajouter(page).count()) ? ajouter(page) : modifier(page)).click()
   await expect(champ(page)).toBeFocused()
   await champ(page).fill(texte)

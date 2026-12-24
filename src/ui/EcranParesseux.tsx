@@ -34,7 +34,7 @@ export function EcranParesseux<M>({ chargeur, titre, children }: Props<M>) {
 
   if (module) return <>{children(module)}</>
   return (
-    <Ecran titre={titre}>
+    <Ecran titre={titre} garderDefilement>
       {echec ? (
         <div className="erreur-chargement" role="alert">
           <p>Impossible d'afficher cet écran.</p>

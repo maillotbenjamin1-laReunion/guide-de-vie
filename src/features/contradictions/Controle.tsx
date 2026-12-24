@@ -12,7 +12,7 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ecrire } from '../../db/ecrire'
 import type { Contradiction } from '../../db/types'
-import { nouvelles, presenter, type Origine } from '../../domain/contradictions'
+import { mettreEnTete, nouvelles, presenter, type Origine } from '../../domain/contradictions'
 import { appliquer, type Ecritures, type Etat } from '../../domain/etat'
 import { texteReponse } from '../../domain/reponses'
 import { useAttendreEtat, useDonnees } from '../../ui/Donnees'
@@ -21,7 +21,7 @@ import { cheminQuestion } from '../../ui/libelleEcran'
 import { Pastille } from '../../ui/LigneN1'
 import { useNavigation } from '../../ui/Navigation'
 import { PourquoiIA } from '../../ui/PourquoiIA'
-import { couper, surUneLigne, guillemets } from '../../ui/texte'
+import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { useToast } from '../../ui/Toast'
 import { avecAvertissement } from '../science/messages'
 import { ContexteControle, MESSAGE_ANNULE, MESSAGE_GARDEE, type Controler, type Issue } from './ecritureControlee'
@@ -57,11 +57,8 @@ export function FournisseurControle({ children }: { children: ReactNode }) {
       if (!ecritures.length) return 'ecrit'
       const avant = etatCourant.current
       const apres = appliquer(ecritures, avant)
-      const n = nouvelles(avant, apres)
-      // Lien marqué (Approfondir, recherche F6) : la paire présentée est une de celles de la réponse marquée.
       const o = options.origine
-      const i = o?.type === 'lien' ? n.findIndex((c) => c.a === o.reponseId || c.b === o.reponseId) : -1
-      if (i > 0) n.unshift(...n.splice(i, 1))
+      const n = mettreEnTete(nouvelles(avant, apres), o)
       if (!n.length) {
         await ecrire(ecritures)
         await attendre(ecritures)
@@ -177,8 +174,7 @@ function AlerteContradiction({
         <PourquoiIA texte={apres.contradictions.get(alerte.nouvelles[0].id)?.note} />
         {autres > 0 && (
           <p className="petit">
-            Et {autres} autre{autres > 1 ? 's contradictions' : ' contradiction'} : tu {autres > 1 ? 'les' : 'la'} retrouveras dans
-            « Contradictions ».
+            {typo(`Et ${autres} autre${autres > 1 ? 's contradictions' : ' contradiction'} : tu ${autres > 1 ? 'les' : 'la'} retrouveras dans « Contradictions ».`)}
           </p>
         )}
       </div>

@@ -107,8 +107,9 @@ src/features/  un dossier par écran ; contradictions/ : Controle.tsx (Fournisse
 src/ui/        composants partagés (EtatQuestion : résumé d'une question = n°1 / « ? Je ne sais pas encore » / « Pas encore répondue », IndicateurScience + GlypheScience, Selecteur : SelecteurReponse/SelecteurQuestion/SelecteurAstuce, ChampRecherche, Surligne, Resultats,
                feuilles, alertes…), plateforme.ts (iOS, installée, tactile), session.ts (textes en sessionStorage),
                ariane.ts (fil d'Ariane et endroit courant d'une question, depuis la pile d'écrans),
-               defilement.ts (demande de défilement unique prise par le prochain `Ecran` : `data-question`, F5 DP7)
-src/test/      utilitaires de test (graphe.ts : état décrit en quelques lignes ; approfondir.ts : état avec fil vert F1–F3)
+               defilement.ts (demande de défilement unique prise par le prochain `Ecran` : `data-question`, F5 DP7 ; `data-contra`, F6 ; aligné en haut sous le toast via `scroll-margin-top`, seule la zone `main` défile ; jamais prise par l'écran de chargement d'`EcranParesseux`)
+src/test/      utilitaires de test (graphe.ts : état décrit en quelques lignes ; approfondir.ts : état avec fil vert F1–F3 ;
+               reprise.ts : attendre la reprise au démarrage avant de poser une session « en cours » ; setup.ts : `asyncUtilTimeout` 3 s)
 src/styles/    tokens.css, base.css
 tests/e2e/     Playwright
 maquette/      référence validée (ne pas modifier, non déployée)

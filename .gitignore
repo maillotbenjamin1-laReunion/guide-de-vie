@@ -2,6 +2,7 @@ node_modules/
 dist/
 build/
 .vite/
+.vitest/
 coverage/
 playwright-report/
 test-results/

@@ -73,6 +73,13 @@ export interface Analyse {
   dejaExaminees: number
   /** Rien de reconnu et le texte ressemble au texte copié : il a sans doute été recollé à la place de la réponse. */
   promptRecolle: boolean
+  /**
+   * L'IA a bien répondu au format, mais sans rien de nouveau : sans carte, on passe à 3/3 (« rien de nouveau ») plutôt
+   * que l'erreur « format ». Recherche F6 (CA-109) : la section `### CONTRADICTIONS` reconnue, même vide. Approfondir
+   * (question, réponse) : un « - aucune » dans `### CONTRADICTIONS` (la consigne stricte le demande) ; des titres seuls
+   * ou des lignes d'exemple restent « rien reconnu » (CA-43 : réponse sans doute tronquée ou mal copiée).
+   */
+  sectionTrouvee: boolean
 }
 
 /** Sous-question d'une objection acceptée (CA-44) : « Que répondre à : « … » ? ». */
@@ -238,6 +245,7 @@ export function analyser(texte: string, ctx: ContexteApprofondir, etat: Etat, ex
   let contradictions = 0
   let auDelaContradictions = 0
   let dejaExaminees = 0
+  let aucune = false
   const base = { decision: null, modifiee: false } as const
   for (const el of lecture.elements) {
     const s = el.section
@@ -265,7 +273,10 @@ export function analyser(texte: string, ctx: ContexteApprofondir, etat: Etat, ex
       brutes.push({ ...base, type: 'objection', texte: texteDe(el.champs), reponseVisee: ctx.visee })
     } else if (s === 'contradiction') {
       // F6 : la consigne stricte demande « - aucune » s'il n'y en a pas : ni carte, ni ligne ignorée.
-      if (estAucunePaire(el.champs.join(' '))) continue
+      if (estAucunePaire(el.champs.join(' '))) {
+        aucune = true
+        continue
+      }
       const c = ctx.visee ? lireContradiction(el, ctx) : null
       if (!c || c.autre === ctx.visee) {
         ignorees++
@@ -306,6 +317,7 @@ export function analyser(texte: string, ctx: ContexteApprofondir, etat: Etat, ex
     auDelaContradictions,
     dejaExaminees,
     promptRecolle: valides.length === 0 && lecture.ressembleAuPrompt,
+    sectionTrouvee: aucune,
   }
 }
 

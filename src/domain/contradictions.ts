@@ -101,10 +101,25 @@ export const nouvellesApres = (etat: Etat, ecritures: Ecritures): Contradiction[
 
 /** Ce que l'utilisateur vient de faire, pour présenter l'alerte. */
 export type Origine =
-  /** « Marquer une contradiction » sur cette réponse. */
-  | { type: 'lien'; reponseId: string }
+  /**
+   * « Marquer une contradiction » sur cette réponse. `contradictionId` (recherche F6) : le lien à présenter en premier,
+   * quand plusieurs liens partagent la même réponse.
+   */
+  | { type: 'lien'; reponseId: string; contradictionId?: string }
   /** Classement, rétablir, rangement… ; `questionId` : la question dont le classement a changé, s'il y en a une. */
   | { type: 'changement'; questionId?: string }
+
+/**
+ * Ordre de l'alerte : lien marqué (Approfondir, recherche F6) → la paire présentée en premier est le lien désigné
+ * (`contradictionId`), sinon une de celles de la réponse marquée ; sinon l'ordre reçu.
+ */
+export function mettreEnTete(n: readonly Contradiction[], o: Origine | undefined): Contradiction[] {
+  const l = [...n]
+  if (o?.type !== 'lien') return l
+  const i = o.contradictionId ? l.findIndex((c) => c.id === o.contradictionId) : l.findIndex((c) => c.a === o.reponseId || c.b === o.reponseId)
+  if (i > 0) l.unshift(...l.splice(i, 1))
+  return l
+}
 
 export interface PresentationAlerte {
   /** Réponse présentée en premier (celle que l'action concerne). */

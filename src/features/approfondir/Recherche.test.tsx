@@ -12,6 +12,10 @@ import { JSNP, type SessionApprofondir } from '../../db/types'
 import { CIBLE_FIL_VERT, nouvelleSession } from '../../domain/approfondir/session'
 import { oublierReplis } from '../filvert/replis'
 import { oublierReprise } from './reprise'
+import { oublierLectures, repriseVerifiee } from '../../test/reprise'
+
+// Sessions posées après le démarrage : attendre la lecture de la reprise au démarrage (src/test/reprise.ts).
+vi.mock('../../db/etat', async (original) => (await import('../../test/reprise')).espionnerLireSession(await original<typeof import('../../db/etat')>()))
 
 const J = (j: number) => `2026-12-${String(j).padStart(2, '0')}T10:00:00.000Z`
 
@@ -20,6 +24,7 @@ beforeEach(async () => {
   sessionStorage.clear()
   oublierReplis()
   oublierReprise()
+  oublierLectures()
   await db.open()
   await Promise.all(db.tables.map((t) => t.clear()))
 })
@@ -139,7 +144,9 @@ describe('Chercher avec l’IA : analyse, tri et « Terminer » (CA-109 à CA-11
     const u = await demarrer('#/contradictions')
     await ouvrirRecherche(u)
     await collerEtAnalyser(u, 'Je ne vois rien.')
-    expect(await screen.findByRole('alert')).toHaveTextContent(/depuis « ### CONTRADICTIONS »\./)
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Je n’ai pas reconnu le format. Vérifie que tu as copié toute la réponse, depuis « ### CONTRADICTIONS ».')
+    expect(alerte).not.toHaveTextContent(/QUESTIONS|premier titre/)
   })
 
   it('parcours complet : 3 paires, rejeter 1, accepter 2, « Revenir aux paires » puis « Les garder » ; refus mémorisé ; 2e recherche', async () => {
@@ -168,7 +175,10 @@ describe('Chercher avec l’IA : analyse, tri et « Terminer » (CA-109 à CA-11
     let alerte = await screen.findByRole('alertdialog', { name: '2 contradictions dans ton fil vert' })
     expect(within(alerte).queryByRole('button', { name: /^Revoir/ })).not.toBeInTheDocument()
     expect(within(alerte).getByRole('button', { name: 'Les garder, je tranche plus tard' })).toHaveFocus()
-    expect(within(alerte).getByText(/^Et 1 autre contradiction/)).toBeInTheDocument()
+    // Insécables avant « : », après « « » et avant « » » (typo).
+    expect(within(alerte).getByText(/^Et 1 autre contradiction/).textContent).toBe(
+      'Et 1 autre contradiction\u00A0: tu la retrouveras dans «\u00A0Contradictions\u00A0».',
+    )
     const revenir = within(alerte).getByRole('button', { name: 'Revenir aux paires' })
     expect(revenir).not.toHaveClass('btn-danger')
     await u.click(revenir)
@@ -220,6 +230,20 @@ describe('Chercher avec l’IA : analyse, tri et « Terminer » (CA-109 à CA-11
     expect(alerte.querySelector('.contra-pourquoi')).toHaveTextContent(/Raison\./)
   })
 
+  it('alerte : la paire présentée est la 1re acceptée (par son id), même si une autre partage le même côté', async () => {
+    const u = await demarrer('#/contradictions')
+    await ouvrirRecherche(u)
+    // Ordre de l'IA : Alpha/Delta (a~d) puis Alpha/Gamma (a~c) ; les deux ont Alpha du même côté.
+    await collerEtAnalyser(u, '### CONTRADICTIONS\n- F1 | F3 | Alpha exclut Delta.\n- F1 | F2 | Alpha exclut Gamma.')
+    await u.click((await screen.findAllByRole('button', { name: 'Marquer contredit' }))[0])
+    await u.click(screen.getAllByRole('button', { name: 'Marquer contredit' })[0])
+    await u.click(screen.getByRole('button', { name: 'Terminer (2 acceptées)' }))
+    const alerte = await screen.findByRole('alertdialog', { name: '2 contradictions dans ton fil vert' })
+    expect(alerte.querySelector('.contra-pourquoi')).toHaveTextContent(/Alpha exclut Delta\./)
+    const citations = [...alerte.querySelectorAll('.citation-rep strong')].map((e) => e.textContent?.replace(/\s/g, ' '))
+    expect(citations).toEqual(['Fil vert : « Alpha »', 'Fil vert : « Delta »'])
+  })
+
   it('« - aucune » : 3/3 sans carte, « Terminer » n’écrit rien', async () => {
     const u = await demarrer('#/contradictions')
     await ouvrirRecherche(u)
@@ -238,6 +262,7 @@ describe('sessions et reprise (CA-106, CA-42)', () => {
     const u = await demarrer('#/contradictions')
     await screen.findByRole('heading', { level: 1, name: 'Contradictions (0)' })
     // Session ouverte ailleurs (autre onglet) après le démarrage.
+    await repriseVerifiee()
     await db.sessions.put(autre)
     await u.click(screen.getByRole('button', { name: "Chercher avec l'IA" }))
     const d = within(await screen.findByRole('alertdialog', { name: 'Un approfondissement est en cours' }))
@@ -251,6 +276,7 @@ describe('sessions et reprise (CA-106, CA-42)', () => {
     const recherche = { ...nouvelleSession(CIBLE_FIL_VERT, J(10), 'contradictions'), etape: 2 as const, texteColle: 'x' }
     await demarrer('#/q/seed-vie')
     await screen.findByRole('heading', { level: 1, name: "Qu'est-ce que la vie ?" })
+    await repriseVerifiee()
     await db.sessions.put(recherche)
     await userEvent.click(screen.getByRole('button', { name: 'Approfondir' }))
     const d = within(await screen.findByRole('alertdialog', { name: 'Un approfondissement est en cours' }))
@@ -274,6 +300,32 @@ describe('sessions et reprise (CA-106, CA-42)', () => {
     expect(screen.getByText('2 paires déjà examinées, non reproposées.')).toBeInTheDocument()
     expect(screen.getByText(/^Acceptée ✓/)).toBeInTheDocument()
     expect(screen.queryByText(/n’a plus d’objet/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['avec une paire gardée', true],
+    ['sans écriture', false],
+  ])('rechargement à 3/3 puis « Terminer » (%s) : retour à l’écran Contradictions, pas à l’Accueil', async (_, garder) => {
+    const s: SessionApprofondir = {
+      ...nouvelleSession(CIBLE_FIL_VERT, J(10), 'contradictions'),
+      etape: 3,
+      references: { numeros: [], filVert: ['a', 'c', 'd'] },
+      texteColle: REPONSE_3,
+      propositions: [
+        { id: 'p1', type: 'contradiction', texte: '', reponseVisee: 'a', autreReponse: 'c', decision: garder ? 'acceptee' : 'rejetee', modifiee: false },
+      ],
+      analyse: { ignorees: 0, auDela: 0 },
+    }
+    const u = await demarrer('#/', { session: s })
+    await u.click(within(await screen.findByRole('alertdialog', { name: 'Reprendre ton approfondissement ?' })).getByRole('button', { name: 'Reprendre' }))
+    if (garder) {
+      await u.click(screen.getByRole('button', { name: 'Terminer (1 acceptée)' }))
+      const alerte = await screen.findByRole('alertdialog', { name: 'Contradiction dans ton fil vert' })
+      await u.click(within(alerte).getByRole('button', { name: 'Garder les deux, je tranche plus tard' }))
+    } else await u.click(screen.getByRole('button', { name: 'Terminer (0 acceptée)' }))
+    expect(await screen.findByRole('heading', { level: 1, name: `Contradictions (${garder ? 1 : 0})` })).toBeInTheDocument()
+    expect(window.location.hash).toBe('#/contradictions')
+    expect(await session()).toBeUndefined()
   })
 })
 

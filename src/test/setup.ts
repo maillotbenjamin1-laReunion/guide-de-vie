@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import '@testing-library/jest-dom/vitest'
 import { createRequire } from 'node:module'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
 /**
@@ -20,6 +20,12 @@ for (const depuis of ['@testing-library/dom', '@testing-library/jest-dom']) {
     api[nom] = normalisee
   }
 }
+
+/**
+ * `findBy…` / `waitFor` : 3 s au lieu de 1 s. Le 1er import paresseux d'un chunk (Approfondir, Contradictions…) dépasse
+ * parfois 1 s quand toute la suite tourne en parallèle (flaky de charge, même fréquence sur HEAD ; journal du 2026-12-24).
+ */
+configure({ asyncUtilTimeout: 3000 })
 
 afterEach(() => {
   cleanup()

@@ -7,6 +7,10 @@ import { JSNP, type SessionApprofondir } from '../../db/types'
 import { nouvelleSession } from '../../domain/approfondir/session'
 import { oublierReplis } from '../filvert/replis'
 import { oublierReprise } from './reprise'
+import { oublierLectures, repriseVerifiee } from '../../test/reprise'
+
+// Sessions posées après le démarrage : attendre la lecture de la reprise au démarrage (src/test/reprise.ts).
+vi.mock('../../db/etat', async (original) => (await import('../../test/reprise')).espionnerLireSession(await original<typeof import('../../db/etat')>()))
 
 const J = (j: number) => `2026-12-${String(j).padStart(2, '0')}T10:00:00.000Z`
 const VIE = "Qu'est-ce que la vie ?"
@@ -15,6 +19,7 @@ beforeEach(async () => {
   window.location.hash = ''
   oublierReplis()
   oublierReprise()
+  oublierLectures()
   await db.open()
   await Promise.all(db.tables.map((t) => t.clear()))
 })
@@ -235,6 +240,19 @@ describe('étape 2 : coller et analyser (CA-43)', () => {
     await waitFor(async () => expect((await session())?.texteColle).toBe('Désolé, je ne peux pas.'))
     await u.click(screen.getByRole('button', { name: 'Recopier le texte (1/3)' }))
     expect(await screen.findByRole('heading', { level: 1, name: `« ${VIE} »` })).toBeInTheDocument()
+  })
+
+  it('section reconnue sans élément (« - aucune ») : pas d’erreur « format », 3/3 « rien trouvé de nouveau »', async () => {
+    const u = await aLEtape2()
+    await u.click(screen.getByLabelText('Réponse de l’IA'))
+    await u.paste('### CONTRADICTIONS\n- aucune')
+    await u.click(screen.getByRole('button', { name: 'Analyser' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Trier les propositions' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('L’IA n’a rien trouvé de nouveau.')).toBeInTheDocument()
+    expect(screen.queryByText(/0 proposition/)).not.toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Terminer' }))
+    await waitFor(async () => expect(await session()).toBeUndefined())
   })
 
   it('vide : « Colle d’abord la réponse de l’IA. »', async () => {
@@ -541,6 +559,7 @@ describe('session persistée (CA-42)', () => {
     const u = await demarrer('#/q/seed-vie')
     await screen.findByRole('heading', { level: 1, name: VIE })
     // Session ouverte ailleurs (autre onglet) après le démarrage.
+    await repriseVerifiee()
     await db.sessions.put({ ...nouvelleSession({ type: 'question', id: 'seed-machine' }, J(10)), etape: 2, texteColle: 'texte' })
     await u.click(screen.getByRole('button', { name: 'Approfondir' }))
     const d = within(await screen.findByRole('alertdialog', { name: 'Un approfondissement est en cours' }))
@@ -556,6 +575,7 @@ describe('session persistée (CA-42)', () => {
   it('la même cible : la session est reprise telle quelle', async () => {
     const u = await demarrer('#/q/seed-vie')
     await screen.findByRole('heading', { level: 1, name: VIE })
+    await repriseVerifiee()
     await db.sessions.put({ ...nouvelleSession({ type: 'question', id: 'seed-vie' }, J(10)), etape: 2, texteColle: 'déjà là' })
     await u.click(screen.getByRole('button', { name: 'Approfondir' }))
     expect(await screen.findByLabelText('Réponse de l’IA')).toHaveValue('déjà là')
