@@ -8,6 +8,7 @@ import { nouvelleSession } from '../../domain/approfondir/session'
 import { oublierReplis } from '../filvert/replis'
 import { oublierReprise } from './reprise'
 import { oublierLectures, repriseVerifiee } from '../../test/reprise'
+import { attendreEtiquette } from '../../test/etiquette'
 
 // Sessions posées après le démarrage : attendre la lecture de la reprise au démarrage (src/test/reprise.ts).
 vi.mock('../../db/etat', async (original) => (await import('../../test/reprise')).espionnerLireSession(await original<typeof import('../../db/etat')>()))
@@ -298,23 +299,24 @@ describe('étape 3 : trier et terminer (CA-44, CA-45, CA-S5)', () => {
     expect(screen.getByText('« <img src=x onerror=alert(1)> »')).toBeInTheDocument()
     expect(document.querySelector('main img')).toBeNull()
     const q = within(carte('« Une première question ? »'))
-    expect(q.getByText('Question ouverte')).toBeInTheDocument()
+    attendreEtiquette(carte('« Une première question ? »'), 'Nouvelle sous-question', 'question')
     expect(q.getByText('1 sur 5')).toBeInTheDocument() // compteur global (Design, phase 2)
     expect(q.getByText(/Se rangera sous : ta réponse n°1 « Alpha »/)).toBeInTheDocument()
     expect(q.getByRole('button', { name: 'Changer l’endroit où la ranger' })).toBeInTheDocument()
+    attendreEtiquette(carte('« Delta »'), 'Autre réponse possible', 'reponse')
     const r = within(carte('« Delta »'))
     expect(r.getByText(/Source citée : Auteur, 2020/)).toBeInTheDocument()
     expect(r.getByText('non vérifiée')).toBeInTheDocument()
     expect(r.getByText('Se rangera en dernier (n°3). Tu réordonneras toi-même.')).toBeInTheDocument()
     const o = within(carte('« Rien ne le prouve. »'))
-    expect(o.getByText('Objection à ta n°1')).toBeInTheDocument()
+    attendreEtiquette(carte('« Rien ne le prouve. »'), 'Objection à ta n°1', 'objection')
     expect(o.getByText(/Deviendra la sous-question « Que répondre à : « Rien ne le prouve » \? »/)).toBeInTheDocument()
   })
 
   it('carte SCIENCE : réponse visée, proposé / actuel, sources non vérifiées, avertissement (CA-S5)', async () => {
     await aLEtape3()
     const s = within(carte('Réponse n°1 : « Alpha »'))
-    expect(s.getByText('Ce qu’en dit la science')).toBeInTheDocument()
+    attendreEtiquette(carte('Réponse n°1 : « Alpha »'), 'Ce qu’en dit la science', 'science')
     expect(s.getByText('Proposé :').nextElementSibling).toHaveTextContent('Débattu')
     expect(s.getByText('Actuel :').nextElementSibling).toHaveTextContent('Non évalué')
     expect(s.getByText('« Pas de consensus. »')).toBeInTheDocument()
@@ -408,7 +410,9 @@ describe('étape 3 : trier et terminer (CA-44, CA-45, CA-S5)', () => {
     await u.click(await screen.findByLabelText('Réponse de l’IA'))
     await u.paste('### CONTRADICTIONS\n- F1 | Elles ne peuvent pas être vraies ensemble.')
     await u.click(screen.getByRole('button', { name: 'Analyser' }))
-    const c = within(await screen.findByText('Contradiction avec ton fil vert').then((e) => e.closest('li') as HTMLElement))
+    const li = await screen.findByText('Contradiction avec ton fil vert').then((e) => e.closest('li') as HTMLElement)
+    attendreEtiquette(li, 'Contradiction avec ton fil vert', 'contradiction')
+    const c = within(li)
     // Carte à deux côtés (F6, CA-113) : « Alpha » contredit « Gamma », avec le « Pourquoi, selon l'IA ».
     expect(c.getByText('« Alpha »', { exact: false })).toBeInTheDocument()
     expect(c.getByText('« Gamma »', { exact: false })).toBeInTheDocument()

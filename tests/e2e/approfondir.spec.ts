@@ -764,18 +764,18 @@ test.describe('Analyse de réponses réalistes (CA-43)', () => {
     await expect(page.getByText('8 propositions · 0 acceptée')).toBeVisible()
     await expect(page.getByText('L’IA ne change jamais ton fil vert : c’est toi qui réordonnes.')).toBeVisible()
     await expect(page.getByText(/ligne non reconnue/)).toHaveCount(0)
-    expect(await compte(page, 'Question ouverte')).toBe(2)
-    expect(await compte(page, 'Autre réponse')).toBe(2)
+    expect(await compte(page, 'Nouvelle sous-question')).toBe(2)
+    expect(await compte(page, 'Autre réponse possible')).toBe(2)
     expect(await compte(page, 'Objection')).toBe(1)
     expect(await compte(page, 'Contradiction avec ton fil vert')).toBe(1)
     expect(await compte(page, 'Ce qu’en dit la science')).toBe(2)
     const entetes = await page.locator('.prop-entete').evaluateAll((els) => els.map((e) => [...e.children].map((c) => c.textContent).join(' ')))
     expect(entetes).toEqual([
       // Compteur global des cartes (Design, phase 2) : « k sur N » sur l'ensemble, pas par type.
-      'Question ouverte 1 sur 8',
-      'Question ouverte 2 sur 8',
-      'Autre réponse 3 sur 8',
-      'Autre réponse 4 sur 8',
+      'Nouvelle sous-question 1 sur 8',
+      'Nouvelle sous-question 2 sur 8',
+      'Autre réponse possible 3 sur 8',
+      'Autre réponse possible 4 sur 8',
       'Objection à ta n°1 5 sur 8',
       'Contradiction avec ton fil vert 6 sur 8',
       'Ce qu’en dit la science 7 sur 8',
@@ -796,8 +796,8 @@ test.describe('Analyse de réponses réalistes (CA-43)', () => {
     await collerEtAnalyser(page, REP_CHATGPT)
     await expect(page.getByText('6 propositions · 0 acceptée')).toBeVisible()
     await expect(page.getByText(/ligne non reconnue/)).toHaveCount(0)
-    expect(await compte(page, 'Question ouverte')).toBe(2)
-    expect(await compte(page, 'Autre réponse')).toBe(1)
+    expect(await compte(page, 'Nouvelle sous-question')).toBe(2)
+    expect(await compte(page, 'Autre réponse possible')).toBe(1)
     expect(await compte(page, 'Objection')).toBe(1)
     expect(await compte(page, 'Contradiction')).toBe(1)
     expect(await compte(page, 'Ce qu’en dit la science')).toBe(1)
@@ -814,8 +814,8 @@ test.describe('Analyse de réponses réalistes (CA-43)', () => {
     await collerEtAnalyser(page, REP_MAIN)
     await expect(page.getByText('8 propositions · 0 acceptée')).toBeVisible()
     await expect(page.getByText('1 ligne non reconnue.')).toBeVisible() // « Voilà pour les objections ! »
-    expect(await compte(page, 'Question ouverte')).toBe(2)
-    expect(await compte(page, 'Autre réponse')).toBe(2)
+    expect(await compte(page, 'Nouvelle sous-question')).toBe(2)
+    expect(await compte(page, 'Autre réponse possible')).toBe(2)
     expect(await compte(page, 'Ce qu’en dit la science')).toBe(2)
     // Science : niveaux reconnus malgré la casse, réponses reconnues par « n°1 » et « Réponse 2 ».
     await expect(carteDe(page, 'Libet')).toContainText('Réponse n°1 : « Nous sommes libres »')
@@ -1844,7 +1844,7 @@ test.describe('Texte collé hostile : toujours du texte', () => {
     expect(await page.locator('ul.liste-props img, ul.liste-props script, ul.liste-props iframe, ul.liste-props svg[onload], ul.liste-props b').count()).toBe(0)
     await expect(carteDe(page, 'Question piégée')).toContainText('<img src=x onerror="window.pwn=1">Question piégée')
     await expect(carteDe(page, '<script>').first()).toBeVisible()
-    await expect(cartes(page).filter({ hasText: '<script>window.pwn=2</script>' }).first()).toContainText('Question ouverte')
+    await expect(cartes(page).filter({ hasText: '<script>window.pwn=2</script>' }).first()).toContainText('Nouvelle sous-question')
     await expect(carteDe(page, 'clique ici')).toBeVisible()
     await expect(carteDe(page, '<b>gras</b>')).toBeVisible()
     // Tous les liens de la page : http(s) seulement.
@@ -2097,7 +2097,7 @@ test.describe('Accessibilité et mobile (CA-54)', () => {
         await page.getByRole('button', { name: 'Analyser', exact: true }).click()
         await expectEtape(page, 3)
         await verifier('étape 3')
-        await accepter(cartes(page).filter({ hasText: 'Question ouverte' }).first())
+        await accepter(cartes(page).filter({ hasText: 'Nouvelle sous-question' }).first())
         await accepter(cartes(page).filter({ hasText: 'Objection' }).first())
         await verifier('étape 3, cartes décidées')
         await carteDe(page, 'Source citée').getByRole('button', { name: 'Modifier le texte' }).click()
@@ -2160,7 +2160,9 @@ test.describe('Accessibilité et mobile (CA-54)', () => {
         await page.getByRole('button', { name: 'Analyser', exact: true }).click()
         await expectEtape(page, 3)
         await accepter(carteDe(page, 'Peut-on être responsable'))
-        const e3 = await contrastes(['.prop-entete', '.prop-texte', '.prop .tag', '.sc-compare dt', '.citation', '.note-ia', '.prop .petit.doux', '.prop-faite .ok', '.prop-faite .btn-texte', '.pied .btn-principal', '.sc-a-verifier .btn'])
+        // Étiquettes de type (retour #5, CA-115) : une par type, couleur propre, AA sur la carte.
+        const e3 = await contrastes(['.prop-entete', '.prop-question .prop-type', '.prop-reponse .prop-type', '.prop-objection .prop-type', '.prop-contradiction .prop-type', '.prop-science .prop-type', '.prop-texte', '.prop .tag', '.sc-compare dt', '.citation', '.note-ia', '.prop .petit.doux', '.prop-faite .ok', '.prop-faite .btn-texte', '.pied .btn-principal', '.sc-a-verifier .btn'])
+        for (const t of ['question', 'reponse', 'objection', 'contradiction', 'science']) expect(e3.find((c) => c.s === `.prop-${t} .prop-type`)!.ratio, t).toBeGreaterThan(0)
         for (const c of [...e1, ...e2, ...e3]) if (c.ratio >= 0) expect(c.ratio, `${c.s} (${mode})`).toBeGreaterThanOrEqual(4.5)
         // Le vert est réservé au fil vert : aucune carte, aucun bouton d'Approfondir n'en utilise, sauf la réponse du
         // fil vert citée dans une carte de contradiction (F6, Design DF6 : vert + pastille, comme dans l'alerte).

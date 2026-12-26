@@ -11,6 +11,7 @@ import { JSNP, type Proposition } from '../../db/types'
 import { nouvelleSession } from '../../domain/approfondir/session'
 import { oublierReplis } from '../filvert/replis'
 import { oublierReprise } from './reprise'
+import { attendreEtiquette } from '../../test/etiquette'
 
 const J = (j: number) => `2026-12-${String(j).padStart(2, '0')}T10:00:00.000Z`
 const LONGUE = 'Si rien n’existe après la mort, on ne peut y retrouver personne : '.repeat(5).trim()
@@ -73,7 +74,7 @@ it('deux côtés non cliquables (réponse puis question), « contredit », « Po
   const u = await demarrer([contra('p1', 'c', { explication: LONGUE })])
   const [carte] = cartes()
   const c = within(carte)
-  expect(c.getByText('Contradiction avec ton fil vert')).toBeInTheDocument()
+  attendreEtiquette(carte, 'Contradiction avec ton fil vert', 'contradiction')
   expect(c.getByText('1 sur 1')).toBeInTheDocument()
   const cotes = carte.querySelectorAll('.citation-rep')
   expect(cotes).toHaveLength(2)

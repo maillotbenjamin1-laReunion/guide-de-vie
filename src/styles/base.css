@@ -247,6 +247,18 @@ pre.prompt { white-space: pre-wrap; word-break: break-word; font-size: .8125rem;
 .prop { padding: 14px; }
 .prop + .prop { margin-top: 10px; }
 .prop-entete { display: flex; justify-content: space-between; gap: 8px; font-size: .8125rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--doux); }
+/* Étiquette de type (retour #5, CA-115, Design D4) : libellé = l'information ; filet gauche et couleur du libellé la
+   doublent (jetons --type-*, AA en clair et en sombre). « k sur n » reste en --doux et ne rétrécit pas. */
+.prop { border-left: 4px solid var(--type, var(--ligne)); }
+.prop-type { color: var(--type, var(--doux)); min-width: 0; overflow-wrap: anywhere; }
+.prop-entete > :last-child { flex: none; }
+.prop-precision { --type: var(--type-precision); }
+.prop-question { --type: var(--type-question); }
+.prop-reponse { --type: var(--type-reponse); }
+.prop-objection { --type: var(--type-objection); }
+.prop-contradiction { --type: var(--alerte); }
+.prop-science { --type: var(--accent); }
+@media (forced-colors: active) { .prop { border-left-color: CanvasText; } .prop-type { color: CanvasText; } }
 .prop-texte { font-size: 1.0625rem; font-weight: 600; margin: 6px 0; }
 .prop-faite { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; }
 .prop-faite p { flex: 1; font-size: .9375rem; }

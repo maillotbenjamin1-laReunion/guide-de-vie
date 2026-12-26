@@ -15,14 +15,31 @@ const pluriel = (n: number, mot: string, pl = `${mot}s`): string => `${n} ${n > 
 export const MESSAGE_FORMAT_CONTRADICTIONS =
   'Je n’ai pas reconnu le format. Vérifie que tu as copié toute la réponse, depuis « ### CONTRADICTIONS ».'
 
-/** Entête des cartes (Design D4 « Cartes Accepter / Rejeter »). */
+/**
+ * Étiquette de type des cartes (Design D4 « Cartes Accepter / Rejeter » ; retour #5, CA-115) : ce que la carte
+ * deviendra si on l'accepte, lisible sans l'en-tête du groupe. Le texte porte l'information, la couleur (classe
+ * `prop-<type>`) ne fait que la doubler.
+ */
 export const TYPES: Record<TypeProposition, string> = {
-  precision: 'Version plus précise',
-  question: 'Question ouverte',
-  reponse: 'Autre réponse',
+  precision: 'Question précisée',
+  question: 'Nouvelle sous-question',
+  reponse: 'Autre réponse possible',
   objection: 'Objection',
   contradiction: 'Contradiction avec ton fil vert',
   science: 'Ce qu’en dit la science',
+}
+
+/** En-tête des cartes de « Chercher avec l'IA » (F6, DF9). */
+export const ENTETE_RECHERCHE = 'Contradiction possible'
+
+/**
+ * Étiquette d'une carte : `TYPES`, sauf une question rangée dans les grandes questions (« Nouvelle grande question »)
+ * et une objection qui vise une réponse classée (« Objection à ta n°2 »).
+ */
+export function etiquetteCarte(type: TypeProposition, o: { racine?: boolean; rang?: number | null } = {}): string {
+  if (type === 'question' && o.racine) return 'Nouvelle grande question'
+  if (type === 'objection' && o.rang) return `${TYPES.objection} à ta n°${o.rang}`
+  return TYPES[type]
 }
 
 /** Noms des types qui ont un « Tout accepter » (retour #4), singulier et pluriel ; tous féminins. */

@@ -12,6 +12,7 @@ import { nouvelleSession } from '../../domain/approfondir/session'
 import { oublierReplis } from '../filvert/replis'
 import { oublierReprise } from './reprise'
 import { oublierLectures, repriseVerifiee } from '../../test/reprise'
+import { attendreEtiquette } from '../../test/etiquette'
 
 // Sessions posées après le démarrage : attendre la lecture de la reprise au démarrage (src/test/reprise.ts).
 vi.mock('../../db/etat', async (original) => (await import('../../test/reprise')).espionnerLireSession(await original<typeof import('../../db/etat')>()))
@@ -235,6 +236,26 @@ describe('entrées des feuilles (CA-98 a)', () => {
 })
 
 describe('3/3 en mode Préciser (CA-93, CA-94, CA-96)', () => {
+  it('étiquette de type sur chaque carte, quel que soit le type (retour #5, CA-115)', async () => {
+    const autres: Proposition[] = [
+      { id: 'q1', type: 'question', texte: 'Q racine ?', reponseVisee: 'racine', decision: null, modifiee: false },
+      { id: 'r1', type: 'reponse', texte: 'Oui, toujours', decision: null, modifiee: false },
+      { id: 'o1', type: 'objection', texte: 'Pardonner, c’est oublier.', decision: null, modifiee: false },
+    ]
+    const u = await demarrer('#/q/pardon', sessionTri('pardon', [prec('p1', 'V1 ?'), ...autres]))
+    await reprendre(u)
+    await screen.findByRole('heading', { level: 1, name: 'Trier les propositions' })
+    const carte = (t: string) => screen.getByText(t, { exact: false }).closest('li')!
+    attendreEtiquette(carte('V1'), 'Question précisée', 'precision')
+    attendreEtiquette(carte('Q racine'), 'Nouvelle grande question', 'question')
+    attendreEtiquette(carte('Oui, toujours'), 'Autre réponse possible', 'reponse')
+    // Pas de réponse classée visée : « Objection » seule.
+    attendreEtiquette(carte('Pardonner, c’est oublier.'), 'Objection', 'objection')
+    // Chaque libellé est différent : le type se lit sans la couleur.
+    const libelles = [...document.querySelectorAll('.liste-props .prop-type')].map((e) => e.textContent)
+    expect(new Set(libelles).size).toBe(libelles.length)
+  })
+
   it('en-tête de groupe (destination une fois), cartes allégées, « existe déjà : c’est la question de départ », case gardée en session', async () => {
     const u = await demarrer('#/q/pardon', sessionTri())
     await reprendre(u)
@@ -250,7 +271,9 @@ describe('3/3 en mode Préciser (CA-93, CA-94, CA-96)', () => {
     // Pas de « Tout accepter » pour ce groupe ; les cartes ne répètent pas la destination.
     expect(screen.queryByRole('button', { name: /Tout accepter/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/Se rangera/)).not.toBeInTheDocument()
-    expect(screen.getAllByText('Version plus précise')).toHaveLength(3)
+    const etiquettes = screen.getAllByText('Question précisée')
+    expect(etiquettes).toHaveLength(3)
+    for (const e of etiquettes) attendreEtiquette(e.closest('li')!, 'Question précisée', 'precision')
   })
 
   it('après un remplacement : l’écran d’arrivée défile jusqu’à la première question créée (DP7), focus sur son h1', async () => {

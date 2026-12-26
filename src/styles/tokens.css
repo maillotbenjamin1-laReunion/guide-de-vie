@@ -19,6 +19,11 @@
   --danger: #A8261C;
   --bord-champ: #83867D;     /* bordure des champs (≥ 3:1, WCAG 1.4.11) */
   --jauge-vide: #C3C9D4;     /* barres vides de la jauge science */
+  /* Types des cartes d'Approfondir 3/3 (retour #5, CA-115) ; contradiction = --alerte, science = --accent. */
+  --type-precision: #6D3BA8;
+  --type-question: #0B5F75;
+  --type-reponse: #8E2A63;
+  --type-objection: #6F5600;
   --ombre: 0 20px 60px rgba(0, 0, 0, .18);
   --rayon: 14px;
 }
@@ -42,6 +47,10 @@
     --danger: #FF9086;
     --bord-champ: #6E736B;
     --jauge-vide: #3D4656;
+    --type-precision: #CDB2F5;
+    --type-question: #7DD3E8;
+    --type-reponse: #F2A6D2;
+    --type-objection: #E3C65E;
     --ombre: 0 20px 60px rgba(0, 0, 0, .6);
   }
 }

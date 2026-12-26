@@ -13,6 +13,7 @@ import { CIBLE_FIL_VERT, nouvelleSession } from '../../domain/approfondir/sessio
 import { oublierReplis } from '../filvert/replis'
 import { oublierReprise } from './reprise'
 import { oublierLectures, repriseVerifiee } from '../../test/reprise'
+import { attendreEtiquette } from '../../test/etiquette'
 
 // Sessions posées après le démarrage : attendre la lecture de la reprise au démarrage (src/test/reprise.ts).
 vi.mock('../../db/etat', async (original) => (await import('../../test/reprise')).espionnerLireSession(await original<typeof import('../../db/etat')>()))
@@ -159,7 +160,7 @@ describe('Chercher avec l’IA : analyse, tri et « Terminer » (CA-109 à CA-11
     const cartes = () => [...document.querySelectorAll('.liste-props > li.prop')]
     expect(cartes()).toHaveLength(3)
     const premiere = cartes()[0] as HTMLElement
-    expect(within(premiere).getByText('Contradiction possible')).toBeInTheDocument()
+    for (const c of cartes()) attendreEtiquette(c as HTMLElement, 'Contradiction possible', 'contradiction')
     expect(within(premiere).getByText('1 sur 3')).toBeInTheDocument()
     expect(premiere.querySelectorAll('.citation-rep')).toHaveLength(2)
     expect(premiere.querySelector('.citation-rep button, .citation-rep a')).toBeNull()

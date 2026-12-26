@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { etatApprofondir } from '../../test/approfondir'
 import {
   annonceToutAccepte,
+  ENTETE_RECHERCHE,
+  etiquetteCarte,
   messageFin,
   messageFinContradictions,
   texteDejaExaminees1,
@@ -13,6 +15,7 @@ import {
   texteRemplacement,
   texteTerminer,
   texteToutAccepter,
+  TYPES,
 } from './textes'
 
 describe('textes d’Approfondir', () => {
@@ -22,6 +25,23 @@ describe('textes d’Approfondir', () => {
     expect(sujetDe(e, { type: 'reponse', id: 'l1' })).toBe('Non, tout est déterminé')
     expect(sujetDe(e, { type: 'reponse', id: 'x' })).toBeNull()
     expect(sujetDe(e, { type: 'question', id: 'x' })).toBeNull()
+  })
+
+  it('étiquette de type : ce que la carte deviendra, un libellé distinct par type (retour #5, CA-115)', () => {
+    expect(etiquetteCarte('precision')).toBe('Question précisée')
+    expect(etiquetteCarte('question')).toBe('Nouvelle sous-question')
+    expect(etiquetteCarte('question', { racine: true })).toBe('Nouvelle grande question')
+    expect(etiquetteCarte('reponse')).toBe('Autre réponse possible')
+    expect(etiquetteCarte('objection')).toBe('Objection')
+    expect(etiquetteCarte('objection', { rang: null })).toBe('Objection')
+    expect(etiquetteCarte('objection', { rang: 2 })).toBe('Objection à ta n°2')
+    expect(etiquetteCarte('contradiction')).toBe('Contradiction avec ton fil vert')
+    expect(etiquetteCarte('science')).toBe('Ce qu’en dit la science')
+    // « racine » et « rang » ne touchent qu'à leur type.
+    expect(etiquetteCarte('reponse', { racine: true, rang: 1 })).toBe('Autre réponse possible')
+    expect(ENTETE_RECHERCHE).toBe('Contradiction possible')
+    const tous = [...Object.values(TYPES), ENTETE_RECHERCHE, etiquetteCarte('question', { racine: true })]
+    expect(new Set(tous).size).toBe(tous.length)
   })
 
   it('« Tout accepter » : libellé et annonce, accordés (retour #4)', () => {

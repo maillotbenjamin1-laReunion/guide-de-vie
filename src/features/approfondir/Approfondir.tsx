@@ -39,6 +39,7 @@ import { Etape2, type ErreurAnalyse } from './Etape2'
 import { lireReprise, oublierReprise } from './reprise'
 import {
   annonceToutAccepte,
+  ENTETE_RECHERCHE,
   MESSAGE_NON_CLOSE,
   messageFin,
   messageFinContradictions,
@@ -466,7 +467,7 @@ export function Approfondir() {
                     k={i + 1}
                     n={nCartes}
                     focus={focusCarte === p.id}
-                    entete="Contradiction possible"
+                    entete={ENTETE_RECHERCHE}
                     onDecider={(d) => deciderCarte(p.id, d)}
                   />
                 ),

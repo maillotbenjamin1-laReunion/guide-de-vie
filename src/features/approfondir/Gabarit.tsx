@@ -3,7 +3,10 @@ import type { Proposition } from '../../db/types'
 import { empechement } from '../../domain/approfondir/propositions'
 import { useDonnees } from '../../ui/Donnees'
 
-/** Gabarit commun : entête, « existe déjà », corps, empêchement, Rejeter / Accepter. */
+/**
+ * Gabarit commun : entête (étiquette de type colorée `prop-<type>` + « k sur n »), « existe déjà », corps, empêchement,
+ * Rejeter / Accepter. L'étiquette est le premier texte de la carte : VoiceOver la lit avant le contenu (CA-115).
+ */
 export function Gabarit({
   p,
   k,
@@ -43,9 +46,9 @@ export function Gabarit({
     if (focus && seulRejeter) rejeter.current?.focus()
   }, [focus, seulRejeter])
   return (
-    <li className="carte prop">
+    <li className={`carte prop prop-${p.type}`}>
       <p className="prop-entete">
-        <span>{titre}</span>
+        <span className="prop-type">{titre}</span>
         <span>
           {k} sur {n}
         </span>

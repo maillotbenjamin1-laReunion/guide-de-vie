@@ -20,7 +20,7 @@ import { couper, surUneLigne, guillemets, typo } from '../../ui/texte'
 import { FeuilleEvaluation } from '../science/FeuilleEvaluation'
 import { CarteContradiction } from './CarteContradiction'
 import { Gabarit } from './Gabarit'
-import { TYPES } from './textes'
+import { etiquetteCarte, TYPES } from './textes'
 
 const court = (t: string, n = 48) => couper(surUneLigne(t), n)
 
@@ -141,7 +141,7 @@ export function CarteProposition(props: PropsCarte) {
       Modifier le texte
     </button>
   )
-  let titre = TYPES[p.type]
+  let titre = etiquetteCarte(p.type, { racine: p.type === 'question' && (!p.reponseVisee || p.reponseVisee === RACINE) })
   let corps: ReactNode
   let existe: string | undefined
   if (p.type === 'precision') {
@@ -156,8 +156,7 @@ export function CarteProposition(props: PropsCarte) {
     )
   } else {
     if (p.type === 'objection') {
-      const r = p.reponseVisee ? rangDe(etat, p.reponseVisee) : null
-      if (r) titre = `${titre} à ta n°${r}`
+      titre = etiquetteCarte('objection', { rang: p.reponseVisee ? rangDe(etat, p.reponseVisee) : null })
     }
     corps = (
       <>
